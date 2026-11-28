@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1764';
+<script>window.APP_BUILD='v1765';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -8554,6 +8554,12 @@ function custDrillView(label, src, backFn, act, extra2){
     {k:'_bar',t:'',nosort:true,cell:o=>bar(o.amt,max)},
     {k:'cnt',t:'거래일수',cell:o=>o.cnt.toLocaleString(),sortVal:o=>o.cnt},
     ...(act==='credit'?[]:[{k:'qty',t:'출고수량',cell:o=>won(o.qty),sortVal:o=>o.qty}]) ];   /* v1742 : 신용등급별 매출 표는 출고수량 열 없음 */
+  if(act==='credit'&&!monOn&&state.credit&&state.credit.trendV1765&&typeof rankTrendSvgV1352==='function'){   /* v1765 : 📈 최근매출 증감 — 업체구분·고객관리·기술개발 대신 추이·증감 */
+    cols=cols.filter(c=>c.k!=='gclsV1263'&&c.k!=='_s'&&c.k!=='_t');
+    const _tY=src.reduce((a,r)=>Math.max(a,r.d?r.d.getFullYear():0),0)||new Date().getFullYear();
+    const _li=cols.findIndex(c=>c.k==='label');
+    cols.splice(_li+1,0,{k:'_trend',t:`<span style="display:inline-flex;justify-content:space-between;align-items:center;gap:4px;min-width:250px;font-weight:700;white-space:nowrap;vertical-align:middle"><span>${_tY}년 1~12월 추이</span><span class="sub2" style="font-weight:600">최근3개월 증감</span></span>`,nosort:false,cell:o=>rankTrendSvgV1352(o,_tY),sortVal:o=>rankTrendChgV1352(o,_tY)});
+  }
   if(monOn){ cols=[
     {k:'rank',t:'순위',cls:'rank',w:'4%',cell:(o,i)=>i+1},
     {k:'label',t:'거래처',cls:'l',w:'18%',cell:o=>esc(o.label)+' '+catChip(o.key)},
@@ -8727,10 +8733,10 @@ function creditSales(){
   const cats=['전체','정상','관리','주의','위험','선결제','거래제한','거래중지','계약조건'];
   const segBy=`<div class="seg" id="crBySeg"><button data-v="cust" class="${by==='cust'?'on':''}" style="${by==='cust'?'background:#0f172a;color:#fff;border-color:#0f172a':'color:#0f172a;border-color:#0f172a55'}">업체별</button><button data-v="status" class="${by==='status'?'on':''}" style="${by==='status'?'background:#1e3a5f;color:#fff;border-color:#1e3a5f':'color:#1e3a5f;border-color:#1e3a5f55'}">신용상태별</button><button data-v="grade" class="${by==='grade'?'on':''}" style="${by==='grade'?'background:#7c3aed;color:#fff;border-color:#7c3aed':'color:#7c3aed;border-color:#7c3aed55'}">신용등급별</button><button data-v="pay" class="${by==='pay'?'on':''}" style="${by==='pay'?'background:#0d9488;color:#fff;border-color:#0d9488':'color:#0d9488;border-color:#0d948855'}">결제일별</button></div>`;
   const _cl=[...new Set(periodRows().map(r=>r.cust))]; const _ccnt=c=>c==='전체'?_cl.length:_cl.filter(cu=>catOf(cu)===c).length;
-  let ctrl=`<div class="ctrlbar" style="flex-wrap:wrap;gap:6px"><b style="font-size:12px">표 기준</b> ${segBy} <b style="font-size:12px;margin-left:6px">상태 필터</b> <div class="seg" id="crSeg">${cats.map(c=>{const _cc={'전체':'#1e3a5f','정상':'#16a34a','관리':'#c2410c','주의':'#d97706','위험':'#dc2626','선결제':'#1d4ed8','거래제한':'#7e22ce','거래중지':'#334155','계약조건':'#0f766e'}[c]||'#475569'; const on=((cat||'전체')===c); return `<button data-v="${c}" class="hvbtn${on?' on':''}" style="--hc:${_cc};border-color:${_cc}55">${c} <span style="opacity:.7;font-weight:700">(${_ccnt(c)})</span></button>`;}).join('')}</div></div>${gradeCritLegend()}${saleSizeLegend()}`;
+  let ctrl=`<div class="ctrlbar" style="flex-wrap:wrap;gap:6px"><b style="font-size:12px">표 기준</b> ${segBy} <b style="font-size:12px;margin-left:6px">상태 필터</b> <div class="seg" id="crSeg">${cats.map(c=>{const _cc={'전체':'#1e3a5f','정상':'#16a34a','관리':'#c2410c','주의':'#d97706','위험':'#dc2626','선결제':'#1d4ed8','거래제한':'#7e22ce','거래중지':'#334155','계약조건':'#0f766e'}[c]||'#475569'; const on=((cat||'전체')===c); return `<button data-v="${c}" class="hvbtn${on?' on':''}" style="--hc:${_cc};border-color:${_cc}55">${c} <span style="opacity:.7;font-weight:700">(${_ccnt(c)})</span></button>`;}).join('')}</div>${by==='cust'?`<button type="button" id="crTrendBtnV1765" class="btn ghost${state.credit.trendV1765?' on':''}" title="업체구분·고객관리·기술개발 대신 1~12월 매출 추이·최근 3개월 증감 보기">📈 최근매출 증감</button>`:''}</div>${gradeCritLegend()}${saleSizeLegend()}`;
   try{ if(window.crMisHtmlV1742)ctrl+=window.crMisHtmlV1742(); }catch(_e1742){}   /* v1742 : 등급↔상태 안 맞는 업체 알림 */
   const bind=()=>{ try{ /* v1732 : 기준표 두 개를 제목줄 바로 아래로 */ const _r=$('#result'), _rh=_r&&_r.querySelector(':scope > .rhead'); if(_rh){ let _a=_rh; [..._r.querySelectorAll(':scope > details')].forEach(d=>{ _a.after(d); _a=d; }); } }catch(_e){}
-    $('#result').querySelectorAll('#crBySeg button').forEach(b=>b.addEventListener('click',()=>{ state.credit.cat=null; state.credit.by=b.dataset.v; creditSales(); })); $('#result').querySelectorAll('#crSeg button').forEach(b=>b.addEventListener('click',()=>{ state.credit.cat=b.dataset.v==='전체'?null:b.dataset.v; creditSales(); })); };
+    $('#result').querySelectorAll('#crBySeg button').forEach(b=>b.addEventListener('click',()=>{ state.credit.cat=null; state.credit.by=b.dataset.v; creditSales(); })); $('#result').querySelectorAll('#crSeg button').forEach(b=>b.addEventListener('click',()=>{ state.credit.cat=b.dataset.v==='전체'?null:b.dataset.v; creditSales(); })); const _tb=$('#crTrendBtnV1765'); if(_tb)_tb.addEventListener('click',()=>{ state.credit.trendV1765=!state.credit.trendV1765; try{ saveSettings(); }catch(_e){} creditSales(); }); };
   if(by==='cust'){
     /* v1719 : 업체별 — 전체 거래처를 한 표로(상태 필터 적용), 신용등급·상태·결제일 바로 수정 */
     const src=cat?periodRows().filter(r=>catOf(r.cust)===cat):periodRows();
@@ -63860,6 +63866,12 @@ function f(){ try{ var s=document.getElementById('v1178-boot-hold'); if(!s)retur
 f(); setInterval(f,1000);
 })();
 </script>
+<style id="v1765-cr-trend-css">
+/* v1765 : «📈 최근매출 증감» 버튼 — 켜지면 진한 초록 */
+#crTrendBtnV1765{margin-left:6px;font-size:13px;padding:5px 12px;border:1px solid #16a34a88;color:#15803d;background:#fff;border-radius:8px;font-weight:700}
+#crTrendBtnV1765:hover{background:#f0fdf4}
+#crTrendBtnV1765.on{background:#15803d;color:#fff;border-color:#15803d}
+</style>
 <style id="v1764-cr-nowrap-css">
 /* v1764 : 신용등급별 매출 묶음 표(결제일별·신용상태별·신용등급별) 첫 열 글자·배지 한 줄 */
 #result.crV1738 #tbl td.l:nth-child(2){white-space:nowrap}
