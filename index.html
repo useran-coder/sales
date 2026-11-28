@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1775';
+<script>window.APP_BUILD='v1776';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -22228,14 +22228,15 @@ window.arDetailHtmlV1231=function(cust){
       var vbW=(function(){ var mm=/viewBox="0 0 (\d+(?:\.\d+)?) /.exec(svg); return mm?+mm[1]:1200; })();
       var tip=function(list){ return list.slice(0,25).map(function(b){ return md(b.d)+' 수취 · '+(S.one?'':b.c+' · ')+W(b.a)+'원 · 만기 '+(b.due||'미입력')+(b.bank?' · '+b.bank:''); }).join('\n')+(list.length>25?'\n… 외 '+(list.length-25)+'건':''); };
       var row1='',row2='',hasR=false;
+      var BID='b'+(window.__arBillNV1776=(window.__arBillNV1776||0)+1); try{ var BS=window.__arBillV1776||(window.__arBillV1776={}); BS[BID]={recv:S.recv,due:S.due,one:S.one,end:S.end,y:S.y,later:S.later}; delete BS['b'+(window.__arBillNV1776-30)]; }catch(_e){}   /* v1776 */
       for(var m=0;m<12;m++){
         var lp=(xf(m)/vbW*100).toFixed(3)+'%', rl=S.recv[m], dl=S.due[m];
         if(rl.length){ hasR=true; var rs=rl.reduce(function(t,b){ return t+b.a; },0);
           var rt=(S.one&&rl.length===1)?(md(rl[0].d)+' '+M(rs)):(rl.length+'건 '+M(rs));
-          row1+='<span class="bg rcv" style="left:'+lp+'" title="'+X((m+1)+'월 받은 어음 '+rl.length+'건 '+W(rs)+'원\n'+tip(rl))+'">◆ '+X(rt)+'</span>'; }
+          row1+='<span class="bg rcv" data-bid="'+BID+'" data-bk="rcv" data-bm="'+m+'" style="left:'+lp+'" title="'+X((m+1)+'월 받은 어음 '+rl.length+'건 '+W(rs)+'원\n'+tip(rl))+'">◆ '+X(rt)+'</span>'; }
         if(dl.length){ hasR=true; var dsum=dl.reduce(function(t,b){ return t+b.a; },0), fut=dl.filter(function(b){ return b.due>S.end; }), done=fut.length===0;
           var dt=(S.one&&dl.length===1)?(md(dl[0].due)+' '+M(dsum)):(dl.length+'건 '+M(dsum));
-          row2+='<span class="bg due'+(done?' done':'')+'" style="left:'+lp+'" title="'+X((m+1)+'월 만기 어음 '+dl.length+'건 '+W(dsum)+'원'+(fut.length?' · 만기 전 '+fut.length+'건':' · 만기 지남')+'\n'+tip(dl))+'">◇ '+X(dt)+'</span>'; }
+          row2+='<span class="bg due'+(done?' done':'')+'" data-bid="'+BID+'" data-bk="due" data-bm="'+m+'" style="left:'+lp+'" title="'+X((m+1)+'월 만기 어음 '+dl.length+'건 '+W(dsum)+'원'+(fut.length?' · 만기 전 '+fut.length+'건':' · 만기 지남')+'\n'+tip(dl))+'">◇ '+X(dt)+'</span>'; }
       }
       var billRows=hasR?('<div class="arBillRowsV1723"><div class="rw"><span class="lb" style="width:'+(L/vbW*100).toFixed(2)+'%">어음수취</span>'+row1+'</div><div class="rw"><span class="lb" style="width:'+(L/vbW*100).toFixed(2)+'%">어음만기</span>'+row2+'</div></div>'):'';
       /* 그래프 아래 요약 줄 */
@@ -63935,6 +63936,59 @@ html #result.crV1738 table#tbl tbody td,html #result.crV1738 table#tbl tfoot td,
 (function(){
 function f(){ try{ var s=document.getElementById('v1178-boot-hold'); if(!s)return; var off=document.documentElement.classList.contains('rgOnV1178'); if(s.disabled!==off)s.disabled=off; }catch(_e){} }
 f(); setInterval(f,1000);
+})();
+</script>
+<style id="v1776-bill-pop-css">
+/* v1776 : 어음 배지 누르면 목록 창 */
+.arBillRowsV1723 .bg[data-bid]{cursor:pointer!important}
+.arBillRowsV1723 .bg[data-bid]:hover{filter:brightness(.96);box-shadow:0 0 0 2px #fdba7488}
+.arBillRowsV1723 .bg.onV1776{box-shadow:0 0 0 2px #1e3a5f!important}
+#gtPopV1773 .bpC{color:#1d4ed8;cursor:pointer;font-weight:700}
+#gtPopV1773 .bpC:hover{text-decoration:underline}
+</style>
+<script id="v1776-bill-pop">
+/* v1776 : 어음수취(◆)·어음만기(◇) 배지 → 그 달 어음 목록 (수취일·업체·금액·만기일·은행·상태)
+   창은 차트 데이터 창(#gtPopV1773)과 같은 것 — 바깥 누르기·✕·Esc 로 닫힘, 업체명 누르면 업체 상세 */
+(function(){
+function X(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function W(v){ return Math.round(+v||0).toLocaleString('ko-KR'); }
+function today(){ try{ var a=state.ar&&state.ar.asOf; if(a)return String(a).slice(0,10); }catch(_e){} var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function days(a,b){ return Math.round((new Date(a+'T00:00:00')-new Date(b+'T00:00:00'))/864e5); }
+function html(S,k,m){
+  var L=(k==='rcv'?S.recv[m]:S.due[m])||[], A=today(), sum=L.reduce(function(t,b){ return t+(+b.a||0); },0);
+  var srt=L.slice().sort(function(a,b){ var x=k==='rcv'?a.d:a.due, y=k==='rcv'?b.d:b.due; return x<y?-1:x>y?1:(b.a-a.a); });
+  var custs={}; L.forEach(function(b){ if(b.c)custs[b.c]=1; }); var nC=Object.keys(custs).length;
+  var fut=L.filter(function(b){ return b.due&&b.due>=A; });
+  var h='<div class="gpT1"><b class="nt">'+(k==='rcv'?'어음수취':'어음만기')+'</b> '+S.y+'년 '+(m+1)+'월 · '+L.length+'건 · '+W(sum)+'원'+(nC>1?' · '+nC+'개 업체':'')+'</div>';
+  if(k==='due')h+='<div class="gpG" style="margin-bottom:8px"><span><i>만기 지남</i><b>'+(L.length-fut.length)+'건 '+W(sum-fut.reduce(function(t,b){ return t+b.a; },0))+'원</b></span><span><i>만기 전</i><b>'+fut.length+'건 '+W(fut.reduce(function(t,b){ return t+b.a; },0))+'원</b></span><span><i>기준일</i><b>'+A+'</b></span></div>';
+  h+='<div class="gpS" style="max-height:52vh"><table class="gpT"><thead><tr><th>수취일</th>'+(S.one?'':'<th>업체</th>')+'<th class="r">금액(원)</th><th>만기일</th><th>은행</th><th>상태</th></tr></thead><tbody>'
+    +srt.map(function(b){ var st=!b.due?'-':b.due<A?'만기 지남':b.due===A?'오늘 만기':'D-'+days(b.due,A);
+      return '<tr><td>'+X(b.d||'')+'</td>'+(S.one?'':'<td><span class="bpC" data-gp-cust="'+X(b.c)+'" title="업체 상세">'+X(b.c)+'</span></td>')+'<td class="r"><b>'+W(b.a)+'</b></td><td>'+X(b.due||'미입력')+'</td><td>'+X(b.bank||'')+'</td><td style="color:'+(!b.due||b.due<A?'#64748b':days(b.due,A)<=14?'#dc2626':'#0f766e')+';font-weight:700">'+st+'</td></tr>'; }).join('')
+    +'</tbody><tfoot><tr><td'+(S.one?'':' colspan="2"')+'>합계 '+L.length+'건</td><td class="r">'+W(sum)+'</td><td colspan="3"></td></tr></tfoot></table></div>';
+  if(nC>1){ var by={}; L.forEach(function(b){ by[b.c]=(by[b.c]||0)+(+b.a||0); }); var top=Object.keys(by).sort(function(a,b){ return by[b]-by[a]; });
+    h+='<div class="gpH">업체별 합계</div><div class="gpS" style="max-height:200px"><table class="gpT"><thead><tr><th>업체</th><th class="r">건수</th><th class="r">금액(원)</th></tr></thead><tbody>'
+      +top.map(function(c){ return '<tr><td><span class="bpC" data-gp-cust="'+X(c)+'">'+X(c)+'</span></td><td class="r">'+L.filter(function(b){ return b.c===c; }).length+'</td><td class="r">'+W(by[c])+'</td></tr>'; }).join('')+'</tbody></table></div>'; }
+  return '<div class="gpHd"><b>'+(k==='rcv'?'◆ 받은 어음':'◇ 만기 어음')+'</b><span>'+S.y+'년 '+(m+1)+'월</span><button type="button" class="gpX" title="닫기 (Esc)" style="margin-left:auto">✕</button></div><div class="gpB">'+h+'</div>';
+}
+function close(){ var p=document.getElementById('gtPopV1773'); if(p)p.remove(); document.querySelectorAll('.arBillRowsV1723 .onV1776').forEach(function(e){ e.classList.remove('onV1776'); }); }
+document.addEventListener('click',function(e){
+  var t=e.target; if(!t||!t.closest)return;
+  var pop=document.getElementById('gtPopV1773');
+  if(pop&&pop.contains(t)){ if(pop.__v1776&&(t.closest('[data-gp-cust]')||t.closest('.gpX'))){ document.querySelectorAll('.arBillRowsV1723 .onV1776').forEach(function(x){ x.classList.remove('onV1776'); });
+      var go=t.closest('[data-gp-cust]'); if(go&&!document.getElementById('arGtV1742')){ var cu=go.getAttribute('data-gp-cust'); close(); try{ state.ar.selectedCust=cu; state.ar.tab='detail'; arRender(); window.scrollTo(0,0); }catch(_e){} e.stopPropagation(); } }
+    return; }
+  var b=t.closest('.arBillRowsV1723 .bg[data-bid]');
+  if(!b){ if(pop&&pop.__v1776)close(); return; }
+  var S=(window.__arBillV1776||{})[b.getAttribute('data-bid')]; if(!S)return;
+  e.stopPropagation(); close();
+  var p=document.createElement('div'); p.id='gtPopV1773'; p.__v1776=1;
+  try{ p.innerHTML=html(S,b.getAttribute('data-bk'),+b.getAttribute('data-bm')); }catch(_e){ try{ console.warn('v1776',_e); }catch(_c){} return; }
+  document.body.appendChild(p); b.classList.add('onV1776');
+  var VW=document.documentElement.clientWidth||window.innerWidth, W0=Math.min(660,VW-24); p.style.width=W0+'px';
+  var x0=Math.max(12,Math.min(e.clientX-W0/2,VW-W0-12)), r=p.getBoundingClientRect(), below=e.clientY+14, y0=(below+r.height<window.innerHeight-10)?below:Math.max(10,e.clientY-14-r.height);
+  p.style.left=(x0+window.scrollX)+'px'; p.style.top=(y0+window.scrollY)+'px';
+},true);
+document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ var p=document.getElementById('gtPopV1773'); if(p&&p.__v1776)close(); } });
 })();
 </script>
 <style id="v1774-ar-font-css">
