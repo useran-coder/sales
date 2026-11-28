@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1776';
+<script>window.APP_BUILD='v1777';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -8731,6 +8731,7 @@ function regionSales(){
 }
 function crOpenCustV1775(crow,src){ const cu=String(crow.key||crow.label||''); const yrRows=(src||[]).filter(r=>r.cust===cu), allRows=(CUR||[]).filter(r=>r.cust===cu);   /* v1775 */
   state._inDrill=true; openDrill({key:cu,label:cu},{by:'name',byLabel:'품목군',monthly:true,rowsFor:()=>yrRows.slice(),monRowsFor:()=>allRows.slice()}); try{ window.scrollTo(0,0); }catch(_e){} }
+function crTitleV1777(){ return window.__AR_ONLY_V1739?'신용등급별 관리':'신용등급별 매출'; }   /* v1777 : 미수관리 페이지 이름 */
 function creditSales(){
   const cat=state.credit.cat;
   const by=state.credit.by||'cust';   /* v1719 : 기본 = 업체별 */
@@ -8744,21 +8745,21 @@ function creditSales(){
   if(by==='cust'){
     /* v1719 : 업체별 — 전체 거래처를 한 표로(상태 필터 적용), 신용등급·상태·결제일 바로 수정 */
     const src=cat?periodRows().filter(r=>catOf(r.cust)===cat):periodRows();
-    custDrillView(cat?`신용등급별 매출 · ${cat}`:'신용등급별 매출', src, ()=>{state.credit.cat=null;creditSales();}, 'credit',
+    custDrillView(cat?`${crTitleV1777()} · ${cat}`:crTitleV1777(), src, ()=>{state.credit.cat=null;creditSales();}, 'credit',
       {controlsHtml:ctrl,rowDrill:crow=>crOpenCustV1775(crow,src),onMount:()=>{ bind(); if(!cat){ const bb=document.getElementById('backBtn'); if(bb)bb.remove(); } try{ if(window.crChartMountV1770)window.crChartMountV1770(src); }catch(_e){} }});
   } else if(cat){
     const src=periodRows().filter(r=>catOf(r.cust)===cat);
     custDrillView(`신용상태 · ${cat}`, src, ()=>{state.credit.cat=null;creditSales();}, 'credit', {controlsHtml:ctrl,rowDrill:crow=>crOpenCustV1775(crow,src),onMount:bind});
   } else if(by==='grade'){
-    _grpRender('credit','신용등급별 매출', r=>gradeDisp(gradeRec(r.cust).grade)||'(미지정)', '신용등급',
+    _grpRender('credit',crTitleV1777(), r=>gradeDisp(gradeRec(r.cust).grade)||'(미지정)', '신용등급',
       '거래처 <b>신용등급</b>(A+~C- · 선결제 · 거래제한 · 거래중지)별 매출입니다. 등급행 클릭 → 거래처(신용등급·결제일 <b>직접 수정</b>) → 제품. 아래 <b>기준표</b>에서 매출규모·상태 기준을 확인하세요.',
       {labelCell:o=>`${gradeBadge(o.key)} <span class="sub2">${GRADE_CAT[o.key]?'('+GRADE_CAT[o.key]+')':''}${saleOf(o.key)?' · '+saleOf(o.key):''}</span>`, clsBreak:true, controlsHtml:ctrl, onMount:bind, searchVendors:true});
   } else if(by==='pay'){
-    _grpRender('credit','신용등급별 매출', r=>payOf(r.cust), '결제일',
+    _grpRender('credit',crTitleV1777(), r=>payOf(r.cust), '결제일',
       '거래처 <b>결제일(결제조건)</b>별 매출입니다 (예: 30일·45일·60일·당월말·즉결·선결). 결제일행 클릭 → 거래처(직접 수정) → 제품. 각 결제일에 포함된 <b>신용등급(업체수)</b>도 함께 표시됩니다.',
       {labelCell:o=>`<span style="display:inline-block;padding:2px 11px;border-radius:10px;font-size:12.5px;font-weight:800;background:#ccfbf1;color:#0f766e;border:1px solid #5eead4">${esc(o.key)}</span>`, gradeBreak:true, clsBreak:true, controlsHtml:ctrl, onMount:bind, searchVendors:true});
   } else {
-    _grpRender('credit','신용등급별 매출', r=>catOf(r.cust), '신용상태구분',
+    _grpRender('credit',crTitleV1777(), r=>catOf(r.cust), '신용상태구분',
       '거래처 <b>신용상태구분</b>별로 묶고, 각 상태에 포함된 <b>신용등급(업체수)</b>를 함께 표시합니다. 상태행 클릭 → 거래처(직접 수정) → 제품. 위 <b>[신용등급별]</b> 버튼으로 등급별 표로 전환됩니다. 아래 <b>기준표</b> 참고 · 매칭: A+/B+/C+=정상, A-/B-/C-=관리, 선결=선결제.',
       {labelCell:o=>{const col=GRADE_COL[o.key]||{bg:'#eef2f8',tx:'#475569'}; return `<span style="display:inline-block;padding:2px 11px;border-radius:10px;font-size:12.5px;font-weight:800;background:${col.bg};color:${col.tx}">${esc(o.key)}</span>`;}, gradeBreak:true, clsBreak:true, controlsHtml:ctrl, onMount:bind, searchVendors:true});
   }
@@ -17395,7 +17396,7 @@ function drawTable(){
 
 function exportCSV(){
   const {title,data}=state.lastData, cols=state.lastData.expCols||state.lastData.cols;
-  if(title==='신용등급별 매출'){
+  if(title==='신용등급별 매출'||title==='신용등급별 관리'){   /* v1777 */
     const rowsAll=periodRows(); const m=new Map();
     rowsAll.forEach(r=>{ let o=m.get(r.cust); if(!o){o={cust:r.cust,amt:0};m.set(r.cust,o);} o.amt+=amtOf(r); });
     const arr=[...m.values()].sort((a,b)=>b.amt-a.amt);
@@ -20390,6 +20391,21 @@ var arDashV180=arDash;arDash=function(model){
   if(re.test(html))html=html.replace(re,function(){return _card;});
   return html;
 };
+/* v1777 : 결제일 경과 미수 업체 표 — 집중관리 별(★)을 그리기 전에 미리 적용 (v181 후처리와 같은 결과, 깜빡임·표 깨짐 없앰) */
+var arDashV1777=arDash;arDash=function(model){ var html=arDashV1777(model);
+  try{ if(typeof html==='string'&&html.indexOf('ar-focus-badge')>=0&&html.indexOf('결제일 경과 미수 업체')>=0){
+    var tp=document.createElement('template'); tp.innerHTML=html; var ch=false;
+    tp.content.querySelectorAll('.ar-card').forEach(function(card){
+      var title=card.querySelector(':scope>.ar-card-title'); if(!title||String(title.textContent||'').indexOf('결제일 경과 미수 업체')<0)return;
+      card.classList.add('ar-dashboard-overdue'); ch=true;
+      card.querySelectorAll('.ar-focus-badge').forEach(function(badge){
+        badge.textContent='★'; badge.classList.add('ar-focus-star'); badge.title='집중관리 업체'; badge.setAttribute('aria-label','집중관리 업체');
+        var row=badge.closest('tr'), name=row&&row.querySelector('td:nth-child(2) b');
+        if(name&&name.nextElementSibling!==badge)name.insertAdjacentElement('afterend',badge);
+      });
+    });
+    if(ch)html=tp.innerHTML; } }catch(_e){}
+  return html; };
 function arCredit(model){var q=(state.ar.search||'').toLowerCase(),arr=model.customers.filter(function(o){return(o.balance>0||o.sales>0)&&(!q||[o.cust,o.manager,o.grade,o.status,o.risk].join(' ').toLowerCase().includes(q));}).sort(function(a,b){return b.score-a.score||b.balance-a.balance});var mult={'A+':2,'A-':1.5,'B+':1.2,'B-':1,'C+':.8,'C-':.6,'선결':0,'선결제':0,'거래제한':.3,'거래중지':0};var body=arr.map(function(o,i){var lim=o.avgSales*(Object.prototype.hasOwnProperty.call(mult,o.grade)?mult[o.grade]:.8),over=o.balance>lim&&lim>0;return'<tr data-cust="'+esc(o.cust)+'"><td class="c">'+(i+1)+'</td><td class="l"><b>'+esc(o.cust)+'</b><br><span class="ar-muted">'+esc(o.manager||'미배정')+'</span> <span class="ar-paytag">· 결제일 '+esc(arPayText(o.cust))+'</span></td><td class="c">'+gradeBadge(o.grade)+'</td><td class="c">'+esc(o.status||'-')+'</td><td class="c">'+arRiskBadge(o.risk)+'</td><td><b>'+o.score+'점</b></td><td>'+arMoney(o.avgSales)+'</td><td class="'+(over?'ar-neg':'')+'">'+arMoney(o.balance)+'<div class="ar-subpay">결제일 '+arMoney(o.overduePay)+'</div></td><td>'+arPct(o.ratio)+'</td><td>'+Math.round(o.dso)+'일</td><td>'+arMoney(o.bills)+'</td><td>'+arMoney(lim)+'</td><td class="c">'+(over?'<span class="ar-risk danger">한도초과</span>':'-')+'</td></tr>';}).join('');return arToolbar('')+'<div class="ar-source-note"><b>행동위험 점수</b><span>장기미수 비중, 월매출 대비 잔액, 최근 수금 공백, 기존 신용상태, 미확인 어음을 합산한 내부 관리용 지표입니다. 외부 신용평가를 대체하지 않습니다.</span></div><div class="ar-tablewrap"><table class="ar-table"><thead><tr><th>#</th><th>업체·담당</th><th>기존등급</th><th>기존상태</th><th>회수위험</th><th>점수</th><th>월평균매출</th><th>미수금</th><th>월매출 대비</th><th>DSO</th><th>어음노출</th><th>권고한도</th><th>점검</th></tr></thead><tbody>'+body+'</tbody></table></div>';}
 function arDetail(model){var cust=state.ar.selectedCust||'',o=model.customers.find(function(x){return x.cust===cust});var opts=model.customers.slice().sort(function(a,b){return a.cust.localeCompare(b.cust,'ko')}).map(function(x){return'<option value="'+esc(x.cust)+'"></option>';}).join('');if(!o)return arToolbar('<input id="arCustPick" list="arCustList" placeholder="업체명 입력" value=""><datalist id="arCustList">'+opts+'</datalist><button class="ar-btn" id="arCustGo">조회</button>')+'<div class="ar-empty">업체명 입력란에서 분석할 업체를 선택하세요.</div>';var p=state.ar.plans[cust]||{},k=arKey(model.year,cust),hasOpen=Object.prototype.hasOwnProperty.call(state.ar.opening,k),hasBal=Object.prototype.hasOwnProperty.call(state.ar.balances,k),gradeOpts=['','A+','A-','B+','B-','C+','C-','선결제','거래제한','거래중지','계약조건'].map(function(g){return'<option '+(g===o.grade?'selected':'')+'>'+g+'</option>';}).join(''),monthly=model.months.map(function(m,i){var sm=0,rm=0;(CUR||[]).forEach(function(r){if(arCust(r.cust)===cust&&r.d instanceof Date&&r.d.getFullYear()===model.year&&r.d.getMonth()===i)sm+=arSalesAmount(r)});state.ar.receipts.forEach(function(r){if(arCust(r.cust)===cust&&+(r.date||'').slice(0,4)===model.year&&+(r.date||'').slice(5,7)===i+1)rm+=r.amount});return'<tr><td class="c">'+(i+1)+'월</td><td>'+arMoney(sm)+'</td><td>'+arMoney(rm)+'</td><td class="'+(sm-rm>0?'ar-neg':'ar-pos')+'">'+(sm-rm>=0?'+':'')+arMoney(sm-rm)+'</td></tr>';}).join('');return arToolbar('<input id="arCustPick" list="arCustList" placeholder="업체명 입력" value="'+esc(cust)+'"><datalist id="arCustList">'+opts+'</datalist><button class="ar-btn" id="arCustGo">조회</button>')+'<div class="ar-card"><div class="ar-card-title" style="font-size:16px">🏢 '+esc(cust)+' · 잔액·회수계획 관리</div><div class="ar-summary-strip"><span class="ar-summary-chip">지역 <b>'+esc(arRegionText(cust))+'</b></span><span class="ar-summary-chip">업체분류 <b>'+esc(arClsText(cust))+'</b></span><span class="ar-summary-chip">결제일 <b>'+esc(arPayText(cust))+'</b></span><span class="ar-summary-chip">미수 <b>'+arMoney(o.balance)+'</b>원 · '+o.balanceMode+'</span><span class="ar-summary-chip">90일 초과 <b class="ar-neg">'+arMoney(o.long90)+'</b>원</span><span class="ar-summary-chip">월매출 대비 <b>'+arPct(o.ratio)+'</b></span><span class="ar-summary-chip">DSO <b>'+Math.round(o.dso)+'일</b></span><span class="ar-summary-chip">위험 '+arRiskBadge(o.risk)+'</span></div><div class="ar-detail"><div class="ar-field"><label>'+model.year+'년 기초미수금</label><input id="arOpening" inputmode="numeric" value="'+(hasOpen?arMoney(state.ar.opening[k]):'')+'" placeholder="공란=전년 실제마감 자동 이월"></div><div class="ar-field"><label>현재 실제 미수잔액</label><input id="arBalance" inputmode="numeric" value="'+(hasBal?arMoney(state.ar.balances[k]):'')+'" placeholder="공란=매출-수금 추정"></div><div class="ar-field"><label>신용등급</label><select id="arGrade">'+gradeOpts+'</select></div>'
 +'<div class="ar-field"><label>신용상태</label><select id="arCat">'+['','정상','관리','주의','위험','선결제','거래제한','거래중지','계약조건'].map(function(v){var cur=(state.gradeOverride&&state.gradeOverride[cust]&&state.gradeOverride[cust].cat)||'';return'<option value="'+v+'" '+(cur===v?'selected':'')+'>'+(v===''?('자동('+(typeof catOf==='function'?catOf(cust):'-')+')'):v)+'</option>';}).join('')+'</select></div>'
@@ -22333,7 +22349,7 @@ window.arDetailHtmlV1231=function(cust){
       return '<div class="cp '+k+'"><i></i><span class="n">'+t[1]+'</span><b>'+M(sum(l))+'</b>'+(full||l.length>1?'<em>'+l.length+'건</em>':'')+'</div>'; }
     function itemRow(k,it){
       var sub=k==='dep'?(it.m||''):k==='exp'?(it.sm+' 매출 · 결제 '+it.pd+'일'):k==='rcv'?('만기 '+(it.due||'미입력')+(it.bank?' · '+it.bank:'')):('수취 '+(it.rd||'')+(it.bank?' · '+it.bank:''));
-      return '<div class="it '+k+'" data-cal-cust="'+X(it.c)+'"><i></i><div class="tx"><b>'+X(it.c)+'</b><span>'+X(sub)+'</span></div><div class="am">'+W(it.a)+'</div></div>'; }
+      return '<div class="it '+k+'" data-cal-cust="'+X(it.c)+'" title="누르면 업체 상세"><i></i><div class="tx"><b>'+X(it.c)+'</b><span>'+X(sub)+'</span></div><div class="am">'+W(it.a)+'</div></div>'; }
     function listBlock(r,limit){
       var h=''; TY.forEach(function(t){ var k=t[0], l=r[k]; if(!l||!l.length)return;
         h+='<div class="grp"><div class="gh '+k+'"><i></i>'+t[1]+' <span>'+l.length+'건</span><b>'+W(sum(l))+'원</b></div>'+l.slice(0,limit||999).map(function(it){ return itemRow(k,it); }).join('')+(limit&&l.length>limit?'<button type="button" class="more mbV1756" data-cal-daymore="1">… 외 '+(l.length-limit)+'건 ▼ 펼치기</button>':'')+'</div>'; });
@@ -22426,6 +22442,7 @@ window.arDetailHtmlV1231=function(cust){
         var tt=(m+1)+'/'+o.d+' ('+DOW[wd]+')\n입금 '+W(o.dep)+'원 · 어음수취 '+W(o.rcv)+'원\n입금예정 '+W(o.exp)+'원 · 어음만기 '+W(o.due)+'원';
         g+='<g class="dbar" data-cal-go="'+o.k+'"><title>'+X(tt)+'</title><rect x="'+(L+cw*i)+'" y="'+T+'" width="'+cw+'" height="'+ph+'" fill="transparent"/>'+stack(cx-bw-1,o.dep,o.rcv,'dep','rcv')+stack(cx+1,o.exp,o.due,'exp','due')+'</g>';
         g+='<text x="'+cx+'" y="'+(H1-B+15)+'" text-anchor="middle" class="ax'+(wd===0?' sun':wd===6?' sat':'')+(o.k===A?' td':'')+'">'+o.d+'</text>';
+        if(o.k===A)g+='<g class="aoV1777"><title>기준일(오늘) '+o.k+'</title><rect x="'+(cx-21)+'" y="'+(H1-B+20)+'" width="42" height="14" rx="7" fill="#dc2626"/><text x="'+cx+'" y="'+(H1-B+30.5)+'" text-anchor="middle" style="fill:#fff;font-size:10px;font-weight:800">기준일</text></g>';   /* v1777 */
       });
       g+='<line x1="'+L+'" x2="'+(W1-R)+'" y1="'+(T+ph)+'" y2="'+(T+ph)+'" stroke="#cbd5e1"/></svg>';
       var leg='<div class="lg"><span><i style="background:'+COL.dep+'"></i>입금</span><span><i style="background:'+COL.rcv+'"></i>어음수취</span><em>왼쪽 막대 = 실적</em><span><i style="background:'+COL.exp+'"></i>입금예정</span><span><i style="background:'+COL.due+'"></i>어음만기</span><em>오른쪽 막대 = 예정</em></div>';
@@ -53763,7 +53780,7 @@ window.arOnlyGoV1739={ar:goAr,credit:goCredit};
 function addBtn(){
   if(document.getElementById('arCrBtnV1739'))return true;
   var g=document.getElementById('arMenuGrp'); if(!g)return false;
-  var b=document.createElement('button'); b.type='button'; b.className='tm-direct'; b.id='arCrBtnV1739'; b.textContent='💳 신용등급별 매출';
+  var b=document.createElement('button'); b.type='button'; b.className='tm-direct'; b.id='arCrBtnV1739'; b.textContent='💳 신용등급별 관리';   /* v1777 */
   b.onclick=function(e){ e.stopPropagation(); document.querySelectorAll('.tm-top.open').forEach(function(x){ x.classList.remove('open'); if(x.nextElementSibling)x.nextElementSibling.classList.remove('open'); }); goCredit(); };
   g.parentNode.insertBefore(b,g.nextSibling); return true;
 }
@@ -63938,6 +63955,15 @@ function f(){ try{ var s=document.getElementById('v1178-boot-hold'); if(!s)retur
 f(); setInterval(f,1000);
 })();
 </script>
+<style id="v1777-cal-hover-css">
+/* v1777 : 달력 내역 업체명 — 마우스 올리면 줄 배경·업체명 파란 밑줄 */
+.arCalV1725 .it[data-cal-cust]{cursor:pointer;border-radius:7px;transition:background .12s}
+.arCalV1725 .it[data-cal-cust]:hover{background:#eff6ff;box-shadow:inset 3px 0 0 #2563eb}
+.arCalV1725 .it[data-cal-cust]:hover .tx b{color:#1d4ed8;text-decoration:underline;text-underline-offset:2px}
+.arCalV1725 td.cn[data-cal-cust]{cursor:pointer}
+.arCalV1725 tr:hover>td.cn[data-cal-cust]{background:#eff6ff}
+.arCalV1725 td.cn[data-cal-cust]:hover b{color:#1d4ed8;text-decoration:underline;text-underline-offset:2px}
+</style>
 <style id="v1776-bill-pop-css">
 /* v1776 : 어음 배지 누르면 목록 창 */
 .arBillRowsV1723 .bg[data-bid]{cursor:pointer!important}
