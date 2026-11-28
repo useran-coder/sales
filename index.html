@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1765';
+<script>window.APP_BUILD='v1766';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -53550,7 +53550,7 @@ function put(){
 }
 var crOn=null;
 function sync(){
-  try{ var c=state.act==='credit'; if(c!==crOn){ crOn=c; document.documentElement.classList.toggle('arCrV1741',c); } }catch(_e){}
+  /* v1766 : html.arCrV1741 은 쓰는 곳이 없어 붙이지 않음(문서 전체 재계산 방지) */
   /* 달력 업체명은 제목 옆 검색어를 따름(탭 바꿀 때 검색어가 지워지면 달력도 같이 비움) */
   try{ var a=state.ar; if(a&&state.act==='ar'){ var c=a.calV1725, s=cur(); if(c&&String(c.q||'')!==s){ c.q=s; if(a.tab==='cal'){ window.runAct(); return; } } } }catch(_e){}
   try{ put(); }catch(_e){}
@@ -53566,7 +53566,7 @@ watch(); setInterval(sync,1000);
 /* v1743 : 📊 차트 버튼(달력보기 오른쪽) */
 #arGtBtnV1743{background:#f1f5f9;color:#1e3a5f;border-color:#e2e8f0}
 #arGtBtnV1743.active{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
-html.arCalOnV1742 #arMenuTop.section-active,html.arGtOnV1743 #arMenuTop.section-active{background:#f1f5f9!important;color:#1e3a5f!important;border-color:#e2e8f0!important;box-shadow:none!important}
+#arMenuTop.section-active.subV1766{background:#f1f5f9!important;color:#1e3a5f!important;border-color:#e2e8f0!important;box-shadow:none!important}
 html.arOnlyV1739 #arMenuDrop{display:none!important}
 </style>
 <script id="v1742-ar-menu">
@@ -53583,7 +53583,9 @@ function go(tab){
   try{ state.ar.tab=tab; state.ar.card=''; state.ar.search=''; state.act='ar'; window.runAct(); }catch(_e){}
 }
 /* 미수관리(=이 페이지의 홈) 누름 : 다른 PC 수정이 있으면 받아서 반영(매출분석도구 «홈 들어갈 때 업데이트»와 같은 역할) */
-function pull(){ try{ if(typeof window.fcCheckUpdateV1104!=='function'||typeof window.fcUpdateNowV1104!=='function')return; window.fcCheckUpdateV1104(true).then(function(has){ if(has)window.fcUpdateNowV1104('home'); }); }catch(_e){} }
+var pullAtV1766=0;
+function pull(){ try{ if(Date.now()-pullAtV1766<60000)return; pullAtV1766=Date.now();   /* v1766 : 1분에 한 번만 */
+  if(typeof window.fcCheckUpdateV1104!=='function'||typeof window.fcUpdateNowV1104!=='function')return; window.fcCheckUpdateV1104(true).then(function(has){ if(has)window.fcUpdateNowV1104('home'); }); }catch(_e){} }
 document.addEventListener('click',function(e){ var t=e.target&&e.target.closest&&e.target.closest('#arMenuTop'); if(!t)return; e.preventDefault(); e.stopImmediatePropagation(); go('dash'); pull(); },true);
 var calOn=null, gtOn=null;
 function tick(){
@@ -53594,14 +53596,16 @@ function tick(){
     cb.onclick=function(e){ e.stopPropagation(); go('cal'); }; }
   if(g.nextSibling!==cb)g.parentNode.insertBefore(cb,g.nextSibling);
   var on=false; try{ on=state.act==='ar'&&state.ar&&state.ar.tab==='cal'; }catch(_e){}
-  if(on!==calOn){ calOn=on; cb.classList.toggle('active',on); document.documentElement.classList.toggle('arCalOnV1742',on); }
+  if(on!==calOn){ calOn=on; cb.classList.toggle('active',on); }
   /* v1743 : 📊 차트 = 달력보기 바로 오른쪽 */
   var gb=document.getElementById('arGtBtnV1743');
   if(!gb){ gb=document.createElement('button'); gb.type='button'; gb.className='tm-direct'; gb.id='arGtBtnV1743'; gb.textContent='\uD83D\uDCCA 차트';
     gb.onclick=function(e){ e.stopPropagation(); try{ var g0=state.ar.gtV1742||(state.ar.gtV1742={}); g0.u='year'; g0.sel=''; g0.v1749=1; }catch(_e){} go('gantt'); };   /* v1749 : 차트 = 연간 보기로 열림 */ }
   if(cb.nextSibling!==gb)cb.parentNode.insertBefore(gb,cb.nextSibling);
   var gon=false; try{ gon=state.act==='ar'&&state.ar&&state.ar.tab==='gantt'; }catch(_e){}
-  if(gon!==gtOn){ gtOn=gon; gb.classList.toggle('active',gon); document.documentElement.classList.toggle('arGtOnV1743',gon); }
+  if(gon!==gtOn){ gtOn=gon; gb.classList.toggle('active',gon); }
+  /* v1766 : 달력·차트 화면이면 💰 미수관리 버튼은 흐리게 — html 대신 버튼 자신에 class */
+  if(top){ var sub=!!(on||gon); if(top.classList.contains('subV1766')!==sub)top.classList.toggle('subV1766',sub); }
 }
 tick(); setInterval(tick,1000);
 document.addEventListener('click',function(e){ if(e.target&&e.target.closest&&e.target.closest('#topMenu,#result'))setTimeout(tick,30); });
@@ -53611,7 +53615,7 @@ document.addEventListener('click',function(e){ if(e.target&&e.target.closest&&e.
 /* v1747 : 미수 전용 화면 — 제목·검색 줄 + 탭 줄을 위 메뉴(#topMenu, sticky) 바로 아래에 고정 (top 값은 아래 script 가 높이 재서 씀) */
 html.arOnlyV1739 #result .ar-head{position:sticky;top:var(--arStkA,52px);z-index:45;background:var(--arStkBg,#fff);margin-top:0;padding-top:6px;padding-bottom:6px}
 html.arOnlyV1739 #result .ar-tabs{position:sticky;top:var(--arStkB,98px);z-index:44;background:var(--arStkBg,#fff);padding-bottom:6px}
-html.arOnlyV1739.arStkOnV1747 #result .ar-tabs{box-shadow:0 6px 8px -8px rgba(15,23,42,.35)}
+html.arOnlyV1739 #result .ar-tabs.stkV1766{box-shadow:0 6px 8px -8px rgba(15,23,42,.35)}
 </style>
 <script id="v1747-ar-sticky">
 /* v1747 : 고정 줄 위치 = 위 메뉴 높이 · 제목 줄 높이 (바뀔 때만 CSS 변수 씀) */
@@ -53623,9 +53627,10 @@ function fit(){ try{
   var tm=document.querySelector('header.hdStkV1763')||document.getElementById('topMenu'), hd=document.querySelector('#result .ar-head'); /* v1763 */ if(!tm||!hd)return;
   var a=Math.round(tm.getBoundingClientRect().height), b=a+Math.round(hd.getBoundingClientRect().height), bg=bgOf(hd.parentElement);
   var k=a+'|'+b+'|'+bg; if(k!==last){ last=k; var s=document.documentElement.style; s.setProperty('--arStkA',a+'px'); s.setProperty('--arStkB',b+'px'); s.setProperty('--arStkBg',bg); }
-  var o=window.scrollY>40; if(o!==on){ on=o; document.documentElement.classList.toggle('arStkOnV1747',o); }
+  var o=window.scrollY>40; stkV1766(o);
 }catch(_e){} }
-window.addEventListener('scroll',function(){ var o=window.scrollY>40; if(o!==on){ on=o; document.documentElement.classList.toggle('arStkOnV1747',o); } },{passive:true});
+function stkV1766(o){ var tb=document.querySelector('#result .ar-tabs'); if(tb&&tb.classList.contains('stkV1766')!==o)tb.classList.toggle('stkV1766',o); }   /* v1766 : html 대신 탭 줄에만 class */
+window.addEventListener('scroll',function(){ stkV1766(window.scrollY>40); },{passive:true});
 window.addEventListener('resize',fit);
 function watch(){ var r=document.getElementById('result'); if(!r){ setTimeout(watch,500); return; } new MutationObserver(function(){ requestAnimationFrame(fit); }).observe(r,{childList:true}); fit(); }
 watch(); setInterval(fit,1000);
@@ -53684,7 +53689,7 @@ function goCredit(){
   try{ state.credit=state.credit||{}; state.credit.by='cust'; state.credit.cat=null; }catch(_e){}
   var b=document.querySelector('#topMenu .tm-item[data-act="credit"]');
   if(b){ try{ b.click(); }catch(_e){} } else { try{ state.act='credit'; runAct(); }catch(_e){} }
-  try{ window.scrollTo({top:0}); }catch(_e){}
+  try{ if((window.scrollY||0)>0)window.scrollTo({top:0}); }catch(_e){}   /* v1766 */
 }
 window.arOnlyGoV1739={ar:goAr,credit:goCredit};
 /* 신용등급별 매출 버튼 (미수관리 메뉴 오른쪽) */
@@ -63864,6 +63869,54 @@ html #result.crV1738 table#tbl tbody td,html #result.crV1738 table#tbl tfoot td,
 (function(){
 function f(){ try{ var s=document.getElementById('v1178-boot-hold'); if(!s)return; var off=document.documentElement.classList.contains('rgOnV1178'); if(s.disabled!==off)s.disabled=off; }catch(_e){} }
 f(); setInterval(f,1000);
+})();
+</script>
+<script id="v1766-ar-has-off">
+/* v1766 : 미수 전용 화면에서는 매출분석 다른 화면용 :has() 규칙(170여 개)을 뺌
+   - :has() 규칙이 많으면 글자 하나만 바뀌어도(동기화 표시 등) 문서 전체(2만여 요소) 스타일을 다시 계산 → 0.1~0.2초씩 멈춤
+   - 미수 화면에서 실제로 쓰는 것(.ar-… · #result:has(#tbl))만 남김 · 나중에 붙는 style 도 3초마다 새 것만 확인 */
+(function(){
+if(!window.__AR_ONLY_V1739)return;
+var KEEP=/^\.ar-|\.ar-page|^#result:has\(#tbl\)/, seen=(typeof WeakSet==='function')?new WeakSet():null, lastN=-1;
+function strip(rules,ss){ for(var k=rules.length-1;k>=0;k--){ var r=rules[k]; try{
+  if(r.cssRules&&!r.selectorText){ strip(r.cssRules,r); continue; }   /* @media 안 */
+  var st=r.selectorText; if(st&&st.indexOf(':has(')>=0&&!KEEP.test(st))ss.deleteRule(k); }catch(_e){} } }
+function run(){ try{ var L=document.styleSheets; if(L.length===lastN)return; lastN=L.length;
+  for(var i=0;i<L.length;i++){ var ss=L[i]; if(seen&&seen.has(ss))continue; try{ strip(ss.cssRules,ss); if(seen)seen.add(ss); }catch(_e){} } }catch(_e){} }
+run(); document.addEventListener('DOMContentLoaded',run); window.addEventListener('load',run); setInterval(run,3000);
+})();
+</script>
+<style id="v1766-ar-menu-press-css">
+/* v1766 : 메뉴를 누르면 화면을 그리기 전에 먼저 버튼 색부터 바뀜 */
+html.arOnlyV1739 #topMenu .pressV1766{background:#1e3a5f!important;color:#fff!important;border-color:#1e3a5f!important}
+html.arOnlyV1739 #topMenu .dimV1766{background:#f1f5f9!important;color:#1e3a5f!important;border-color:#e2e8f0!important;box-shadow:none!important}
+</style>
+<script id="v1766-ar-menu-press">
+/* v1766 : 미수 전용 화면 위 메뉴 4개(💰 미수관리·🗓️ 달력보기·📊 차트·💳 신용등급별 매출)
+   - 누르면 그 버튼을 바로 진하게(다른 버튼은 흐리게) 칠하고, 그 그림이 화면에 나온 다음(다음 프레임) 원래 동작을 실행
+     → 화면 그리기가 1초 걸려도 «눌렸다»가 바로 보임
+   - 그리는 중에 또 누르면 마지막 것 하나만 실행 (여러 번 눌러 밀리는 것 방지) */
+(function(){
+if(!window.__AR_ONLY_V1739)return;
+var IDS=['arMenuTop','arCalBtnV1742','arGtBtnV1743','arCrBtnV1739'];
+var pass=false, want=null, busy=false;
+function clearMarks(){ IDS.forEach(function(id){ var b=document.getElementById(id); if(b){ b.classList.remove('pressV1766'); b.classList.remove('dimV1766'); } }); }
+function mark(btn){ IDS.forEach(function(id){ var b=document.getElementById(id); if(!b)return; var me=(b===btn); b.classList.toggle('pressV1766',me); b.classList.toggle('dimV1766',!me); }); }
+function run(){
+  if(!want){ busy=false; return; }
+  var b=want; want=null;
+  pass=true; try{ b.click(); }catch(_e){} pass=false;
+  /* 그린 뒤 원래 표시(active)로 돌아감 */
+  requestAnimationFrame(function(){ setTimeout(function(){ if(want){ run(); return; } busy=false; clearMarks(); },0); });
+}
+window.addEventListener('click',function(e){
+  if(pass)return;
+  var t=e.target&&e.target.closest&&e.target.closest('#arMenuTop,#arCalBtnV1742,#arGtBtnV1743,#arCrBtnV1739'); if(!t)return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  mark(t); want=t;
+  if(busy)return; busy=true;
+  requestAnimationFrame(function(){ setTimeout(run,0); });   /* 눌림 표시를 먼저 화면에 그린 뒤 실행 */
+},true);
 })();
 </script>
 <style id="v1765-cr-trend-css">
