@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1767';
+<script>window.APP_BUILD='v1768';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -22125,8 +22125,11 @@ window.arDetailHtmlV1231=function(cust){
   function calc(model){
     if(model.__v1719)return model.__v1719;
     var y=+model.year, custs=model.customers||[], set=new Map(); custs.forEach(function(o){ if(o&&o.cust)set.set(o.cust,o); });
-    var end=String(model.end||(y+'-12-31')), ey=+end.slice(0,4), lastM=ey===y?(+end.slice(5,7)-1):(ey>y?11:-1);
+    var end=String(model.end||(y+'-12-31'));
+    try{ var aoV1768=String(state.ar.asOf||(typeof arLatestDate==='function'?arLatestDate():'')||''); if(/^\d{4}-\d{2}-\d{2}$/.test(aoV1768)&&end>aoV1768)end=aoV1768; }catch(_e){}   /* v1768 : 기준일 뒤는 예상 */
+    var ey=+end.slice(0,4), lastM=ey===y?(+end.slice(5,7)-1):(ey>y?11:-1);
     var refs=[]; for(var i=0;i<12;i++)refs.push(i===lastM?end:ds(me(y,i)));
+    if(!set.size){ try{ (arModel(y-1).customers||[]).forEach(function(o){ if(o&&o.cust)set.set(o.cust,o); }); }catch(_e){} }   /* v1768 : 자료 없는 다음 해(2027)는 올해 업체·결제조건으로 예상 */
     var bills=[];
     (state.ar.receipts||[]).forEach(function(r){
       if(arMethod(r)!=='받을어음')return; var d=String(r.date||''); if(!d||d>end)return;
@@ -22143,7 +22146,7 @@ window.arDetailHtmlV1231=function(cust){
       if(b.due){ var dy=+b.due.slice(0,4); if(dy===y)due[+b.due.slice(5,7)-1].push(b); else if(dy>y&&b.due>end)later.push(b); }
     });
     /* 수금예상 : 월말 마감 + 결제조건 N일 */
-    var exp=Array(12).fill(0), sales=new Map();
+    var exp=Array(12).fill(0), expN=Array(12).fill(0), sales=new Map();   /* v1768 : expN = 다음 해 */
     (CUR||[]).forEach(function(r){
       if(!(r.d instanceof Date))return; var yy=r.d.getFullYear(); if(yy<y-1||yy>y)return;
       if(arDate(r.d)>end)return; var c=arCust(r.cust); if(!set.has(c))return;
@@ -22152,9 +22155,9 @@ window.arDetailHtmlV1231=function(cust){
     var pds={};
     sales.forEach(function(v,key){
       var p=key.split('\u0001'), o=set.get(p[0]), pd=Math.max(0,+(o&&o.payDays)||0); pds[pd]=1;
-      var dt=me(+p[1],+p[2]); dt.setDate(dt.getDate()+pd); if(dt.getFullYear()===y)exp[dt.getMonth()]+=v;
+      var dt=me(+p[1],+p[2]); dt.setDate(dt.getDate()+pd); if(dt.getFullYear()===y)exp[dt.getMonth()]+=v; else if(dt.getFullYear()===y+1)expN[dt.getMonth()]+=v;
     });
-    var res={y:y,end:end,lastM:lastM,pend:pend,pendN:pendN,recv:recv,due:due,later:later,exp:exp,bills:bills,one:set.size===1,pds:Object.keys(pds).map(Number)};
+    var res={y:y,end:end,lastM:lastM,pend:pend,pendN:pendN,recv:recv,due:due,later:later,exp:exp,expN:expN,bills:bills,one:set.size===1,pds:Object.keys(pds).map(Number)};
     try{ Object.defineProperty(model,'__v1719',{value:res,configurable:true,enumerable:false,writable:true}); }catch(_e){ model.__v1719=res; }
     return res;
   }
@@ -22200,6 +22203,12 @@ window.arDetailHtmlV1231=function(cust){
             +((fut||cur)&&p.v?'<text class="lb" x="'+p.x+'" y="'+Math.max(12,p.y-10)+'" text-anchor="middle" style="fill:#0e7490;font-size:9.5px;font-weight:800">'+(fut?'예상 ':'')+M(p.v)+'</text>':'')
             +(!fut&&!cur&&p.v?'<text class="lbl-foc" x="'+p.x+'" y="'+Math.max(12,p.y-10)+'" text-anchor="middle" style="fill:#0e7490;font-size:10px;font-weight:800">'+M(p.v)+' <tspan style="fill:#64748b;font-weight:600">(실제 '+(p.v?Math.round(act/p.v*100):0)+'%)</tspan></text>':'')+'</g>';
         });
+        if(S.expN&&S.expN.some(function(v){ return v>0; })){   /* v1768 : 12월 오른쪽 위 → 다음 해 */
+          var nx1=[]; for(var q1=0;q1<12&&nx1.length<3;q1++){ if(S.expN[q1])nx1.push((q1+1)+'월 '+M(S.expN[q1])); }
+          var dp=ep[11];
+          g+='<g><title>'+(S.y+1)+'년 수금예상(결제일 기준)\n'+S.expN.map(function(v,i){ return v?(i+1)+'월 '+W(v)+'원':''; }).filter(Boolean).join('\n')+'\n연도 '+(S.y+1)+' 를 고르면 그래프로 보임</title>'
+            +'<text x="'+(dp.x+14)+'" y="'+Math.max(24,dp.y+22)+'" text-anchor="end" style="fill:#0e7490;font-size:9.5px;font-weight:800">→ '+(S.y+1)+'년 '+X(nx1.join(' · '))+'</text></g>';
+        }
         g+='</g>';
       }
       /* 범례 (왼쪽 위) */
@@ -22230,6 +22239,7 @@ window.arDetailHtmlV1231=function(cust){
       var nx=[]; for(var j=Math.max(0,lm);j<12;j++){ var fl=S.due[j].filter(function(b){ return b.due>S.end; }); if(fl.length)nx.push((j+1)+'월 '+fl.length+'건 '+M(fl.reduce(function(t,b){ return t+b.a; },0))); }
       if(S.later.length)nx.push((S.y+1)+'년 이후 '+S.later.length+'건 '+M(S.later.reduce(function(t,b){ return t+b.a; },0)));
       var ex=[]; for(var e2=Math.max(0,lm);e2<12&&ex.length<3;e2++){ if(S.exp[e2])ex.push((e2+1)+'월 '+M(S.exp[e2])); }
+      if(S.expN){ var _fy=true; for(var e3=0;e3<12&&ex.length<6;e3++){ if(S.expN[e3]){ ex.push((_fy?(S.y+1)+'년 ':'')+(e3+1)+'월 '+M(S.expN[e3])); _fy=false; } } }   /* v1768 : 다음 해까지 */
       var sum='<div class="arBillSumV1719" data-bal="'+Math.round(bal)+'" data-pend="'+Math.round(pe)+'" data-pn="'+pn+'">'
         +'<span class="it"><i style="color:#ef4444"></i>미수(어음 미포함) <b>'+W(bal)+'원</b></span>'
         +(pe>0?'<span class="it inc"><i></i>미수(어음 포함) <b>'+W(bal+pe)+'원</b> <span style="color:#94a3b8;font-weight:400">(만기 전 어음 '+pn+'건 '+W(pe)+'원)</span></span>':'<span class="it inc">만기 전 어음 없음</span>')
