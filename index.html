@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1777';
+<script>window.APP_BUILD='v1778';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -64067,6 +64067,7 @@ html .arGtV1742 .tl>s.now{width:2px!important;margin-left:-1px;opacity:1!importa
 <style id="v1770-cr-chart-css">
 /* v1770 : 업체명 누르면 추이 그래프 */
 #tbl .crNameV1770{cursor:pointer;color:#1e3a5f;font-weight:700;border-bottom:1px dashed transparent}
+#result.crV1738 table tbody td .crNameV1770{font-size:13px!important}   /* v1778 : 업체명 1px 크게(12 → 13px) */
 #tbl .crNameV1770:hover{color:#1d4ed8;border-bottom-color:#93c5fd}
 #tbl .crNameV1770::after{content:' 📈';font-size:10px;opacity:.35}
 #tbl tr.crSelV1770>td{background:#eff6ff!important}
@@ -64076,32 +64077,40 @@ html .arGtV1742 .tl>s.now{width:2px!important;margin-left:-1px;opacity:1!importa
 #crChartV1770 .ttCloseV1770{flex:0 0 auto}
 </style>
 <script id="v1770-cr-chart">
-/* v1770 : 신용등급별 매출 업체별 표에서 업체명을 누르면 표 바로 위에 그 업체 «월별 매출 추이» (trendTopV760 · custMonthChartV665)
-   - 다시 그리지 않고 그래프 칸만 끼워 넣음(빠름) · ✕ 추이 닫기 = 선택 해제 · 상태 필터를 바꿔도 그 업체가 표에 있으면 유지 */
+/* v1770 → v1778 : 신용등급별 관리 업체별 표 위 «월별 매출 추이» (trendTopV760 · custMonthChartV665)
+   - 기본 = 표에 있는 업체 전체(상태 필터 적용) 합계 추이 · 업체명 누르면 그 업체 추이 · 같은 업체명 다시 누르면 전체로
+   - ✕ 추이 닫기 : 업체 보던 중이면 전체로, 전체면 접힘(📈 추이 보기) · 다시 그리지 않고 그래프 칸만 끼워 넣음 */
 (function(){
-var K='crCustV1770';
+var K='crCustV1770', SRC=[];
 function box(){ var r=document.getElementById('result'), tw=r&&r.querySelector('.tablewrap'); if(!tw)return null;
   var b=document.getElementById('crChartV1770'); if(!b){ b=document.createElement('div'); b.id='crChartV1770'; tw.parentNode.insertBefore(b,tw); } return b; }
 function mark(){ var c=state.credit&&state.credit.selCustV1770; document.querySelectorAll('#tbl .crNameV1770').forEach(function(s){ var tr=s.closest('tr'); if(!tr)return; var on=!!c&&s.getAttribute('data-c')===c; if(tr.classList.contains('crSelV1770')!==on)tr.classList.toggle('crSelV1770',on); }); }
-function clear(){ state.credit.selCustV1770=null; var b=document.getElementById('crChartV1770'); if(b)b.remove(); mark(); }
+function allRows(){ return (typeof CUR!=='undefined'&&Array.isArray(CUR))?CUR:[]; }
 function draw(){
-  var c=state.credit&&state.credit.selCustV1770; if(!c){ clear(); return; }
-  state._tt=state._tt||{}; var st=state._tt[K]||(state._tt[K]={});
-  if(st.off){ st.off=0; clear(); return; }   /* ✕ 추이 닫기 */
-  var rows=((typeof CUR!=='undefined'&&Array.isArray(CUR))?CUR:[]).filter(function(r){ return r.cust===c; });
-  var h=''; try{ h=trendTopV760(c,rows,K,{hint:'업체명을 다시 누르면 닫힘'}); }catch(_e){}
+  state.credit=state.credit||{}; state._tt=state._tt||{}; var st=state._tt[K]||(state._tt[K]={});
+  var c=state.credit.selCustV1770;
+  if(st.off){ st.off=0; if(c){ state.credit.selCustV1770=null; c=null; } else state.credit.chartOffV1778=1; }   /* ✕ 추이 닫기 */
   var b=box(); if(!b)return;
+  if(!c&&state.credit.chartOffV1778){
+    b.innerHTML='<div class="ctrlbar" style="margin:0 0 8px"><button type="button" class="btn ghost crOpenV1778" style="font-size:12px;padding:4px 12px;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;font-weight:800">📈 추이 보기</button><span class="sub2">업체명을 누르면 그 업체 추이</span></div>';
+    b.querySelector('.crOpenV1778').addEventListener('click',function(){ state.credit.chartOffV1778=0; draw(); }); mark(); return; }
+  var rows, lab, hint;
+  if(c){ rows=allRows().filter(function(r){ return r.cust===c; }); lab=c; hint='업체명을 다시 누르면 전체 추이'; }
+  else { var set={}, n=0; (SRC||[]).forEach(function(r){ if(!set[r.cust]){ set[r.cust]=1; n++; } });
+    rows=allRows().filter(function(r){ return set[r.cust]===1; });
+    lab='전체'+(state.credit.cat?' · '+state.credit.cat:'')+' '+n+'개 업체'; hint='업체명을 누르면 그 업체 추이'; }
+  var h=''; try{ h=trendTopV760(lab,rows,K,{hint:hint}); }catch(_e){}
   /* 닫기 버튼 class 를 바꿈 — 예전 스크립트(v901·v1020)가 ttCloseV760 줄에 «품번·품명·규격 표 검색»을 붙이는 것 방지 */
   h=String(h||'').split('ttCloseV760').join('ttCloseV1770');
-  b.innerHTML=h||('<div class="sub2" style="padding:10px">'+esc(c)+' : 출고 자료 없음</div>');
+  b.innerHTML=h||('<div class="sub2" style="padding:10px">'+esc(lab)+' : 출고 자료 없음</div>');
   try{ bindTrendTopV760(K,draw); }catch(_e){}
-  b.querySelectorAll('.ttCloseV1770').forEach(function(x){ x.addEventListener('click',clear); });
+  b.querySelectorAll('.ttCloseV1770').forEach(function(x){ x.addEventListener('click',function(){ st.off=1; draw(); }); });
   mark();
 }
 function show(c){
   state.credit=state.credit||{};
-  if(state.credit.selCustV1770===c){ clear(); return; }   /* 같은 업체 다시 누르면 닫기 */
-  state.credit.selCustV1770=c; draw();
+  state.credit.selCustV1770=(state.credit.selCustV1770===c)?null:c;   /* 같은 업체 다시 누르면 전체로 */
+  state.credit.chartOffV1778=0; draw();
   var b=document.getElementById('crChartV1770'); if(!b)return;
   var hd=document.querySelector('header'), off=(hd?hd.getBoundingClientRect().bottom:0)+8, top=b.getBoundingClientRect().top;
   if(top<off||top>window.innerHeight*0.6)window.scrollTo({top:Math.max(0,window.scrollY+top-off)});
@@ -64115,9 +64124,9 @@ document.addEventListener('click',function(e){
 var mo=null, tblEl=null;
 function watchTbl(){ var tb=document.getElementById('tbl'); if(!tb||tb===tblEl)return; tblEl=tb; if(mo)mo.disconnect(); mo=new MutationObserver(function(){ try{ mark(); }catch(_e){} }); mo.observe(tb,{childList:true}); }
 window.crChartMountV1770=function(src){
-  watchTbl();
-  var c=state.credit&&state.credit.selCustV1770; if(!c)return;
-  if(!(src||[]).some(function(r){ return r.cust===c; })){ state.credit.selCustV1770=null; return; }   /* 필터로 표에서 빠지면 닫기 */
+  watchTbl(); SRC=src||[];
+  var c=state.credit&&state.credit.selCustV1770;
+  if(c&&!SRC.some(function(r){ return r.cust===c; }))state.credit.selCustV1770=null;   /* 필터로 표에서 빠지면 전체로 */
   draw();
 };
 })();
