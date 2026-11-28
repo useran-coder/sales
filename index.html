@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1774';
+<script>window.APP_BUILD='v1775';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -4286,7 +4286,7 @@ function renderDrill1(){
   const _ttTop=trendTopV760(String(parentRow.label||''),src,_ttKey,{year:monOn?yr:0,hint:'',toolbarSuffix:(cfg0.by!=='cust'&&new Set((src||[]).map(r=>r.cust)).size>1?`<button type="button" class="btn${byCustV1154?'':' ghost'}" id="drillByCustV1154" title="${byCustV1154?'다시 '+esc(cfg0.byLabel)+'별로 봅니다':'이 항목을 산 거래처별 매출로 봅니다'}" style="font-size:12px;padding:4px 14px;font-weight:800;${byCustV1154?'background:#1e3a5f;color:#fff;border-color:#1e3a5f':'background:#fff;color:#1e3a5f;border-color:#cbd5e1'}">🏢 업체별${byCustV1154?' ✓':''}</button>`:'')});
   /* v835 : 거래처 매출순위뿐 아니라 «거래처 담당자 현황»에서 들어왔을 때도 거래내역 버튼을 보여 줍니다 */
   const _fromCmgrV835=!!(state._parent&&state._parent.act==='cmgr');
-  const customerTradeBtn=(state._parent&&(state._parent.act==='rank-cust'||_fromCmgrV835))?`<button class="btn" id="rankCustTradeHistV855" type="button" style="font-size:13px;padding:5px 12px;background:#1d4ed8;color:#fff;border-color:#1d4ed8">📒 거래내역</button>`:'';
+  const customerTradeBtn=(state._parent&&(state._parent.act==='rank-cust'||state._parent.act==='credit'||_fromCmgrV835))?`<button class="btn" id="rankCustTradeHistV855" type="button" style="font-size:13px;padding:5px 12px;background:#1d4ed8;color:#fff;border-color:#1d4ed8">📒 거래내역</button>`:'';
   /* v1294 : 거래처별 마지막 출고일에서 업체를 고르면 그래프 위에 업체 정보 카드 */
   let _profV1294=''; try{ if(state._parent&&state._parent.act==='last-cust'&&typeof custProfileHTML==='function')_profV1294=custProfileHTML(String(parentRow.key||parentRow.label||''))||''; }catch(_p1294){}
   const controls=_profV1294+_ttTop+(monthly?`<div class="ctrlbar">${customerTradeBtn}<button class="btn ghost" id="prodDrillMonBtn" style="font-size:13px;padding:5px 12px;${monOn?'background:var(--navy);color:#fff;border-color:var(--navy)':''}">📅 월별보기${monOn?' 끄기':''}</button>${yrBtns}${metricBtns}<span class="sub2">${monOn?`${yr}년 거래처별 1~12월 ${groupRankDrill?(groupMetric==='qty'?'수량':'매출액'):'매출액'}입니다.`:'선택 제품의 거래처별 월 매출을 펼쳐봅니다.'}</span></div>${productQtyTrend}${trend}`:'');
@@ -8729,6 +8729,8 @@ function regionSales(){
   _grpRender('region', title, groupOf, glabel, note,
     {searchVendors:true, controlsHtml:ctrl+(lvl==='course'?courseTimeLegend():''), gradeDist:true, mixCols:true, yoy:true, labelCell:(lvl==='course'?(o=>`${courseBadge(o.key)} ${courseTimeBadge(o.key)}`):undefined), onMount:()=>{ $('#result').querySelectorAll('#rgnSeg button').forEach(b=>b.addEventListener('click',()=>{ state.region.level=b.dataset.v; regionSales(); })); }});
 }
+function crOpenCustV1775(crow,src){ const cu=String(crow.key||crow.label||''); const yrRows=(src||[]).filter(r=>r.cust===cu), allRows=(CUR||[]).filter(r=>r.cust===cu);   /* v1775 */
+  state._inDrill=true; openDrill({key:cu,label:cu},{by:'name',byLabel:'품목군',monthly:true,rowsFor:()=>yrRows.slice(),monRowsFor:()=>allRows.slice()}); try{ window.scrollTo(0,0); }catch(_e){} }
 function creditSales(){
   const cat=state.credit.cat;
   const by=state.credit.by||'cust';   /* v1719 : 기본 = 업체별 */
@@ -8743,10 +8745,10 @@ function creditSales(){
     /* v1719 : 업체별 — 전체 거래처를 한 표로(상태 필터 적용), 신용등급·상태·결제일 바로 수정 */
     const src=cat?periodRows().filter(r=>catOf(r.cust)===cat):periodRows();
     custDrillView(cat?`신용등급별 매출 · ${cat}`:'신용등급별 매출', src, ()=>{state.credit.cat=null;creditSales();}, 'credit',
-      {controlsHtml:ctrl,onMount:()=>{ bind(); if(!cat){ const bb=document.getElementById('backBtn'); if(bb)bb.remove(); } try{ if(window.crChartMountV1770)window.crChartMountV1770(src); }catch(_e){} }});
+      {controlsHtml:ctrl,rowDrill:crow=>crOpenCustV1775(crow,src),onMount:()=>{ bind(); if(!cat){ const bb=document.getElementById('backBtn'); if(bb)bb.remove(); } try{ if(window.crChartMountV1770)window.crChartMountV1770(src); }catch(_e){} }});
   } else if(cat){
     const src=periodRows().filter(r=>catOf(r.cust)===cat);
-    custDrillView(`신용상태 · ${cat}`, src, ()=>{state.credit.cat=null;creditSales();}, 'credit', {controlsHtml:ctrl,onMount:bind});
+    custDrillView(`신용상태 · ${cat}`, src, ()=>{state.credit.cat=null;creditSales();}, 'credit', {controlsHtml:ctrl,rowDrill:crow=>crOpenCustV1775(crow,src),onMount:bind});
   } else if(by==='grade'){
     _grpRender('credit','신용등급별 매출', r=>gradeDisp(gradeRec(r.cust).grade)||'(미지정)', '신용등급',
       '거래처 <b>신용등급</b>(A+~C- · 선결제 · 거래제한 · 거래중지)별 매출입니다. 등급행 클릭 → 거래처(신용등급·결제일 <b>직접 수정</b>) → 제품. 아래 <b>기준표</b>에서 매출규모·상태 기준을 확인하세요.',
