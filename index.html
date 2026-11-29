@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1822';
+<script>window.APP_BUILD='v1823';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -8552,8 +8552,8 @@ function custDrillView(label, src, backFn, act, extra2){
   let cols=[ {k:'rank',t:'순위',cls:'rank',cell:(o,i)=>i+1},
     {k:'label',t:'거래처',cls:'l',cell:o=>(act==='credit'?`<span class="crNameV1770" data-c="${esc(o.key)}" title="누르면 표 위에 월별 매출 추이">${esc(o.label)}</span>`:esc(o.label)+' '+catChip(o.key))},
     ...(act==='cls'?[]:[{k:'gclsV1263',t:'업체구분',cls:'l',cell:o=>catsBadges(o.key),sortVal:o=>catsOf(o.key).join(' ')||'힣'}]),   /* v1263 : 고객관리 왼쪽에 업체구분(업체분류) */
-    {k:'_s',t:'고객관리',cls:'mgr',cell:o=>mgrBadge(mgrS(o.label)),sortVal:o=>mgrS(o.label)},
-    {k:'_t',t:'기술개발',cls:'mgr',cell:o=>mgrBadge(mgrT(o.label)),sortVal:o=>mgrT(o.label)},
+    {k:'_s',t:'고객관리',cls:'mgr',cell:o=>(act==='credit'&&window.crMgrCellV1823)?crMgrCellV1823('s',o.label):mgrBadge(mgrS(o.label)),sortVal:o=>mgrS(o.label)},   /* v1823 : 신용등급별 관리에서 담당자 수정 */
+    {k:'_t',t:'기술개발',cls:'mgr',cell:o=>(act==='credit'&&window.crMgrCellV1823)?crMgrCellV1823('t',o.label):mgrBadge(mgrT(o.label)),sortVal:o=>mgrT(o.label)},
     ...extra,
     {k:'amt',t:`매출액(${unitLabel()})`,cell:o=>disp(o.amt),sortVal:o=>o.amt},
     {k:'share',t:'비중',cell:o=>o.share.toFixed(1)+'%',sortVal:o=>o.share},
@@ -54315,6 +54315,51 @@ html body .plnV1781 .tw{max-height:none!important;overflow-y:visible!important}
   function hook(){ var r=document.getElementById('result'); if(!r){ setTimeout(hook,500); return; } new MutationObserver(function(ms){ for(var i=0;i<ms.length;i++){ var tg=ms[i].target; if(!(fix&&(tg===fix||fix.contains(tg)))){ req(); return; } } }).observe(r,{childList:true,subtree:true}); req(); }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook,{once:true}); else hook();
   window.plnHeadSyncV1820=function(){ src=null; req(); };
+})();
+</script>
+<style id="v1823-cr-mgr-css">
+.crMgrV1823{display:inline-flex;align-items:center;gap:2px;justify-content:center;white-space:nowrap}
+.crMgrEdV1823{border:none;background:none;cursor:pointer;font-size:11px;opacity:.45;padding:0 1px;line-height:1}
+.crMgrEdV1823:hover{opacity:1}
+.crMgrAddV1823{border:1px dashed #cbd5e1;background:#fff;color:#94a3b8;cursor:pointer;font-size:11px;padding:1px 7px;border-radius:9px;font-family:inherit}
+.crMgrAddV1823:hover{border-color:#6366f1;color:#4f46e5}
+.crMgrInV1823{font-size:12px;padding:2px 5px;border:1px solid #6366f1;border-radius:6px;font-family:inherit;width:96px}
+</style>
+<script id="v1823-cr-mgr">
+/* v1823 : 신용등급별 관리 표 고객관리·기술개발 담당자 수정 — 거래처 담당자 화면과 같은 state.mgrOverride + saveSettings(동기화) */
+(function(){
+  function cur(role,c){ try{ return role==='s'?mgrS(c):mgrT(c); }catch(_e){ return ''; } }
+  function view(role,c){ var v=cur(role,c);
+    return v&&v!=='미배정' ? mgrBadge(v)+'<button type="button" class="crMgrEdV1823" title="담당자 수정">✏️</button>'
+                           : '<button type="button" class="crMgrAddV1823" title="담당자 추가">＋추가</button>'; }
+  window.crMgrCellV1823=function(role,c){ return '<span class="crMgrV1823" data-role="'+role+'" data-c="'+esc(c)+'">'+view(role,c)+'</span>'; };
+  function names(role){ var s={}; try{ Object.keys(MGR||{}).forEach(function(k){ var r=MGR[k]; if(r&&r[role])s[r[role]]=1; }); }catch(_e){}
+    var o=state.mgrOverride||{}; Object.keys(o).forEach(function(k){ if(o[k]&&o[k][role])s[o[k][role]]=1; });
+    delete s['미배정']; return Object.keys(s).sort(function(a,b){ return a.localeCompare(b,'ko'); }); }
+  function open(sp){ var role=sp.getAttribute('data-role'), c=sp.getAttribute('data-c'), v=cur(role,c); if(v==='미배정')v='';
+    var id='crMgrDLV1823_'+role;
+    sp.innerHTML='<input class="crMgrInV1823" list="'+id+'" value="'+esc(v)+'" placeholder="이름(빈칸=미배정)"><datalist id="'+id+'">'+names(role).map(function(n){ return '<option value="'+esc(n)+'"></option>'; }).join('')+'</datalist>';
+    var i=sp.querySelector('input'); i.focus(); i.select(); sp.__old=v; }
+  function close(sp,save){ if(!sp||!sp.isConnected)return; var i=sp.querySelector('input.crMgrInV1823'); if(!i)return;
+    var role=sp.getAttribute('data-role'), c=sp.getAttribute('data-c'), val=(i.value||'').trim(); if(val==='미배정')val='';
+    if(save&&val!==(sp.__old||'')){
+      state.mgrOverride=state.mgrOverride||{};
+      var keys=[c]; try{ var k2=_nm(c); if(k2&&k2!==c&&state.mgrOverride[k2])keys.push(k2); }catch(_e){}
+      keys.forEach(function(k){ var rec=Object.assign({},state.mgrOverride[k]||{}); rec[role]=val; state.mgrOverride[k]=rec; });
+      try{ if(typeof logEdit==='function')logEdit('담당자',c+' '+(role==='s'?'고객관리':'기술개발')+' → '+(val||'미배정')+' (신용등급별 관리)'); }catch(_e){}
+      try{ saveSettings(); }catch(_e){}
+    }
+    sp.innerHTML=view(role,c);
+    /* 같은 업체가 화면 다른 곳에 있으면 같이 바꿈 */
+    [].forEach.call(document.querySelectorAll('.crMgrV1823[data-role="'+role+'"]'),function(o){ if(o!==sp&&o.getAttribute('data-c')===c&&!o.querySelector('input'))o.innerHTML=view(role,c); });
+  }
+  document.addEventListener('click',function(e){ var sp=e.target.closest&&e.target.closest('.crMgrV1823'); if(!sp)return; e.stopPropagation();
+    if(e.target.closest('.crMgrEdV1823,.crMgrAddV1823')){ e.preventDefault(); [].forEach.call(document.querySelectorAll('.crMgrV1823'),function(o){ if(o!==sp&&o.querySelector('input'))close(o,true); }); open(sp); } },true);
+  document.addEventListener('mousedown',function(e){ if(e.target.closest&&e.target.closest('.crMgrV1823'))e.stopPropagation(); },true);
+  document.addEventListener('keydown',function(e){ var i=e.target; if(!i.classList||!i.classList.contains('crMgrInV1823'))return; e.stopPropagation();
+    if(e.key==='Enter'){ e.preventDefault(); i.__done=1; close(i.closest('.crMgrV1823'),true); } else if(e.key==='Escape'){ e.preventDefault(); i.__done=1; close(i.closest('.crMgrV1823'),false); } },true);
+  document.addEventListener('change',function(e){ var i=e.target; if(!i.classList||!i.classList.contains('crMgrInV1823')||i.__done)return; e.stopPropagation(); i.__done=1; close(i.closest('.crMgrV1823'),true); },true);
+  document.addEventListener('focusout',function(e){ var i=e.target; if(!i.classList||!i.classList.contains('crMgrInV1823')||i.__done)return; setTimeout(function(){ if(i.__done||document.activeElement===i)return; i.__done=1; close(i.closest('.crMgrV1823'),true); },150); },true);
 })();
 </script>
 <style id="v1742-ar-menu-css">
