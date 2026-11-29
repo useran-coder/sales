@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1838';
+<script>window.APP_BUILD='v1839';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -66039,7 +66039,7 @@ html.crmOnlyV1831 #sbV967,html.crmOnlyV1831 #cbBtn,html.crmOnlyV1831 #cbPanel,ht
 #crmV1831 .cr-toast.on{display:block}
 #crmV1831 .help{font-size:12px;color:var(--mut);line-height:1.7}
 #crmV1831 .help b{color:var(--ink2)}
-#crmV1831 svg text{font-size:11px;fill:#64748b}
+#crmV1831 #crMonChart svg text,#crmV1831 #crCMon svg text{font-size:11px;fill:#64748b}
 @media (max-width:1280px){#crmV1831 .g6{grid-template-columns:repeat(3,minmax(0,1fr))}#crmV1831 .g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:900px){
   #crmV1831{flex-direction:column}
@@ -66079,6 +66079,9 @@ html.crmOnlyV1831 #sbV967,html.crmOnlyV1831 #cbBtn,html.crmOnlyV1831 #cbPanel,ht
 #crmV1831 .cr-nav button{color:#d4d4d8}
 #crmV1831 .cr-nav button.on{background:#fff;color:#0b0b0c}
 #crmV1831 .cr-links{border-top-color:rgba(255,255,255,.08)}
+#crmV1831 .crTrend svg{max-width:100%;height:auto}
+#crmV1831 .crTrend{padding-top:4px}
+#crmV1831 .crTrend svg{width:100%!important;max-height:440px}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -66245,7 +66248,7 @@ function vDash(m){
   /* 월별 추이 + ABC */
   var A=act.filter(function(o){ return o.abc==='A'; }), Bq=act.filter(function(o){ return o.abc==='B'; }), Cq=act.filter(function(o){ return o.abc==='C'; });
   var sum=function(a){ return a.reduce(function(s,o){ return s+o.cy; },0); }, sA=sum(A), sB=sum(Bq), sC=sum(Cq), sT=sA+sB+sC||1;
-  h+='<div class="grid g21 mb"><div class="card"><div class="hd"><h3>월별 매출 추이</h3><span>'+m.CY+'년 · '+m.PY+'년</span></div><div class="bd"><div id="crMonChart" style="height:230px"></div></div></div>'
+  h+='<div class="mb">'+trendCard(m)+'</div><div class="grid mb">'
    +'<div class="card"><div class="hd"><h3>거래처 ABC 구성</h3><span>올해 매출 누적 70% · 90%</span></div><div class="bd">'
    +'<div class="abc"><i style="width:'+(sA/sT*100)+'%;background:#1e3a5f"></i><i style="width:'+(sB/sT*100)+'%;background:#60a5fa"></i><i style="width:'+(sC/sT*100)+'%;background:#cbd5e1"></i></div>'
    +'<div class="abcl">'+[['A',A,sA,'#1e3a5f','핵심 · 월 1회 이상 접촉'],['B',Bq,sB,'#60a5fa','육성 · 분기 1회 이상 접촉'],['C',Cq,sC,'#cbd5e1','유지 · 반기 점검']].map(function(x){
@@ -66269,6 +66272,17 @@ function vDash(m){
    +'<div class="card"><div class="hd"><h3>📝 최근 영업활동</h3><span>모든 담당자</span></div><div class="bd ls">'
    +(ra.map(function(a){ return '<div class="it" data-c="'+esc(a.cust)+'"><span class="bg">'+esc(a.t)+'</span><span class="n">'+esc(a.cust)+'</span><span class="m" style="max-width:40%;overflow:hidden;text-overflow:ellipsis">'+esc(a.x)+'</span><span class="m">'+esc(a.d.slice(5))+' · '+esc(a.by||'')+'</span></div>'; }).join('')||'<div class="empty">기록 없음 · 거래처 상세 «영업활동»에서 기록</div>')+'</div></div></div>';
   return h;
+}
+
+/* v1839 : 홈 그래프 = 매출 분석 도구 홈 «매출 추이 · 실적/목표 (연도 기준)»(homeTrendSVG) 그대로 · 연도 선택도 같은 값(state.homeTrendYear) */
+function trendCard(m){
+  if(typeof homeTrendSVG!=='function')return '<div class="card"><div class="hd"><h3>월별 매출 추이</h3><span>'+m.CY+'년 · '+m.PY+'년</span></div><div class="bd"><div id="crMonChart" style="height:230px"></div></div></div>';
+  var svg='', ys=[], Y=m.CY, tot=0;
+  try{ ys=homeTrendYears(); Y=homeTrendYear(); }catch(_e){}
+  try{ (typeof MF==='function'?MF():CUR).forEach(function(r){ if(+String(r.ym||'').slice(0,4)===+Y)tot+=amtOf(r); }); }catch(_e){}
+  try{ svg=homeTrendSVG(); }catch(e){ svg='<div class="empty">그래프를 그리지 못함 : '+esc(e&&e.message||e)+'</div>'; }
+  return '<div class="card"><div class="hd"><h3>매출 추이 · 실적/목표</h3><span>연도 기준</span><span class="sp"></span><span class="muted num" style="font-size:12px">'+Y+'년 총매출 '+cm(tot)+'원</span>'
+   +'<select id="crHtY" class="in" style="width:110px;height:30px;margin-left:8px">'+ys.map(function(y){ return '<option value="'+y+'"'+(+y===+Y?' selected':'')+'>'+y+'년</option>'; }).join('')+'</select></div><div class="bd crTrend">'+svg+'</div></div>';
 }
 function monChart(el,cy,py,CY,PY,endM){
   if(!el)return; var w=Math.max(320,el.clientWidth), h=el.clientHeight||230, l=46, r=10, t=12, b=26, iw=w-l-r, ih=h-t-b;
@@ -66608,6 +66622,7 @@ function bind(r){
     else if(t.id==='crRg'){ S.rg=t.value; render._keep=true; render(); }
     else if(t.id==='crCls'){ S.cls=t.value; render._keep=true; render(); }
     else if(t.id==='crEx'){ S.ex=t.checked; render._keep=true; render(); }
+    else if(t.id==='crHtY'){ state.homeTrendYear=+t.value; state.homeTrendYearPick=1; try{ saveSettings(); }catch(_e){} render._keep=true; render(); }
     else if(t.id==='crWho'){ S.act.who=t.value; render._keep=true; render(); }
   });
   var qT=null;
