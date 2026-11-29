@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1840';
+<script>window.APP_BUILD='v1841';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -66082,6 +66082,11 @@ html.crmOnlyV1831 #sbV967,html.crmOnlyV1831 #cbBtn,html.crmOnlyV1831 #cbPanel,ht
 #crmV1831 .crTrend svg{max-width:100%;height:auto}
 #crmV1831 .crTrend{padding-top:4px}
 #crmV1831 .crTrend svg{width:100%!important;max-height:440px}
+/* v1841 : 고객 담당자 */
+#crmV1831 table.ctT tr.ctN td{border-top:0}
+#crmV1831 table.ctT tr.ctF td{border-top:1px solid #e2e8f0}
+#crmV1831 a.ctl{color:#1d4ed8;text-decoration:none}
+#crmV1831 a.ctl:hover{text-decoration:underline}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -66180,7 +66185,7 @@ function model(){
     else if(o.yoy!=null&&o.yoy<=-0.2)o.status='감소';
     else if(o.yoy!=null&&o.yoy>=0.2)o.status='성장';
     else o.status='유지';
-    /* 관계 건강도 0~100 : 최근 거래 35 · 매출 추세 30 · 미수 연체 20 · 정보·접점 15 */
+    /* 관리점수 0~100 : 최근 거래 35 · 매출 추세 30 · 미수 연체 20 · 정보·접점 15 */
     var rec=o.days==null?0:o.days<=30?35:o.days<=60?28:o.days<=90?18:o.days<=180?8:0;
     var tr=o.yoy==null?(o.cy>0?20:0):o.yoy>=0.1?30:o.yoy>=-0.1?24:o.yoy>=-0.3?14:o.yoy>-0.6?6:0;
     var odR=o.bal>0?o.od/o.bal:0, arS=o.l90>0?0:odR<=0.05?20:odR<=0.3?12:odR<=0.6?6:2;
@@ -66196,10 +66201,10 @@ function model(){
 }
 function scoped(m){ return m.list.filter(function(o){ return S.ex?true:!o.ex; }); }
 function hsCls(v){ return v>=70?'g':v>=45?'y':'r'; }
-function hsTip(){ return '관계 건강도 100점 = 최근 거래 35 · 매출 추세(전년 같은 기간 대비) 30 · 미수 연체 20 · 정보 완성도·최근 활동 15'; }
+function hsTip(){ return '관리점수 100점 = 최근 거래 35 · 매출 추세(전년 같은 기간 대비) 30 · 미수 연체 20 · 정보 완성도·최근 활동 15'; }
 
 /* ── 화면 틀 ── */
-var NAV=[['dash','🏠','홈'],['acc','🏢','거래처'],['mgr','👥','담당자별'],['act','🗓️','영업활동·일정'],['rg','📍','지역 분포'],['up','📤','자료 올리기']];
+var NAV=[['dash','🏠','홈'],['acc','🏢','거래처'],['mgr','👥','담당자별'],['ct','📇','고객 담당자'],['act','🗓️','영업활동·일정'],['rg','📍','지역 분포'],['up','📤','자료 올리기']];
 function shell(){
   var r=D.getElementById('crmV1831'); if(r)return r;
   r=D.createElement('div'); r.id='crmV1831';
@@ -66221,7 +66226,7 @@ function render(){
   var due=0; scoped(m).forEach(function(o){ if(o.nx&&!o.nx.done&&dDays(o.nx.d)<=0)due++; });
   var ct=$('[data-ct="act"]',r); if(ct){ ct.textContent=due; ct.style.display=due?'':'none'; }
   var body=$('#crBody'), st=body.scrollTop;
-  var f={dash:vDash,acc:vAcc,mgr:vMgr,act:vAct,rg:vRg,up:vUp}[S.tab]||vDash;
+  var f={dash:vDash,acc:vAcc,mgr:vMgr,ct:vCt,act:vAct,rg:vRg,up:vUp}[S.tab]||vDash;
   body.innerHTML=f(m); afterRender(S.tab,m);
   if(render._keep)body.scrollTop=st; render._keep=false;
   paintSync(); if(S.cust)drawDrawer();
@@ -66298,7 +66303,7 @@ function monChart(el,cy,py,CY,PY,endM){
 }
 
 /* ── 거래처 목록 ── */
-var COLS=[['abc','등급','c'],['cust','거래처',''],['st','상태','c'],['sido','지역',''],['cy','올해 매출','r'],['yoy','전년 대비','r'],['t3','최근 3개월','r'],['days','최근 거래','r'],['e','영업',''],['s','고객관리',''],['t','기술개발',''],['km','고객 키맨',''],['od','연체 미수','r'],['grade','신용','c'],['hs','건강도','c'],['nx','다음 할 일','']];
+var COLS=[['abc','등급','c'],['grade','신용','c'],['cust','거래처',''],['st','상태','c'],['sido','지역',''],['cy','올해 매출','r'],['yoy','전년 대비','r'],['t3','최근 3개월','r'],['days','최근 거래','r'],['e','영업',''],['s','고객관리',''],['t','기술개발',''],['km','고객 키맨',''],['od','연체 미수','r'],['hs','관리점수','c'],['nx','다음 할 일','']];
 function accRows(m){
   var L=scoped(m), q=S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if(S.abc)L=L.filter(function(o){ return o.abc===S.abc; });
@@ -66335,6 +66340,7 @@ function vAcc(m){
   var rows=L.slice(0,S.lim).map(function(o){
     var dd=o.nx&&!o.nx.done?dDays(o.nx.d):null;
     return '<tr data-c="'+esc(o.cust)+'"><td class="c"><span class="bg '+(o.abc||'c').toLowerCase()+'">'+(o.abc||'–')+'</span></td>'
+     +'<td class="c">'+(o.grade?'<span class="bg cr-'+esc(o.cat)+'">'+esc(o.grade)+'</span>':'')+'</td>'
      +'<td class="nm" title="'+esc(o.cust)+'">'+esc(o.cust)+(o.ex?' <span class="bg">제외</span>':'')+'</td>'
      +'<td class="c"><span class="bg s-'+o.status+'">'+o.status+'</span></td>'
      +'<td class="mu">'+esc(o.sido||'')+'</td>'
@@ -66345,7 +66351,6 @@ function vAcc(m){
      +'<td>'+esc(o.mg.e||'')+'</td><td>'+esc(o.mg.s||'')+'</td><td>'+esc(o.mg.t||'')+'</td>'
      +'<td>'+esc(o.km.n||'')+(o.km.pos?' <span class="muted">'+esc(o.km.pos)+'</span>':'')+'</td>'
      +'<td class="r num '+(o.od>0?'neg':'mu')+'">'+(o.od>0?kr(o.od):'–')+'</td>'
-     +'<td class="c">'+(o.grade?'<span class="bg cr-'+esc(o.cat)+'">'+esc(o.grade)+'</span>':'')+'</td>'
      +'<td class="c"><span class="hs '+hsCls(o.hs)+'" title="'+esc(hsTip())+'">'+o.hs+'</span></td>'
      +'<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">'+(o.nx&&!o.nx.done?('<b style="color:'+(dd<0?'#dc2626':dd===0?'#d97706':'#2563eb')+'">'+(dd<0?(-dd+'일 지남'):dd===0?'오늘':'D-'+dd)+'</b> '+esc(o.nx.x)):'<span class="mu">–</span>')+'</td></tr>'; }).join('');
   h+='<div class="card"><div class="tw" style="max-height:calc(100vh - 230px)"><table class="t"><thead><tr>'+th+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+COLS.length+'" class="empty">조건에 맞는 거래처 없음</td></tr>')+'</tbody></table>'
@@ -66353,7 +66358,7 @@ function vAcc(m){
   return h;
 }
 function exportAcc(m){
-  var L=accRows(m), aoa=[['등급','거래처','상태','지역','주소','사업자등록번호','대표자','회사전화','팩스',m.CY+'년 매출','전년 같은 기간','전년 대비','최근 3개월 증감','최근 거래일','경과일','영업','고객관리','기술개발','키맨','키맨 직책','키맨 연락처','미수잔액','연체 미수','신용등급','신용상태','업체구분','건강도','정보 완성도','다음 할 일','기한','최근 활동']];
+  var L=accRows(m), aoa=[['등급','거래처','상태','지역','주소','사업자등록번호','대표자','회사전화','팩스',m.CY+'년 매출','전년 같은 기간','전년 대비','최근 3개월 증감','최근 거래일','경과일','영업','고객관리','기술개발','키맨','키맨 직책','키맨 연락처','미수잔액','연체 미수','신용등급','신용상태','업체구분','관리점수','정보 완성도','다음 할 일','기한','최근 활동']];
   L.forEach(function(o){ aoa.push([o.abc,o.cust,o.status,o.sido,o.addr,o.ad.bizno||'',o.ad.ceo||'',o.ad.tel||'',o.ad.fax||'',Math.round(o.cy),Math.round(o.pyY),o.yoy==null?'':Math.round(o.yoy*1000)/10,o.t3==null?'':Math.round(o.t3*1000)/10,o.ad.last||'',o.days==null?'':o.days,o.mg.e,o.mg.s,o.mg.t,o.km.n||'',o.km.pos||'',o.km.p||'',Math.round(o.bal),Math.round(o.od),o.grade,o.cat,o.cls.join(', '),o.hs,Math.round(o.fill*100),o.nx&&!o.nx.done?o.nx.x:'',o.nx&&!o.nx.done?o.nx.d:'',o.lastAct?(o.lastAct.d+' '+o.lastAct.t+' '+o.lastAct.x):'']); });
   try{ dlXLSX('고객관리_거래처_'+m.endS+'.xlsx','거래처',aoa); }catch(e){ toast('엑셀을 만들지 못함 : '+(e.message||e)); }
 }
@@ -66371,6 +66376,54 @@ function vMgr(m){
   h+='<div class="card"><div class="tw"><table class="t"><thead><tr><th>담당자</th><th class="r">거래처</th><th class="r">A등급</th><th class="r">올해 매출</th><th>비중</th><th class="r">전년 대비</th><th class="r">감소·휴면·이탈</th><th class="r">연체 미수</th><th class="r">정보 완성도</th><th class="r">최근 30일 활동</th><th class="r">예정 일정</th><th class="r">기한 지남</th></tr></thead><tbody>'
    +arr.map(function(g){ var y=g.pyY>0?g.cy/g.pyY-1:null, sh=tot?g.cy/tot:0; return '<tr data-gp="'+esc(g.k)+'" style="cursor:pointer"><td class="nm">'+esc(g.k)+'</td><td class="r num">'+g.n+'</td><td class="r num">'+g.a+'</td><td class="r num" title="'+cm(g.cy)+'원">'+kr(g.cy)+'</td><td><div class="pbar"><i style="width:'+(sh*100)+'%"></i></div></td><td class="r num '+(y==null?'mu':y>=0?'pos':'neg')+'">'+pct(y)+'</td><td class="r num '+(g.risk?'neg':'mu')+'">'+g.risk+'</td><td class="r num '+(g.od?'neg':'mu')+'">'+(g.od?kr(g.od):'–')+'</td><td class="r num">'+Math.round(g.fill/g.n*100)+'%</td><td class="r num">'+g.acts+'</td><td class="r num">'+g.nx+'</td><td class="r num '+(g.late?'neg':'mu')+'">'+g.late+'</td></tr>'; }).join('')
    +'</tbody></table></div></div>';
+  return h;
+}
+
+
+/* ── v1841 : 고객 담당자 (거래처 쪽 키맨·실무자 연락처 한눈에) ── */
+S.ct={q:'',k:'',rg:''};
+function ctRows(m){
+  var out=[], none=[];
+  scoped(m).filter(function(o){ return o.cy>0||o.py>0; }).forEach(function(o){
+    var ci=info(o.cust), km=ci.keyman||{}, cs=(ci.contacts||[]).filter(function(x){ return x&&(x.n||x.p||x.email); }), n=0;
+    var base={o:o,tel:ci.tel||o.ad.tel||'',fax:ci.fax||o.ad.fax||'',intake:ci.intake||''};
+    if(km.n||km.p||km.email){ out.push(Object.assign({r:'km',i:0,p:km},base)); n++; }
+    cs.forEach(function(x,i){ out.push(Object.assign({r:'c',i:i,p:x},base)); n++; });
+    if(!n)none.push(o); });
+  return {rows:out,none:none};
+}
+function vCt(m){
+  setTitle('고객 담당자','거래처 키맨·실무 담당 연락처 · 매출 큰 거래처 순');
+  var R0=ctRows(m), C=S.ct, q=C.q.trim().toLowerCase().split(/\s+/).filter(Boolean), qd=C.q.replace(/\D/g,'');
+  var rg={}; R0.rows.forEach(function(x){ var k=x.o.sido||'미입력'; rg[k]=(rg[k]||0)+1; });
+  var rows=R0.rows.filter(function(x){ if(C.k==='km'&&x.r!=='km')return false; if(C.k==='c'&&x.r!=='c')return false; if(C.rg&&(x.o.sido||'미입력')!==C.rg)return false;
+    if(!q.length)return true; var p=x.p, s=[x.o.cust,p.n,p.pos,p.dept,p.email,p.m,x.o.mg.e,x.o.mg.s,x.o.mg.t,x.o.sido].join(' ').toLowerCase();
+    if(q.every(function(t){ return s.indexOf(t)>=0; }))return true; return qd.length>=3&&(String(p.p||'')+' '+x.tel).replace(/\D/g,'').indexOf(qd)>=0; });
+  rows.sort(function(a,b){ return (b.o.cy-a.o.cy)||a.o.cust.localeCompare(b.o.cust,'ko')||(a.r==='km'?-1:1)||(a.i-b.i); });
+  var nKm=R0.rows.filter(function(x){ return x.r==='km'; }).length;
+  var h='<div class="fbar"><input type="search" id="crCtQ" placeholder="이름·거래처·전화번호·이메일·부서 검색" value="'+esc(C.q)+'" style="width:320px">'
+   +'<select id="crCtRg"><option value="">지역 전체</option>'+Object.keys(rg).sort(function(a,b){ return rg[b]-rg[a]; }).map(function(k){ return '<option value="'+esc(k)+'"'+(k===C.rg?' selected':'')+'>'+esc(k)+' ('+rg[k]+')</option>'; }).join('')+'</select>'
+   +'<div class="chips">'+[['','전체',R0.rows.length],['km','🔑 키맨',nKm],['c','실무 담당',R0.rows.length-nKm],['none','담당자 미등록 거래처',R0.none.length]].map(function(x){ return '<button class="chip'+(C.k===x[0]?' on':'')+'" data-ctk="'+x[0]+'">'+x[1]+' <b>'+x[2]+'</b></button>'; }).join('')+'</div>'
+   +'<span class="sp"></span><button class="btn" data-tpl="ci">⬇ 엑셀</button></div>';
+  if(C.k==='none'){
+    var L=R0.none.filter(function(o){ return (!C.rg||(o.sido||'미입력')===C.rg)&&(!q.length||q.every(function(t){ return o.cust.toLowerCase().indexOf(t)>=0; })); }).sort(function(a,b){ return b.cy-a.cy; });
+    h+='<div class="card"><div class="tw" style="max-height:calc(100vh - 200px)"><table class="t"><thead><tr><th class="c">등급</th><th>거래처</th><th>지역</th><th class="r">올해 매출</th><th>회사전화</th><th>영업</th><th>고객관리</th><th>기술개발</th><th></th></tr></thead><tbody>'
+     +(L.map(function(o){ return '<tr data-c="'+esc(o.cust)+'" data-ctinfo="1"><td class="c"><span class="bg '+(o.abc||'c').toLowerCase()+'">'+(o.abc||'–')+'</span></td><td class="nm">'+esc(o.cust)+'</td><td class="mu">'+esc(o.sido||'')+'</td><td class="r num">'+kr(o.cy)+'</td><td class="num">'+esc(o.ad.tel||'')+'</td><td>'+esc(o.mg.e||'')+'</td><td>'+esc(o.mg.s||'')+'</td><td>'+esc(o.mg.t||'')+'</td><td><span class="btn sm">＋ 담당자 등록</span></td></tr>'; }).join('')||'<tr><td colspan="9" class="empty">모든 거래처에 담당자 있음</td></tr>')
+     +'</tbody></table></div></div>';
+    return h;
+  }
+  var last='';
+  h+='<div class="card"><div class="tw" style="max-height:calc(100vh - 200px)"><table class="t ctT"><thead><tr><th class="c">등급</th><th>거래처</th><th>구분</th><th>이름</th><th>직책</th><th>부서·업무</th><th>휴대전화</th><th>이메일</th><th>회사전화</th><th>비고</th><th>우리 영업</th><th>우리 고객관리</th></tr></thead><tbody>'
+   +(rows.slice(0,800).map(function(x){ var o=x.o, p=x.p, first=o.cust!==last; last=o.cust; var tel=String(p.p||'').replace(/[^\d+]/g,'');
+     return '<tr data-c="'+esc(o.cust)+'" data-ctinfo="1" class="'+(first?'ctF':'ctN')+'"><td class="c">'+(first?'<span class="bg '+(o.abc||'c').toLowerCase()+'">'+(o.abc||'–')+'</span>':'')+'</td>'
+      +'<td class="nm">'+(first?esc(o.cust):'')+'</td>'
+      +'<td>'+(x.r==='km'?'<span class="bg" style="background:#fef3c7;color:#b45309">🔑 키맨</span>':'<span class="bg">담당</span>')+'</td>'
+      +'<td><b>'+esc(p.n||'')+'</b></td><td class="mu">'+esc(p.pos||'')+'</td><td class="mu" style="max-width:160px;overflow:hidden;text-overflow:ellipsis">'+esc(p.dept||'')+'</td>'
+      +'<td class="num">'+(tel?'<a href="tel:'+esc(tel)+'" class="ctl">'+esc(p.p)+'</a>':'')+'</td>'
+      +'<td>'+(p.email?'<a href="mailto:'+esc(p.email)+'" class="ctl">'+esc(p.email)+'</a>':'')+'</td>'
+      +'<td class="num mu">'+(first?esc(x.tel):'')+'</td><td class="mu" style="max-width:180px;overflow:hidden;text-overflow:ellipsis" title="'+esc(p.m||'')+'">'+esc(p.m||'')+'</td>'
+      +'<td>'+(first?esc(o.mg.e||''):'')+'</td><td>'+(first?esc(o.mg.s||''):'')+'</td></tr>'; }).join('')||'<tr><td colspan="12" class="empty">조건에 맞는 담당자 없음</td></tr>')
+   +'</tbody></table>'+(rows.length>800?'<div class="help" style="padding:10px">'+rows.length+'명 중 800명 표시 · 검색으로 좁히기</div>':'')+'</div></div>';
   return h;
 }
 
@@ -66501,7 +66554,7 @@ function drawDrawer(){
   var bdS=(function(){ var b=dr.querySelector('.dr-bd'); return b?b.scrollTop:0; })(), same=dr.getAttribute('data-c')===o.cust&&dr.getAttribute('data-t')===S.dtab;
   var tags='<span class="bg '+(o.abc||'c').toLowerCase()+'">'+(o.abc||'–')+'등급</span><span class="bg s-'+o.status+'">'+o.status+'</span>'+(o.grade?'<span class="bg cr-'+esc(o.cat)+'">신용 '+esc(o.grade)+(o.cat?' · '+esc(o.cat):'')+'</span>':'')+o.cls.map(function(x){ return '<span class="bg">'+esc(x)+'</span>'; }).join('')+(o.sido?'<span class="bg">'+esc(o.sido)+'</span>':'')+(o.ex?'<span class="bg">제외업체</span>':'');
   var T=[['ov','개요'],['info','기본정보·담당자'],['act','영업활동'+(o.acts.length?' '+o.acts.length:'')],['prod','품목·거래']];
-  var h='<div class="dr-hd"><div class="dr-t"><div><h2>'+esc(o.cust)+'</h2><div class="tags">'+tags+'</div></div><span class="sp"></span><span class="hs '+hsCls(o.hs)+'" style="width:auto;padding:0 10px;height:30px;font-size:13px" title="'+esc(hsTip())+'">건강도 '+o.hs+'</span><button class="dr-x" data-x title="닫기 (Esc)">✕</button></div>'
+  var h='<div class="dr-hd"><div class="dr-t"><div><h2>'+esc(o.cust)+'</h2><div class="tags">'+tags+'</div></div><span class="sp"></span><span class="hs '+hsCls(o.hs)+'" style="width:auto;padding:0 10px;height:30px;font-size:13px" title="'+esc(hsTip())+'">관리점수 '+o.hs+'</span><button class="dr-x" data-x title="닫기 (Esc)">✕</button></div>'
    +'<div class="dr-tabs">'+T.map(function(t){ return '<button type="button" data-dt="'+t[0]+'" class="'+(S.dtab===t[0]?'on':'')+'">'+t[1]+'</button>'; }).join('')+'</div></div><div class="dr-bd">';
   if(S.dtab==='ov')h+=dOv(o,m); else if(S.dtab==='info')h+=dInfo(o); else if(S.dtab==='act')h+=dAct(o); else h+=dProd(o,m);
   h+='</div>'; dr.innerHTML=h; dr.setAttribute('data-c',o.cust); dr.setAttribute('data-t',S.dtab);
@@ -66610,6 +66663,7 @@ function bind(r){
       if(t.closest('#crXls')){ exportAcc(model()); return; }
     }
     if(S.tab==='mgr'){ var pr=t.closest('[data-prole]'); if(pr){ S.prole=pr.getAttribute('data-prole'); keepUi(); render(); return; } var gp=t.closest('[data-gp]'); if(gp){ S.role=S.prole; S.person=gp.getAttribute('data-gp'); S.abc='';S.st='';S.rg='';S.cls='';S.q=''; go('acc'); return; } }
+    if(S.tab==='ct'){ if(t.closest('a.ctl'))return; var ck=t.closest('[data-ctk]'); if(ck){ var v3=ck.getAttribute('data-ctk'); S.ct.k=S.ct.k===v3&&v3?'':v3; render._keep=true; render(); return; } var tp2=t.closest('[data-tpl]'); if(tp2){ tplDown('ci'); return; } var cr=t.closest('tr[data-ctinfo]'); if(cr){ openCust(cr.getAttribute('data-c'),'info'); return; } }
     if(S.tab==='rg'){ var rg=t.closest('[data-rg]'); if(rg){ S.rg=rg.getAttribute('data-rg'); S.abc='';S.st='';S.person='';S.cls='';S.q=''; go('acc'); return; } }
     if(S.tab==='act'){ var rn=t.closest('[data-rng]'); if(rn){ S.act.rng=rn.getAttribute('data-rng'); render._keep=true; render(); return; } }
     if(S.tab==='up'){ var ub=t.closest('[data-upb]'); if(ub){ var k2=ub.getAttribute('data-upb'); pickFile(function(f){ doUpload(k2,f); }); return; } var tp=t.closest('[data-tpl]'); if(tp){ tplDown(tp.getAttribute('data-tpl')); return; } }
@@ -66623,12 +66677,14 @@ function bind(r){
     else if(t.id==='crCls'){ S.cls=t.value; render._keep=true; render(); }
     else if(t.id==='crEx'){ S.ex=t.checked; render._keep=true; render(); }
     else if(t.id==='crHtY'){ state.homeTrendYear=+t.value; state.homeTrendYearPick=1; try{ saveSettings(); }catch(_e){} render._keep=true; render(); }
+    else if(t.id==='crCtRg'){ S.ct.rg=t.value; render._keep=true; render(); }
     else if(t.id==='crWho'){ S.act.who=t.value; render._keep=true; render(); }
   });
   var qT=null;
   r.addEventListener('input',function(e){
     var t=e.target; if(!t)return;
     if(t.id==='crQ'){ clearTimeout(qT); qT=setTimeout(function(){ S.q=t.value; var pos=t.selectionStart; render._keep=true; render(); var n=$('#crQ'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_e){} } },220); }
+    if(t.id==='crCtQ'){ clearTimeout(qT); qT=setTimeout(function(){ S.ct.q=t.value; var pos=t.selectionStart; render._keep=true; render(); var n=$('#crCtQ'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_e){} } },220); }
     if(t.id==='crJump')sugg(t.value);
   });
   r.addEventListener('keydown',function(e){
