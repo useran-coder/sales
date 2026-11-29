@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1795';
+<script>window.APP_BUILD='v1796';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -22847,6 +22847,15 @@ window.arDetailHtmlV1231=function(cust){
         +k('d','todo','계획 미입력',todo+'곳','결제일 경과인데 이번 주 계획 없음','누르면 미입력 업체만')
         +k('e','long','장기미수 90일↑',W(lgA)+'원',lg.length+'개 업체','누르면 장기미수 업체만')+'</div>'; }
     function opt(list,v){ return list.map(function(x){ return '<option'+(x===v?' selected':'')+'>'+X(x)+'</option>'; }).join(''); }
+    /* v1796 : 업체 담당자 목록 = 📇 매출처 담당정보(키맨·담당) */
+    function ctcOf(c){ var l=[]; try{ if(typeof wrIssueContacts==='function'){ l=wrIssueContacts(c);
+        if(!l.length){ var ci=state.custInfo||{}; Object.keys(ci).some(function(k){ if(k!==c&&arCust(k)===c){ l=wrIssueContacts(k); return l.length>0; } return false; }); } } }catch(_e){}
+      return l.map(function(x){ return {v:x.name+(x.pos?' '+x.pos:''), t:x.label}; }); }
+    function selK(k,cur,list,hint){ var has0=false, o='<option value="">'+X(hint||'선택')+'</option>';
+      list.forEach(function(x){ var v=typeof x==='string'?x:x.v, tx=typeof x==='string'?x:x.t; if(v===cur)has0=true; o+='<option value="'+X(v)+'"'+(v===cur?' selected':'')+'>'+X(tx)+'</option>'; });
+      if(cur&&!has0)o+='<option value="'+X(cur)+'" selected>'+X(cur)+'</option>';
+      o+='<option value="__in__">✎ 직접 입력…</option>';
+      return '<td class="in sl'+(cur?'':' emp')+'"><select data-k="'+k+'">'+o+'</select></td>'; }
     function rowHtml(r,i){ var o=r.o, e=r.e, pv=r.pv||{}, amt=+e.amt||0, rate=amt?Math.min(999,Math.round(r.wr/amt*100)):0, gd=o.grade?(typeof gradeDisp==='function'?gradeDisp(o.grade):o.grade):'', hl=ps().hl===r.c;
       function inp(k,ph,ty,list){ return '<td class="in'+(ty==='date'?' dt':'')+(k==='amt'?' n':'')+'"><input data-k="'+k+'"'+(ty?' type="'+ty+'"':'')+(list?' list="'+list+'"':'')+(k==='amt'?' inputmode="numeric"':'')+' value="'+X(k==='amt'?(amt?W(amt):''):(e[k]||''))+'"'+(ph?' placeholder="'+X(ph)+'"':'')+' autocomplete="off"></td>'; }
       var stCls=e.st==='회수완료'?'ok':(e.st==='독촉중'||e.st==='지급 지연'||e.st==='법적검토'||e.st==='거래보류')?'bad':e.st==='입금약속'||e.st==='분할회수'?'pr':'';
@@ -22868,9 +22877,9 @@ window.arDetailHtmlV1231=function(cust){
         +'<td class="ro c rx lrd">'+(r.lr?X(r.lr.d):'<span class="mu">-</span>')+'</td>'
         +'<td class="ro n rx">'+(r.lr?W(r.lr.a):'<span class="mu">-</span>')+'</td>'
         +inp('chk','','date')
-        +inp('how',pv.how||'선택','','plnHowV1781')
-        +inp('ctc',pv.ctc||'이름·직급','','plnCtcV1781')
-        +inp('pay',pv.pay||'선택','','plnPayV1781')
+        +selK('how',e.how||'',HOW,pv.how?'지난: '+pv.how:'선택')
+        +selK('ctc',e.ctc||'',ctcOf(r.c),pv.ctc?'지난: '+pv.ctc:(ctcOf(r.c).length?'담당자 선택':'담당정보 없음'))
+        +selK('pay',e.pay||'',PAY,pv.pay?'지난: '+pv.pay:'선택')
         +inp('amt',o.overduePay>=1?W(o.overduePay):'0')
         +inp('due','','date')
         +'<td class="in st '+stCls+'"><select data-k="st"><option value=""></option>'+opt(STS,e.st||'')+'</select></td>'
@@ -22968,6 +22977,8 @@ window.arDetailHtmlV1231=function(cust){
       if(t.matches('[data-pln-mgr]')){ p.mgr=t.value; return redraw(); }
       if(t.matches('[data-pln-s]')){ p.s=t.value; p.sk=''; return redraw(); }
       var k=t.getAttribute('data-k'), tr=t.closest('tr[data-c]'); if(!k||!tr)return;
+      if(t.tagName==='SELECT'&&t.value==='__in__'){ var cv=(ent(tr.getAttribute('data-c'),p.wk)||{})[k]||'', nv0=window.prompt('직접 입력', cv); if(nv0==null){ t.value=cv; return; } nv0=String(nv0).trim(); if(nv0&&!Array.prototype.some.call(t.options,function(op){ return op.value===nv0; })){ var op=document.createElement('option'); op.value=nv0; op.textContent=nv0; t.insertBefore(op,t.lastElementChild); } t.value=nv0; }   /* v1796 */
+      if(t.tagName==='SELECT'&&t.parentNode&&t.parentNode.classList.contains('sl'))t.parentNode.classList.toggle('emp',!t.value);
       var v=t.value.trim(); if(k==='amt'){ v=+(v.replace(/[^\d]/g,''))||0; t.value=v?W(v):''; }
       setEnt(tr.getAttribute('data-c'),p.wk,k,v); refreshLite(tr);
     });
@@ -53973,6 +53984,12 @@ setInterval(function(){ try{ document.querySelectorAll(SEL).forEach(prep); if(cu
 .plnV1781 .sh thead tr.g th .fdV1793:hover{background:rgba(255,255,255,.35)}
 .plnV1781 .sh thead tr.g th.sk .fdV1793{border-color:#94a3b8;background:#fff;color:#334155;margin-left:10px}
 .plnV1781 .sh thead tr.g th.sk .fdT{margin-left:4px;font-size:11px;color:#cbd5e1;font-weight:600}
+</style>
+<style id="v1796-pln-sel-css">
+/* v1796 : 수금계획 선택 칸 */
+.plnV1781 .sh td.in.sl select{cursor:pointer}
+.plnV1781 .sh td.in.sl.emp select{color:#cbd5e1}
+.plnV1781 .sh td.in.sl select option{color:#0f172a}
 </style>
 <style id="v1742-ar-menu-css">
 /* v1742 : 미수 전용 화면 — 🗓️ 달력보기 버튼(미수관리 바로 오른쪽) */
