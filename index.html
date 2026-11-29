@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1815';
+<script>window.APP_BUILD='v1816';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -22336,6 +22336,29 @@ window.arDetailHtmlV1231=function(cust){
       return svg+billRows+sum;
     }catch(_e){ try{ console.warn('v1719',_e); }catch(_c){} return svg; }
   };
+  /* v1816 : 범례 «미수(현재)» ↔ «수금예상(결제일 기준)» 자리 바꿈 */
+  (function(){
+    var baseL=arMonthlySvg;
+    arMonthlySvg=function(){
+      var out=baseL.apply(this,arguments);
+      try{
+        var reE=/<g class="ar-lg-v1222" data-s="exp"[^>]*>[\s\S]*?<\/text><\/g>/, reB=/<g class="ar-lg-v1222" data-s="bal"[^>]*>[\s\S]*?<\/text><\/g>/;
+        var mE=reE.exec(out), mB=reB.exec(out); if(!mE||!mB)return out;
+        var xE=+((/<line x1="(-?[\d.]+)"/.exec(mE[0])||[])[1]), xB=+((/<line x1="(-?[\d.]+)"/.exec(mB[0])||[])[1]); if(isNaN(xE)||isNaN(xB))return out;
+        var sh=function(s,d){ return s.replace(/ (x|x1|x2)="(-?[\d.]+)"/g,function(m,a,v){ return ' '+a+'="'+(+v+d)+'"'; }); };
+        var wE=150, wB=87, dw=wE-wB;
+        var newB=sh(mB[0],xE-xB), newE=sh(mE[0],xB-xE);
+        out=out.replace(mE[0],'\u0001E\u0001').replace(mB[0],'\u0001B\u0001');
+        /* 왼쪽 묶음 : 뒤따르는 어음 안내 글자를 당김 */
+        out=out.replace(/(\u0001E\u0001)(<text x=")(-?[\d.]+)(" y="9" style="fill:#b45309">)/,function(m,a,b,v,c){ return a+b+(+v-dw)+c; });
+        /* 오른쪽 묶음 : 결제일 기준 미수를 밀고, 묶음 전체를 왼쪽으로 */
+        out=out.replace(/<g class="ar-lg-v1222" data-s="od"[^>]*>[\s\S]*?<\/text><\/g>/,function(m){ return sh(m,dw); });
+        out=out.replace(/(<g class="ar-chart-legend" transform="translate\()(-?[\d.]+)/,function(m,a,v){ return a+(+v-dw); });
+        out=out.replace('\u0001E\u0001',newB).replace('\u0001B\u0001',newE);
+      }catch(_e){}
+      return out;
+    };
+  })();
   /* v1723 : «현재 미수금» 선택 상세 — 만기 전 어음이 있는 업체도 함께, 만기 전 어음·미수(어음 포함) 열 */
   (function(){
     var baseCD=arCardDetail;
