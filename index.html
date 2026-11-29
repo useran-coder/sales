@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1792';
+<script>window.APP_BUILD='v1793';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -22815,12 +22815,13 @@ window.arDetailHtmlV1231=function(cust){
         if(q&&r.c.toLowerCase().indexOf(q)<0&&String(r.e.ctc||'').toLowerCase().indexOf(q)<0)return false;
         if(p.f==='bal')return o.balance>=1||r.has; if(p.f==='od')return o.overduePay>=1; if(p.f==='long')return o.long90>=1; if(p.f==='focus')return r.focus;
         if(p.f==='plan')return r.has; if(p.f==='todo')return o.overduePay>=1&&!r.has; return true; }); }
-    var HD=[['name','업체명 · 영업담당'],['pd','결제일'],['m1','전월 매출'],['m3','3개월 평균'],['bal','미수잔액'],['od','결제일 경과','결제일(월말+결제일수)이 지난 미수'],['a30','30일↑','결제일 지난 뒤 30일 넘은 미수(60·90일 포함 누적)'],['a60','60일↑','결제일 지난 뒤 60일 넘은 미수(90일 포함 누적)'],['long','장기 90일↑','결제일 지난 뒤 90일 넘은 미수 = 장기미수'],['lr','최근 입금'],
+    var HD=[['name','업체명'],['mgr','영업담당'],['gr','신용등급'],['pd','결제일'],['m1','전월 매출'],['m3','3개월 평균'],['bal','미수잔액'],['od','결제일 경과','결제일(월말+결제일수)이 지난 미수'],['a30','30일↑','결제일 지난 뒤 30일 넘은 미수(60·90일 포함 누적)'],['a60','60일↑','결제일 지난 뒤 60일 넘은 미수(90일 포함 누적)'],['long','장기 90일↑','결제일 지난 뒤 90일 넘은 미수 = 장기미수'],['lrd','최근 입금일'],['lra','최근 입금액','가장 최근 입금 1건 금액(원)'],
       ['chk','확인일'],['how','확인방법'],['ctc','업체 담당자'],['pay','입금방법'],['amt','수금예정액'],['due','회수예정일'],['st','진행상태'],['ans','업체 답변 · 지연사유'],['nxt','다음 조치'],['wr','주간 입금'],['rate','달성']];
-    var TXT={name:1,how:1,ctc:1,pay:1,st:1,ans:1,nxt:1,chk:1,due:1,lr:1};
+    var TXT={name:1,mgr:1,gr:1,how:1,ctc:1,pay:1,st:1,ans:1,nxt:1,chk:1,due:1,lrd:1};
+    var RX={pd:1,m1:1,m3:1,bal:1,od:1,a30:1,a60:1,long:1,lrd:1,lra:1};   /* v1793 : 접을 수 있는 «매출·미수 현황» 열 */
     function skv(r,k){ var o=r.o, e=r.e;
       switch(k){ case 'name':return r.c; case 'pd':return +o.payDays||0; case 'm1':return r.m1; case 'm3':return r.m3; case 'bal':return o.balance; case 'od':return o.overduePay; case 'a30':return r.a30; case 'a60':return r.a60; case 'long':return o.long90;
-        case 'lr':return r.lr?r.lr.d:''; case 'amt':return +e.amt||0; case 'wr':return r.wr; case 'rate':return (+e.amt>0)?r.wr/e.amt:-1; default:return String(e[k]||''); } }
+        case 'lrd':return r.lr?r.lr.d:''; case 'lra':return r.lr?r.lr.a:0; case 'mgr':return o.manager||'미배정'; case 'gr':return o.grade?(typeof gradeDisp==='function'?gradeDisp(o.grade):o.grade):''; case 'amt':return +e.amt||0; case 'wr':return r.wr; case 'rate':return (+e.amt>0)?r.wr/e.amt:-1; default:return String(e[k]||''); } }
     function sortR(rows){ var p0=ps(); if(p0.sk){ var k=p0.sk, d=p0.sd||1, tx=!!TXT[k];
         return rows.slice().sort(function(a,b){ var x=skv(a,k), y=skv(b,k);
           if(tx){ if(!x&&y)return 1; if(x&&!y)return -1; var c=String(x).localeCompare(String(y),'ko'); return (c*d)||(b.o.balance-a.o.balance); }
@@ -22843,20 +22844,23 @@ window.arDetailHtmlV1231=function(cust){
     function rowHtml(r,i){ var o=r.o, e=r.e, pv=r.pv||{}, amt=+e.amt||0, rate=amt?Math.min(999,Math.round(r.wr/amt*100)):0, gd=o.grade?(typeof gradeDisp==='function'?gradeDisp(o.grade):o.grade):'', hl=ps().hl===r.c;
       function inp(k,ph,ty,list){ return '<td class="in'+(ty==='date'?' dt':'')+(k==='amt'?' n':'')+'"><input data-k="'+k+'"'+(ty?' type="'+ty+'"':'')+(list?' list="'+list+'"':'')+(k==='amt'?' inputmode="numeric"':'')+' value="'+X(k==='amt'?(amt?W(amt):''):(e[k]||''))+'"'+(ph?' placeholder="'+X(ph)+'"':'')+' autocomplete="off"></td>'; }
       var stCls=e.st==='회수완료'?'ok':(e.st==='독촉중'||e.st==='지급 지연'||e.st==='법적검토'||e.st==='거래보류')?'bad':e.st==='입금약속'||e.st==='분할회수'?'pr':'';
-      var lr=r.lr?'<span class="d">'+md(r.lr.d)+'</span> '+M(r.lr.a):'<span class="mu">-</span>';
+
       var res=amt?(r.wr>=amt*0.95?'<span class="ok">✓ '+rate+'%</span>':r.wr>0?'<span class="pt">'+rate+'%</span>':(e.due&&e.due<today()?'<span class="no">미입금</span>':'<span class="mu">대기</span>')):(r.wr?'<span class="mu">입금</span>':'');
       return '<tr data-c="'+X(r.c)+'" class="'+(r.has?'hv':'')+(hl?' hl':'')+(o.long90>=1?' lg':'')+'">'
         +'<td class="no">'+(i+1)+'</td>'
-        +'<td class="cu"><b data-pln-cust="'+X(r.c)+'" title="눌러서 업체별 상세">'+X(r.c)+'</b>'+(r.focus?'<i class="fo" title="집중관리">★</i>':'')+'<div class="sm"><span>'+X(o.manager||'미배정')+'</span>'+(gd?'<span class="gd">'+X(gd)+'</span>':'')+'</div></td>'
-        +'<td class="ro c">'+X(arPayText(r.c))+'</td>'
-        +'<td class="ro n">'+(r.m1?W(r.m1):'<span class="mu">-</span>')+'</td>'
-        +'<td class="ro n">'+(r.m3?W(r.m3):'<span class="mu">-</span>')+'</td>'
-        +'<td class="ro n b">'+W(o.balance)+'</td>'
-        +'<td class="ro n'+(o.overduePay>=1?' r':'')+'">'+(o.overduePay>=1?W(o.overduePay):'<span class="mu">-</span>')+'</td>'
-        +'<td class="ro n'+(r.a30>=1?' r3':'')+'">'+(r.a30>=1?W(r.a30):'<span class="mu">-</span>')+'</td>'
-        +'<td class="ro n'+(r.a60>=1?' r4':'')+'">'+(r.a60>=1?W(r.a60):'<span class="mu">-</span>')+'</td>'
-        +'<td class="ro n'+(o.long90>=1?' r2':'')+'">'+(o.long90>=1?W(o.long90):'<span class="mu">-</span>')+'</td>'
-        +'<td class="ro c lr">'+lr+'</td>'
+        +'<td class="cu"><b data-pln-cust="'+X(r.c)+'" title="눌러서 업체별 상세">'+X(r.c)+'</b>'+(r.focus?'<i class="fo" title="집중관리">★</i>':'')+'</td>'
+        +'<td class="mg">'+X(o.manager||'미배정')+'</td>'
+        +'<td class="gc">'+(gd?'<span class="gd">'+X(gd)+'</span>':'<span class="mu">-</span>')+'</td>'
+        +'<td class="ro rx c">'+X(arPayText(r.c))+'</td>'
+        +'<td class="ro rx n">'+(r.m1?W(r.m1):'<span class="mu">-</span>')+'</td>'
+        +'<td class="ro rx n">'+(r.m3?W(r.m3):'<span class="mu">-</span>')+'</td>'
+        +'<td class="ro rx n b">'+W(o.balance)+'</td>'
+        +'<td class="ro rx n'+(o.overduePay>=1?' r':'')+'">'+(o.overduePay>=1?W(o.overduePay):'<span class="mu">-</span>')+'</td>'
+        +'<td class="ro rx n'+(r.a30>=1?' r3':'')+'">'+(r.a30>=1?W(r.a30):'<span class="mu">-</span>')+'</td>'
+        +'<td class="ro rx n'+(r.a60>=1?' r4':'')+'">'+(r.a60>=1?W(r.a60):'<span class="mu">-</span>')+'</td>'
+        +'<td class="ro rx n'+(o.long90>=1?' r2':'')+'">'+(o.long90>=1?W(o.long90):'<span class="mu">-</span>')+'</td>'
+        +'<td class="ro c rx lrd">'+(r.lr?X(r.lr.d):'<span class="mu">-</span>')+'</td>'
+        +'<td class="ro n rx">'+(r.lr?W(r.lr.a):'<span class="mu">-</span>')+'</td>'
         +inp('chk','','date')
         +inp('how',pv.how||'선택','','plnHowV1781')
         +inp('ctc',pv.ctc||'이름·직급','','plnCtcV1781')
@@ -22870,7 +22874,7 @@ window.arDetailHtmlV1231=function(cust){
         +'<td class="rs c">'+res+'</td>'
         +'<td class="c"><button type="button" class="x" data-pln-clr="1" title="이 주 계획 지우기"'+(r.has?'':' disabled')+'>✕</button></td></tr>'; }
     function foot(rows){ var t={m1:0,m3:0,b:0,od:0,lg:0,amt:0,wr:0}; rows.forEach(function(r){ t.m1+=r.m1; t.m3+=r.m3; t.b+=r.o.balance; t.od+=r.o.overduePay; t.lg+=r.o.long90; t.a30=(t.a30||0)+r.a30; t.a60=(t.a60||0)+r.a60; t.amt+=(+r.e.amt||0); t.wr+=r.wr; });
-      return '<tr><td></td><td class="cu">합계 '+rows.length+'곳</td><td></td><td class="n">'+W(t.m1)+'</td><td class="n">'+W(t.m3)+'</td><td class="n">'+W(t.b)+'</td><td class="n">'+W(t.od)+'</td><td class="n">'+W(t.a30)+'</td><td class="n">'+W(t.a60)+'</td><td class="n">'+W(t.lg)+'</td><td></td><td></td><td></td><td></td><td></td><td class="n">'+W(t.amt)+'</td><td></td><td></td><td></td><td></td><td class="n">'+W(t.wr)+'</td><td class="c">'+(t.amt?Math.round(Math.min(t.wr,t.amt)/t.amt*100)+'%':'')+'</td><td></td></tr>'; }
+      return '<tr><td></td><td class="cu">합계 '+rows.length+'곳</td><td></td><td></td><td class="rx"></td><td class="n rx">'+W(t.m1)+'</td><td class="n rx">'+W(t.m3)+'</td><td class="n rx">'+W(t.b)+'</td><td class="n rx">'+W(t.od)+'</td><td class="n rx">'+W(t.a30)+'</td><td class="n rx">'+W(t.a60)+'</td><td class="n rx">'+W(t.lg)+'</td><td class="rx"></td><td class="rx"></td><td></td><td></td><td></td><td></td><td class="n">'+W(t.amt)+'</td><td></td><td></td><td></td><td></td><td class="n">'+W(t.wr)+'</td><td class="c">'+(t.amt?Math.round(Math.min(t.wr,t.amt)/t.amt*100)+'%':'')+'</td><td></td></tr>'; }
     function html(model){ lastModel=model; var p=ps(), all=build(model), rows=sortR(filt(all)); lastRows=rows;
       var mgrs=Array.from(new Set(all.map(function(r){ return r.o.manager||'미배정'; }))).sort(function(a,b){ return a.localeCompare(b,'ko'); });
       var ctcs=Array.from(new Set(all.map(function(r){ return (r.e.ctc||(r.pv&&r.pv.ctc)||''); }).filter(Boolean))).slice(0,300);
@@ -22883,12 +22887,12 @@ window.arDetailHtmlV1231=function(cust){
         +'<span class="sp"></span><span class="sv" id="plnSvV1781"></span>'
         +'<button type="button" class="bt" data-pln-copy="1" title="지난 주차의 확인방법·업체담당자·입금방법(+아직 안 지난 예정액·예정일)을 이번 주 빈 줄에 채움">↺ 지난주 가져오기</button>'
         +'<button type="button" class="bt pr" data-pln-rep="1">📝 주간 보고서</button></div>';
-      var head='<thead><tr class="g"><th colspan="2" class="sk">업체</th><th colspan="9" class="ro">매출 · 미수 현황 (자동)</th><th colspan="9" class="in">'+X(wkName(p.wk))+' 수금계획 (입력)</th><th colspan="2" class="rs">실적</th><th></th></tr>'
-        +'<tr><th class="no">#</th>'+HD.map(function(h){ var on=p.sk===h[0]; return '<th'+(h[0]==='name'?' class="cu srt'+(on?' on':'')+'"':' class="srt'+(on?' on':'')+'"')+' data-pln-sk="'+h[0]+'" title="'+X((h[2]?h[2]+'\n':'')+'누르면 정렬 (다시 누르면 반대로)')+'">'+h[1]+(on?'<i>'+(p.sd>0?'▲':'▼')+'</i>':'')+'</th>'; }).join('')+'<th></th></tr></thead>';
+      var head='<thead><tr class="g"><th colspan="4" class="sk">업체'+(p.fold?'<button type="button" class="fdV1793" data-pln-fold="1" title="매출 · 미수 현황 열 펼치기">+</button><span class="fdT">매출·미수 현황</span>':'')+'</th><th colspan="10" class="ro rx">매출 · 미수 현황 (자동)<button type="button" class="fdV1793" data-pln-fold="1" title="매출 · 미수 현황 열 접기">−</button></th><th colspan="9" class="in">'+X(wkName(p.wk))+' 수금계획 (입력)</th><th colspan="2" class="rs">실적</th><th></th></tr>'
+        +'<tr><th class="no">#</th>'+HD.map(function(h){ var on=p.sk===h[0]; return '<th'+(h[0]==='name'?' class="cu srt'+(on?' on':'')+'"':' class="srt'+(RX[h[0]]?' rx':'')+(on?' on':'')+'"')+' data-pln-sk="'+h[0]+'" title="'+X((h[2]?h[2]+'\n':'')+'누르면 정렬 (다시 누르면 반대로)')+'">'+h[1]+(on?'<i>'+(p.sd>0?'▲':'▼')+'</i>':'')+'</th>'; }).join('')+'<th></th></tr></thead>';
       var dl='<datalist id="plnHowV1781">'+HOW.map(function(x){ return '<option value="'+X(x)+'">'; }).join('')+'</datalist><datalist id="plnPayV1781">'+PAY.map(function(x){ return '<option value="'+X(x)+'">'; }).join('')+'</datalist><datalist id="plnCtcV1781">'+ctcs.map(function(x){ return '<option value="'+X(x)+'">'; }).join('')+'</datalist>';
-      var body=rows.map(rowHtml).join('')||'<tr><td colspan="23" class="none">해당 업체 없음</td></tr>';
+      var body=rows.map(rowHtml).join('')||'<tr><td colspan="25" class="none">해당 업체 없음</td></tr>';
       var note='<div class="nt">회색 칸 = 매출·미수 자료에서 자동 · 흰 칸 = 직접 입력(바로 저장, 다른 PC와 공유) · Enter = 아래 줄 · 빈 칸의 흐린 글씨 = 지난 주차 값<br>전월 매출·3개월 평균 = '+X(wkName(p.wk))+' 시작 달 기준 · 주간 입금 = '+md(p.wk)+'~'+md(addD(p.wk,6))+' 입금(어음 포함) · 회수예정일·금액을 넣으면 🗓️ 달력보기·📊 차트에 보라색 «수금계획»으로 표시</div>';
-      return '<div class="plnYrV1781" hidden>'+arYearsHtml()+'</div><div class="plnV1781" id="plnV1781">'+top+kpis(all)+dl+'<div class="tw"><table class="sh">'+head+'<tbody>'+body+'</tbody><tfoot id="plnFtV1781">'+foot(rows)+'</tfoot></table></div>'+note+'</div>';
+      return '<div class="plnYrV1781" hidden>'+arYearsHtml()+'</div><div class="plnV1781" id="plnV1781">'+top+kpis(all)+dl+'<div class="tw"><table class="sh'+(p.fold?' fold':'')+'">'+head+'<tbody>'+body+'</tbody><tfoot id="plnFtV1781">'+foot(rows)+'</tfoot></table></div>'+note+'</div>';
     }
     function redraw(){ try{ arRender(); }catch(_e){} }
     function refreshLite(tr){ try{ if(!lastModel)return; var all=build(lastModel), rows=sortR(filt(all)); var k=document.getElementById('plnKpV1781'); if(k)k.outerHTML=kpis(all); var f=document.getElementById('plnFtV1781'); if(f)f.innerHTML=foot(rows);
@@ -22941,6 +22945,7 @@ window.arDetailHtmlV1231=function(cust){
         opened=true; if(wk0)p0.wk=wk0; p0.hl=cu; p0.f='bal'; p0.q=''; p0.mgr=''; state.ar.tab='plan'; state.ar.card=''; redraw(); setTimeout(function(){ var r=document.querySelector('#plnV1781 tr.hl'); if(r)r.scrollIntoView({block:'center'}); },60); return; }
       var root=t.closest('#plnV1781'); if(!root)return; var p=ps();
       if((b=t.closest('[data-pln-cust]'))){ state.ar.selectedCust=b.getAttribute('data-pln-cust'); state.ar.tab='detail'; redraw(); try{ window.scrollTo(0,0); }catch(_e){} return; }
+      if(t.closest('[data-pln-fold]')){ e.preventDefault(); p.fold=!p.fold; return redraw(); }   /* v1793 : 매출·미수 현황 접기 */
       if((b=t.closest('[data-pln-nav]'))){ p.wk=addD(p.wk,7*(+b.getAttribute('data-pln-nav'))); p.hl=''; return redraw(); }
       if((b=t.closest('[data-pln-wk]'))){ p.wk=b.getAttribute('data-pln-wk'); p.hl=''; return redraw(); }
       if((b=t.closest('[data-pln-f]'))){ var f=b.getAttribute('data-pln-f'); p.f=(p.f===f&&b.classList.contains('k'))?'bal':f; return redraw(); }
@@ -53951,6 +53956,18 @@ setInterval(function(){ try{ document.querySelectorAll(SEL).forEach(prep); if(cu
 #gtPopV1773 .gpHd .pyV1792{font-size:12px;padding:1px 7px;margin-left:0}
 </style>
 <script id="v1792-gt-pay">window.payTagV1792=function(x){ var t=x.pre?'선결제':(x.pdy>0?'결제 '+x.pdy+'일':'결제일 없음'), c=x.pre?'pre':(x.pdy>0?'':'no'); return '<span class="pyV1792 '+c+'" title="결제조건 (신용등급별 관리 기준)">'+t+'</span>'; };</script>
+<style id="v1793-pln-cols-css">
+/* v1793 : 수금계획 시트 영업담당·신용등급 열, 접기 버튼 */
+.plnV1781 .sh td.mg{white-space:nowrap;color:#334155;font-size:12px}
+.plnV1781 .sh td.gc{text-align:center}
+.plnV1781 .sh td.gc .gd{display:inline-block;padding:0 6px;border-radius:6px;background:#eef2ff;color:#3730a3;font-weight:700;font-size:11.5px}
+.plnV1781 .sh td.lrd{white-space:nowrap;color:#475569}
+.plnV1781 .sh.fold .rx{display:none}
+.plnV1781 .sh thead tr.g th .fdV1793{margin-left:8px;width:20px;height:20px;line-height:16px;padding:0;border:1px solid rgba(255,255,255,.7);border-radius:5px;background:rgba(255,255,255,.15);color:#fff;font-weight:900;font-size:15px;cursor:pointer;vertical-align:middle}
+.plnV1781 .sh thead tr.g th .fdV1793:hover{background:rgba(255,255,255,.35)}
+.plnV1781 .sh thead tr.g th.sk .fdV1793{border-color:#94a3b8;background:#fff;color:#334155;margin-left:10px}
+.plnV1781 .sh thead tr.g th.sk .fdT{margin-left:4px;font-size:11px;color:#cbd5e1;font-weight:600}
+</style>
 <style id="v1742-ar-menu-css">
 /* v1742 : 미수 전용 화면 — 🗓️ 달력보기 버튼(미수관리 바로 오른쪽) */
 #arCalBtnV1742{background:#f1f5f9;color:#1e3a5f;border-color:#e2e8f0}
