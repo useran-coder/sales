@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1809';
+<script>window.APP_BUILD='v1810';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -20246,7 +20246,7 @@ arReady=arRestore();
 function arLatestDate(){var a=state.ar.receipts.map(function(r){return r.date}).filter(Boolean).sort();return a.length?a[a.length-1]:(state.ar.asOf||'');}
 function arYears(){var s=new Set(state.ar.receipts.map(function(r){return +(r.date||'').slice(0,4)}).filter(Boolean));(CUR||[]).forEach(function(r){if(r.d instanceof Date&&!isNaN(r.d))s.add(r.d.getFullYear());});return Array.from(s).sort(function(a,b){return b-a});}
 function arSalesAmount(r){var v=arN(r.total);if(!v)v=arN(r.supply);return v;}
-function arPreV1794(c){try{var s=(typeof catOf==='function')?catOf(c):'';return s==='선결제'||s==='거래제한';}catch(e){return false;}}try{window.arPreV1794=arPreV1794;}catch(_e){}/* v1808 : 다른 스크립트에서도 쓰게 공개 *//* v1794 : 선결제·거래제한 = 입금은 최근 매출부터 */
+function arPreV1794(c){try{var s=(typeof catOf==='function')?catOf(c):'';return s==='선결제'||s==='거래제한';}catch(e){return false;}}try{window.arPreV1794=arPreV1794;}catch(_e){}function arLifoV1810(c){try{return (typeof catOf==='function'?catOf(c):'')==='거래제한';}catch(e){return false;}}try{window.arLifoV1810=arLifoV1810;}catch(_e){}/* v1810 : 입금을 최근 매출부터 = 거래제한만 *//* v1808 : 다른 스크립트에서도 쓰게 공개 *//* v1794 : 선결제·거래제한 = 입금은 최근 매출부터 */
 function arGrade(c){var g=gradeRec(c)||{};return{grade:g.grade||'',pay:arN(g.pay),status:(typeof catOf==='function'?catOf(c):'기타')};}
 function arRegionText(c){var g=gradeRec(c)||{};return [g.do,g.si].filter(Boolean).join(' ')||'-';}
 function arClsText(c){try{return (typeof clsOf==='function')?(clsOf(c)||'-'):'-';}catch(e){return '-';}}
@@ -20296,7 +20296,7 @@ function arModel(year){
   if(opening>0)queue.push({date:(year-1)+'-01-01',amount:opening});
   /* v359: 음수 매출(반품·매출취소)이 채권 큐에서 누락되고, 음수 수금(부도·취소)이 선입금 잔액과 상계되지 않아
    '매출=수금'인데도 장기미수가 남던 문제 수정. 청구=양수매출+수금취소, 차감=양수수금+반품, 차감은 오래된 매출부터(FIFO). */
-var preQ=arPreV1794(c);var credit=0,preAccV1807=0;seq.forEach(function(d){var sa=arN((sm[c]||{})[d]),rr=arN((rm[c]||{})[d]);
+var preQ=arLifoV1810(c);var credit=0,preAccV1807=0;seq.forEach(function(d){var sa=arN((sm[c]||{})[d]),rr=arN((rm[c]||{})[d]);
    var charge=(sa>0?sa:0)+(rr<0?-rr:0),pay=(rr>0?rr:0)+(sa<0?-sa:0);
    if(charge>0){var net=charge;if(credit>0){var used=Math.min(credit,net);credit-=used;net-=used;}if(net>0)queue.push({date:d,amount:net});}
    if(pay>0){if(preQ){preAccV1807+=pay;return;}for(var i0=0;i0<queue.length&&pay>0.5;i0++){var i=i0;var take=Math.min(queue[i].amount,pay);queue[i].amount-=take;pay-=take;}if(pay>0.5)credit+=pay;/* 선결제: 매출보다 먼저 들어온 수금은 이후 매출과 상계 */}});if(preQ&&preAccV1807>0){var pay=preAccV1807;for(var i=queue.length-1;i>=0&&pay>0.5;i--){var take=Math.min(queue[i].amount,pay);queue[i].amount-=take;pay-=take;}if(pay>0.5)credit+=pay;}/* v1807 : 선결제·거래제한 = 입금 합계를 최근 매출부터(묵은 채권은 맨 마지막) */
@@ -20650,7 +20650,7 @@ function arDueRows(model){
    var monthEnd=arMonthEnd(year,b.month);return{cust:cust,month:b.month,monthEnd:monthEnd,dueDate:hasPay?arAddDays(monthEnd,payDays):'',payDays:payDays,hasPay:hasPay,sales:b.sales,cash:0,bill:0,onTime:0,late:0,unpaid:b.sales,lastReceipt:'',_remain:b.sales};
   });
   if(!buckets.length)return;
-  var queue=[],credits=[],opening=Math.max(0,arN(o.opening)),preDV1807=arPreV1794(cust),defDV1807=[];
+  var queue=[],credits=[],opening=Math.max(0,arN(o.opening)),preDV1807=arLifoV1810(cust),defDV1807=[];
   if(opening>0)queue.push({_remain:opening,dueDate:year+'-01-01',opening:true});
   /* v359: 월 순매출이 음수인 달(반품·매출취소가 매출보다 큰 달)은 수금처럼 상계 처리한다 — 예전에는 그냥 버려져 미수가 남았다. */
   var events=buckets.map(function(b){return{date:b.monthEnd,type:'sale',bucket:b};})
@@ -21399,7 +21399,7 @@ window.refreshVer=arRenderAppVersionV168;if(document.readyState==='loading')docu
   (state.ar.receipts||[]).forEach(function(r){if(arCust(r.cust)!==cust||+(r.date||'').slice(0,4)!==model.year)return;var i=+(r.date||'').slice(5,7)-1;if(i<0||i>11)return;(arMethod(r)==='받을어음'?bill:cash)[i]+=arN(r.amount);});
   var opening=Math.max(0,Math.round(o.opening||0));
   var buckets=[];if(opening>0)buckets.push({key:'op',remain:opening});
-  var remainByMonth=Array(12).fill(0),credit=0,bkPaV1807=0,bkPreV1807=arPreV1794(cust);
+  var remainByMonth=Array(12).fill(0),credit=0,bkPaV1807=0,bkPreV1807=arLifoV1810(cust);
   for(var i=0;i<12;i++){
    /* v359: 음수 매출(반품)은 수금처럼 차감, 음수 수금(부도·취소)은 그 달 채권으로 환원 — 장기미수 탭과 동일 규칙 */
    var _r=cash[i]+bill[i],_ch=(sales[i]>0?sales[i]:0)+(_r<0?-_r:0),pay=(_r>0?_r:0)+(sales[i]<0?-sales[i]:0)+credit;credit=0;
@@ -21632,7 +21632,7 @@ var arBindV191=arBind;arBind=function(model,allModel){arBindV191(model,allModel)
     var month=x[0],monthEnd=arMonthEnd(year,month);return{cust:cust,month:month,monthEnd:monthEnd,dueDate:hasPay?arAddDays(monthEnd,payDays):'',payDays:payDays,hasPay:hasPay,sales:x[1],cash:0,bill:0,onTime:0,late:0,unpaid:x[1],lastReceipt:'',_remain:x[1]};
    });
    if(!buckets.length)return;
-   var queue=[],credits=[],opening=Math.max(0,arN(o.opening)),preDV1807=arPreV1794(cust),defDV1807=[];
+   var queue=[],credits=[],opening=Math.max(0,arN(o.opening)),preDV1807=arLifoV1810(cust),defDV1807=[];
    if(opening>0)queue.push({_remain:opening,dueDate:year+'-01-01',opening:true});
    /* v359: 월 순매출이 음수인 달(반품·매출취소가 매출보다 큰 달)은 수금처럼 상계한다 — 예전에는 버려져 미수가 남았다. */
    var events=buckets.map(function(b){return{date:b.monthEnd,type:'sale',bucket:b};})
@@ -58929,7 +58929,7 @@ svg.ar-svg[data-focus="od"] .ar-od-line-v1220 text{display:inline}
   for(var i=0;i<=upto;i++){ var s=m.sales[i]||0,r=m.total[i]||0; var ch=(s>0?s:0)+(r<0?-r:0); if(ch>0)lots.push({k:i,amt:ch,remain:ch,paid:{}});
    var pay=(r>0?r:0)+(s<0?-s:0), pm=i; var c0=credit; credit=0;
    var srcs=[]; if(c0>0)srcs.push([c0,'c']); if(pay>0)srcs.push([pay,pm]);
-   srcs.forEach(function(sx){ var p=sx[0]; var preL=arPreV1794(m.c); if(preL){ defV1807.push(sx); return; } for(var b0=0;b0<lots.length&&p>0.5;b0++){ var b=b0; var t=Math.min(lots[b].remain,p); if(t<=0)continue; lots[b].remain-=t; p-=t; var key=sx[1]==='c'?'선입금':sx[1]; lots[b].paid[key]=(lots[b].paid[key]||0)+t; } if(p>0.5)credit+=p; });
+   srcs.forEach(function(sx){ var p=sx[0]; var preL=arLifoV1810(m.c); if(preL){ defV1807.push(sx); return; } for(var b0=0;b0<lots.length&&p>0.5;b0++){ var b=b0; var t=Math.min(lots[b].remain,p); if(t<=0)continue; lots[b].remain-=t; p-=t; var key=sx[1]==='c'?'선입금':sx[1]; lots[b].paid[key]=(lots[b].paid[key]||0)+t; } if(p>0.5)credit+=p; });
   }
   defV1807.slice().reverse().forEach(function(sx){ var p=sx[0]; for(var b=lots.length-1;b>=0&&p>0.5;b--){ var t=Math.min(lots[b].remain,p); if(t<=0)continue; lots[b].remain-=t; p-=t; var key=sx[1]==='c'?'선입금':sx[1]; lots[b].paid[key]=(lots[b].paid[key]||0)+t; } });   /* v1807 : 선결제 = 입금 합계를 최근 매출부터 */
   return lots;
@@ -58947,7 +58947,7 @@ svg.ar-svg[data-focus="od"] .ar-od-line-v1220 text{display:inline}
   if(!parts.length)h+='<div class="mut">이 달 말 기준으로 결제조건이 지난 미수가 없습니다.</div>';
   else{ h+='<table><tr><th>원매출월</th><th style="text-align:right">매출</th><th style="text-align:right">미수로 남은 금액</th><th></th></tr>'+parts.map(function(p){ return '<tr><td class="l"><span class="sw" style="background:'+(Math.abs(p.amt-p.full)<1?'#fde047':'#fef08a')+'"></span>'+lab(p.k)+'</td><td>'+M(p.full)+'</td><td><b>'+M(p.amt)+'</b></td><td class="l mut">'+(Math.abs(p.amt-p.full)<1?'전액 미수':'일부 수금 후 잔액')+'</td></tr>'; }).join('')+'<tr><td class="l"><b>합계</b></td><td></td><td><b>'+M(O)+'</b></td><td></td></tr></table>';
    var rest=Math.max(0,Math.round(m.cum[i]-O)); if(rest>0)h+='<div class="mut" style="margin-top:4px">'+(i+1)+'월 현재 미수금 '+M(m.cum[i])+'원 중 나머지 '+M(rest)+'원은 결제조건이 아직 안 지난 최근 매출입니다.</div>'; }
-  h+='<div class="mut" style="margin-top:2px">형광색 = 이 금액을 이루는 매출 칸 (진한 노랑 전액 · 연한 노랑 일부) · '+(arPreV1794(m.c)?'선결제 = 입금 합계를 최근 매출부터 차감(전년이월은 마지막)':'수금은 전년이월·오래된 매출월부터 차례로 차감(FIFO)')+'</div>';
+  h+='<div class="mut" style="margin-top:2px">형광색 = 이 금액을 이루는 매출 칸 (진한 노랑 전액 · 연한 노랑 일부) · '+(arLifoV1810(m.c)?'거래제한 = 입금 합계를 최근 매출부터 차감(전년이월은 마지막)':'수금은 전년이월·오래된 매출월부터 차례로 차감(FIFO)')+'</div>';
   box(tbl,h);
  }
  function showRemain(tbl,td,i){
@@ -58966,7 +58966,7 @@ svg.ar-svg[data-focus="od"] .ar-od-line-v1220 text{display:inline}
   if(lm>=0&&L.remain>0.5){ var O=m.od[lm],left=O,inc=0; lots.forEach(function(l){ if(left<=0.5||l.remain<=0.5)return; var t=Math.min(l.remain,left); left-=t; if(l.k===i)inc=t; });
    h+='<div style="margin-top:4px">'+(inc>0.5?'⚠ '+(lm+1)+'월 결제일 기준 미수 '+M(O)+'원에 <b>'+M(inc)+'원</b>이 포함됨 (결제조건 '+(arPreV1794(m.c)?'선결제':m.pd?m.pd+'일':'월말')+' 경과)':'⏳ 결제조건('+(arPreV1794(m.c)?'선결제':m.pd?m.pd+'일':'월말')+')이 아직 지나지 않은 매출')+'</div>';
    if(inc>0.5&&m.rows[lm]&&m.odCol>=0)m.rows[lm].children[m.odCol].classList.add('hl-part-v1226'); }
-  h+='<div class="mut" style="margin-top:2px">형광색 = 이 달 매출 칸과 이 매출에 차감된 수금 칸 · '+(arPreV1794(m.c)?'선결제 = 입금 합계를 최근 매출부터 차감(전년이월은 마지막)':'수금은 전년이월·오래된 매출월부터 차례로 차감(FIFO)')+'</div>';
+  h+='<div class="mut" style="margin-top:2px">형광색 = 이 달 매출 칸과 이 매출에 차감된 수금 칸 · '+(arLifoV1810(m.c)?'거래제한 = 입금 합계를 최근 매출부터 차감(전년이월은 마지막)':'수금은 전년이월·오래된 매출월부터 차례로 차감(FIFO)')+'</div>';
   box(tbl,h);
  }
  document.addEventListener('click',function(e){
