@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1790';
+<script>window.APP_BUILD='v1791';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -53887,6 +53887,60 @@ function sync(){
 }
 function watch(){ var r=document.getElementById('result'); if(!r){ setTimeout(watch,500); return; } new MutationObserver(sync).observe(r,{childList:true}); sync(); }
 watch(); setInterval(sync,1000);
+})();
+</script>
+<style id="v1791-alias-suggest-css">
+/* v1791 : 업체전환 입력칸 = 흰색 업체 검색 드롭다운 */
+#arAsV1791{display:none;position:fixed;z-index:9999;max-height:300px;overflow:auto;background:#fff;border:1px solid #94a3b8;border-radius:8px;box-shadow:0 10px 24px rgba(15,23,42,.16);padding:4px;box-sizing:border-box}
+#arAsV1791.open{display:block}
+#arAsV1791 button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:6px;font-size:14px;color:#1e293b;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#arAsV1791 button:hover,#arAsV1791 button.active{background:#eff6ff;color:#1d4ed8}
+#arAsV1791 .e{display:block;padding:8px 10px;color:#94a3b8;font-size:12px}
+#arAsV1791 .h{display:block;padding:4px 10px 2px;color:#64748b;font-size:11px;font-weight:700}
+</style>
+<script id="v1791-alias-suggest">
+(function(){
+var SEL='#arAliasNewSource,#arAliasNewTarget,.ar-alias-edit-source,.ar-alias-edit-target,.ar-transfer-target-input';
+var box=null, cur=null, ai=-1;
+function E(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function ko(a,b){ return a.localeCompare(b,'ko'); }
+function custNames(){ var s={};
+  try{ var m=(typeof arModel==='function')?arModel(state.ar.viewYear):null; ((m&&m.customers)||[]).forEach(function(o){ if(o&&o.cust)s[o.cust]=1; }); }catch(_e){}
+  try{ (CUR||[]).forEach(function(r){ var c=(typeof arCustV494==='function')?arCustV494(r.cust):r.cust; if(c)s[c]=1; }); }catch(_e){}
+  return Object.keys(s).sort(ko); }
+function srcNames(){ var s={};
+  try{ (state.ar.receipts||[]).forEach(function(r){ var c=String(r.cust||'').trim(); if(c)s[c]=1; }); }catch(_e){}
+  try{ arAliasRulesV495().forEach(function(r){ if(r.source)s[r.source]=1; }); }catch(_e){}
+  return Object.keys(s).sort(ko); }
+function isSrc(el){ return el.id==='arAliasNewSource'||el.classList.contains('ar-alias-edit-source'); }
+function ensure(){ if(box&&document.body.contains(box))return box; box=document.createElement('div'); box.id='arAsV1791'; document.body.appendChild(box);
+  box.addEventListener('mousedown',function(e){ e.preventDefault(); e.stopPropagation(); var b=e.target.closest('button[data-as]'); if(b)pick(b.getAttribute('data-as')); });
+  return box; }
+function place(){ if(!cur||!box)return; var r=cur.getBoundingClientRect(); if(!r.width){ hide(); return; }
+  var below=window.innerHeight-r.bottom; box.style.left=r.left+'px'; box.style.width=Math.max(r.width,220)+'px';
+  if(below<200&&r.top>below){ box.style.top=''; box.style.bottom=(window.innerHeight-r.top+3)+'px'; box.style.maxHeight=Math.min(300,r.top-10)+'px'; }
+  else{ box.style.bottom=''; box.style.top=(r.bottom+3)+'px'; box.style.maxHeight=Math.min(300,below-10)+'px'; } }
+function fill(){ if(!cur)return; ensure(); var q=String(cur.value||'').trim().toLowerCase(), a=(isSrc(cur)?srcNames():custNames()), f=a.filter(function(n){ return !q||n.toLowerCase().indexOf(q)>=0; });
+  /* 입력값과 똑같은 이름만 있으면 전체 목록을 보여 줌(바꾸기 쉽게) */
+  if(f.length===1&&f[0].toLowerCase()===q&&!cur.__typedV1791)f=a;
+  f=f.slice(0,150); ai=-1;
+  box.innerHTML=(isSrc(cur)?'<span class="h">수금내역 입금 업체명</span>':'')+(f.map(function(n){ return '<button type="button" data-as="'+E(n)+'" title="'+E(n)+'">'+E(n)+'</button>'; }).join('')||'<span class="e">'+(isSrc(cur)?'목록에 없음 · 입금자명 직접 입력':'일치하는 업체 없음')+'</span>');
+  box.classList.add('open'); place(); }
+function hide(){ if(box)box.classList.remove('open'); ai=-1; }
+function pick(v){ if(!cur)return; cur.value=v; cur.__typedV1791=0; hide();
+  try{ cur.dispatchEvent(new Event('input',{bubbles:true})); cur.dispatchEvent(new Event('change',{bubbles:true})); }catch(_e){} }
+function prep(el){ if(el.__v1791)return; el.__v1791=1; if(el.hasAttribute('list'))el.removeAttribute('list'); el.setAttribute('autocomplete','off'); }
+document.addEventListener('focusin',function(e){ var el=e.target; if(!el||!el.matches||!el.matches(SEL))return; prep(el); cur=el; cur.__typedV1791=0; fill(); },true);
+document.addEventListener('input',function(e){ if(e.target===cur&&e.isTrusted){ cur.__typedV1791=1; fill(); } },true);
+document.addEventListener('focusout',function(e){ if(e.target===cur)setTimeout(function(){ if(document.activeElement!==cur)hide(); },150); },true);
+document.addEventListener('keydown',function(e){ if(e.target!==cur||!box||!box.classList.contains('open'))return; var bs=box.querySelectorAll('button[data-as]');
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(!bs.length)return; ai=(ai+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length; bs.forEach(function(b,i){ b.classList.toggle('active',i===ai); }); bs[ai].scrollIntoView({block:'nearest'}); }
+  else if(e.key==='Enter'&&ai>=0&&bs[ai]){ e.preventDefault(); e.stopPropagation(); pick(bs[ai].getAttribute('data-as')); }
+  else if(e.key==='Escape'){ hide(); } },true);
+window.addEventListener('scroll',function(){ if(box&&box.classList.contains('open'))place(); },true);
+window.addEventListener('resize',function(){ if(box&&box.classList.contains('open'))place(); });
+/* 처음 그려질 때 회색 말풍선(브라우저 자동완성·datalist) 막기 */
+setInterval(function(){ try{ document.querySelectorAll(SEL).forEach(prep); if(cur&&!document.body.contains(cur)){ cur=null; hide(); } }catch(_e){} },1000);
 })();
 </script>
 <style id="v1742-ar-menu-css">
