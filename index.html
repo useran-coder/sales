@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1862';
+<script>window.APP_BUILD='v1863';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -66197,6 +66197,7 @@ html.crmOnlyV1831 #sbV967,html.crmOnlyV1831 #cbBtn,html.crmOnlyV1831 #cbPanel,ht
 #crmV1831 .qtm .muted{font-size:11.5px;padding:0 3px}
 #crmV1831 a.qtlk{font-size:11.5px;color:#64748b;cursor:pointer;white-space:nowrap;text-decoration:none;border-bottom:1px dashed #cbd5e1}
 #crmV1831 a.qtlk:hover{color:#1d4ed8;border-color:#93c5fd}
+#crmV1831 #crRgQ{width:260px}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -66695,8 +66696,10 @@ function needLeaflet(cb){
   sc.onerror=function(){ MAPS.loading=false; var e=$('#crMap'); if(e)e.innerHTML='<div class="empty" style="padding:40px">지도 프로그램을 불러오지 못함 · 인터넷 연결 확인</div>'; };
   D.head.appendChild(sc);
 }
+/* v1863 : 지역 분포 업체 검색(S.rgQ) — 거래처명·대표자·주소 · 지도·시·군·구 목록·시·도별·업체 표 모두 같은 결과 */
+function rgHit(o){ var q=String(S.rgQ||'').trim().toLowerCase(); if(!q)return true; var s=[o.cust,o.ad&&o.ad.ceo,o.addr,o.region,o.sido].join(' ').toLowerCase(); return q.split(/\s+/).every(function(t){ return s.indexOf(t)>=0; }); }
 function rgGroups(m){
-  var L0=scoped(m).filter(function(o){ return o.cy>0; }), G={}, miss=[];
+  var L0=scoped(m).filter(function(o){ return o.cy>0&&rgHit(o); }), G={}, miss=[];
   L0.forEach(function(o){ var g=geoOf(o); if(!g){ miss.push(o); return; } var kw=KW[o.sido]||'미입력';
     if(S.rgK&&kw!==S.rgK)return;
     var x=G[g.k]||(G[g.k]={k:g.k,p:g.p,ap:g.ap,kw:kw,n:0,cy:0,pyY:0,od:0,list:[]}); x.n++; x.cy+=o.cy; x.pyY+=o.pyY; x.od+=o.od; x.list.push(o); });
@@ -66707,13 +66710,14 @@ function rgGroups(m){
 function rgMapHtml(m){
   var R0=rgGroups(m), all=R0.all, kc={}; all.forEach(function(o){ var k=KW[o.sido]||'미입력'; kc[k]=(kc[k]||0)+1; });
   var tot=R0.arr.reduce(function(s,x){ return s+x.cy; },0)||1, nC=R0.arr.reduce(function(s,x){ return s+x.n; },0);
-  var h='<div class="fbar"><div class="chips"><button class="chip'+(!S.rgK?' on':'')+'" data-rgk="">전체 <b>'+all.length+'</b></button>'
+  var h='<div class="fbar"><input type="search" id="crRgQ" placeholder="🔍 업체 검색 (거래처명·대표자·주소)" autocomplete="off" value="'+esc(S.rgQ||'')+'"><div class="chips"><button class="chip'+(!S.rgK?' on':'')+'" data-rgk="">전체 <b>'+all.length+'</b></button>'
    +KW_ORDER.concat(kc['미입력']?['미입력']:[]).filter(function(k){ return kc[k]; }).map(function(k){ var on=S.rgK===k, c=KW_COL[k]; return '<button class="chip'+(on?' on':'')+'" data-rgk="'+k+'" style="'+(on?'background:'+c+';border-color:'+c+';color:#fff':'color:'+c+';border-color:'+c+'66')+'"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+(on?'#fff':c)+'"></i>'+k+' <b>'+kc[k]+'</b></button>'; }).join('')
-   +'</div><span class="sp"></span><button class="btn" data-rgfit="1">⤢ 전체 보기</button></div>';
+   +'</div><span class="sp"></span>'+(S.rgQ?'<span class="muted" style="font-size:12px">검색 결과 '+all.length+'곳 · 시·군·구 '+R0.arr.length+'</span>':'')+'<button class="btn" data-rgfit="1" title="권역·검색·선택 풀고 전국 지도">⤢ 전체 보기</button></div>';
   h+='<div class="card mb rgmap"><div class="rgm-l"><div id="crMap"></div><div class="rgleg">원 크기 = 올해 매출 · 색 = 권역 · 점선 원 = 시·군 주소가 없어 도 중심에 표시</div></div>'
-   +'<div class="rgm-r"><div class="rgm-hd"><b>'+(S.rgK||'전체')+' 시·군·구</b><span class="muted">'+R0.arr.length+'곳 · 거래처 '+nC+'</span></div>'
-   +'<input type="search" id="crMapQ" placeholder="거래처·시·군·구 검색" autocomplete="off">'
+   +'<div class="rgm-r"><div class="rgm-hd"><b>'+(S.rgK||'전체')+' 시·군·구</b>'+(S.rgQ?'<span class="bg" style="background:#eef2ff;color:#3730a3">검색</span>':'')+'<span class="muted">'+R0.arr.length+'곳 · 거래처 '+nC+'</span></div>'
+   
    +'<div class="rgm-ls" id="crMapLs">'+R0.arr.map(function(x,i){ return '<div class="rgi'+(S.rgSel&&S.rgSel.t==='sgg'&&S.rgSel.k===x.k?' on':'')+'" data-rgi="'+i+'" data-s="'+esc((x.k+' '+x.list.map(function(o){ return o.cust; }).join(' ')).toLowerCase())+'"><span class="rgd" style="background:'+KW_COL[x.kw]+(x.ap?';opacity:.45':'')+'"></span><span class="rgn">'+esc(x.k)+'<small>'+x.n+'곳 · '+esc(x.list.slice(0,2).map(function(o){ return o.cust; }).join(', '))+(x.n>2?' 외':'')+'</small></span><span class="rgv num">'+kr(x.cy)+'<small>'+(x.cy/tot*100).toFixed(1)+'%</small></span></div>'; }).join('')+'</div>'
+   +(!R0.arr.length?'<div class="empty" style="padding:30px 10px">'+(S.rgQ?'검색 결과 없음':'거래처 없음')+'</div>':'')
    +(R0.miss.length?'<div class="rgm-ft">주소 없는 거래처 '+R0.miss.length+'곳 · «자료 올리기»에서 거래처주소정보 올리면 지도에 나옴</div>':'')
    +'</div></div>';
   return h;
@@ -66739,29 +66743,30 @@ function rgMount(m){
       mk.bindPopup(rgPopup(x),{maxWidth:320,minWidth:250});
       mk.on('click',function(){ rgAct(i,false); });
       MAPS.mk[i]=mk; });
-    if(MAPS.view&&MAPS.view.k===(S.rgK||''))mp.setView(MAPS.view.c,MAPS.view.z); else rgFit();
-    mp.on('moveend',function(){ MAPS.view={k:S.rgK||'',c:mp.getCenter(),z:mp.getZoom()}; });
+    if(MAPS.view&&MAPS.view.k===(S.rgK||'')+'|'+(S.rgQ||''))mp.setView(MAPS.view.c,MAPS.view.z); else rgFit();
+    if(S.rgQ&&R0.arr.length===1&&MAPS.mk[0])setTimeout(function(){ try{ MAPS.mk[0].openPopup(); }catch(_e){} },250);
+    mp.on('moveend',function(){ MAPS.view={k:(S.rgK||'')+'|'+(S.rgQ||''),c:mp.getCenter(),z:mp.getZoom()}; });
     el2.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('.rgpop [data-c]'); if(a){ e.preventDefault(); openCust(a.getAttribute('data-c'),'ov'); } });
     setTimeout(function(){ try{ mp.invalidateSize(); }catch(_e){} },120);
   });
 }
-function rgFit(){ var mp=MAPS.map; if(!mp)return; var pts=(MAPS.arr||[]).map(function(x){ return x.p; }); if(!pts.length){ mp.setView([36.35,127.8],7); return; } if(pts.length===1){ mp.setView(pts[0],10); return; } mp.fitBounds(W.L.latLngBounds(pts).pad(0.06)); }
+function rgFit(){ var mp=MAPS.map; if(!mp)return; try{ mp.invalidateSize(); }catch(_e){} var pts=(MAPS.arr||[]).map(function(x){ return x.p; }); if(!pts.length){ mp.setView([36.35,127.8],7); return; } if(pts.length===1){ mp.setView(pts[0],10); return; } mp.fitBounds(W.L.latLngBounds(pts).pad(0.06)); }
 function rgAct(i,fly){ var mk=MAPS.mk&&MAPS.mk[i], x=MAPS.arr&&MAPS.arr[i]; if(!mk||!x)return;
   S.rgSel={t:'sgg',k:x.k}; rgSelUpd();
   $$('#crMapLs .rgi').forEach(function(e){ e.classList.toggle('on',+e.getAttribute('data-rgi')===i); });
   var it=$('#crMapLs .rgi[data-rgi="'+i+'"]'); if(it&&!fly){ try{ it.scrollIntoView({block:'nearest'}); }catch(_e){} }
   if(fly){ MAPS.map.flyTo(x.p,Math.max(MAPS.map.getZoom(),10),{duration:.6}); setTimeout(function(){ mk.openPopup(); },650); } }
 function rgSdArr(m){
-  var L=scoped(m).filter(function(o){ return o.cy>0&&(!S.rgK||(KW[o.sido]||'미입력')===S.rgK); }), G={}, tot=0;
+  var L=scoped(m).filter(function(o){ return o.cy>0&&rgHit(o)&&(!S.rgK||(KW[o.sido]||'미입력')===S.rgK); }), G={}, tot=0;
   L.forEach(function(o){ var k=o.sido||'미입력', g=G[k]||(G[k]={k:k,n:0,cy:0,pyY:0,a:0}); g.n++; g.cy+=o.cy; g.pyY+=o.pyY; if(/^A/.test(o.grade||''))g.a++; tot+=o.cy; });
   return {arr:Object.keys(G).map(function(k){ return G[k]; }).sort(function(a,b){ return b.cy-a.cy; }),tot:tot,L:L};
 }
 /* v1857 : 오른쪽 업체 표 — 선택(S.rgSel) = {t:'sd',k:시·도} | {t:'sgg',k:시·군·구} | 없음(권역 전체) */
 function rgCustHtml(m){
-  var sel=S.rgSel, L=scoped(m).filter(function(o){ return o.cy>0&&(!S.rgK||(KW[o.sido]||'미입력')===S.rgK); }), ttl, sub;
+  var sel=S.rgSel, L=scoped(m).filter(function(o){ return o.cy>0&&rgHit(o)&&(!S.rgK||(KW[o.sido]||'미입력')===S.rgK); }), ttl, sub;
   if(sel&&sel.t==='sd'){ L=L.filter(function(o){ return (o.sido||'미입력')===sel.k; }); ttl=sel.k; sub='시·도'; }
   else if(sel&&sel.t==='sgg'){ L=L.filter(function(o){ var g=geoOf(o); return g&&g.k===sel.k; }); ttl=sel.k; sub='시·군·구'; }
-  else { ttl=(S.rgK||'전체')+' 거래처'; sub='지역 선택 전'; }
+  else { ttl=(S.rgK||'전체')+' 거래처'; sub=S.rgQ?'검색 «'+esc(S.rgQ.trim())+'»':'지역 선택 전'; }
   L.sort(function(a,b){ return b.cy-a.cy; });
   var cy=L.reduce(function(s,o){ return s+o.cy; },0), py=L.reduce(function(s,o){ return s+o.pyY; },0), y=py>0?cy/py-1:null;
   var sd=sel?(sel.t==='sd'?sel.k:(L[0]&&L[0].sido)||''):'';
@@ -67019,7 +67024,7 @@ function bind(r){
       var rk=t.closest('[data-rgk]'); if(rk){ S.rgK=rk.getAttribute('data-rgk'); S.rgSel=null; MAPS.view=null; render._keep=true; render(); return; }
       if(t.closest('[data-rgclr]')){ S.rgSel=null; rgSelUpd(); if(MAPS.map)MAPS.map.closePopup(); return; }
       var rgo=t.closest('[data-rggo]'); if(rgo){ S.rg=rgo.getAttribute('data-rggo'); S.abc='';S.abcA='';S.gr='';S.st='';S.person='';S.cls='';S.q=''; go('acc'); return; }
-      if(t.closest('[data-rgfit]')){ rgFit(); return; }
+      if(t.closest('[data-rgfit]')){ if(MAPS.map)MAPS.map.closePopup(); if(S.rgK||S.rgQ||S.rgSel){ S.rgK=''; S.rgQ=''; S.rgSel=null; MAPS.view=null; render._keep=true; render(); } else rgFit(); return; }
       var ri=t.closest('[data-rgi]'); if(ri){ rgAct(+ri.getAttribute('data-rgi'),true); return; }
       var rg=t.closest('tr[data-rg]'); if(rg){ var k6=rg.getAttribute('data-rg'); if(S.rgSel&&S.rgSel.t==='sd'&&S.rgSel.k===k6)S.rgSel=null; else { S.rgSel={t:'sd',k:k6}; rgSdFly(k6); } if(MAPS.map)MAPS.map.closePopup(); rgSelUpd(); return; } }
     if(S.tab==='act'){ var rn=t.closest('[data-rng]'); if(rn){ S.act.rng=rn.getAttribute('data-rng'); render._keep=true; render(); return; } }
@@ -67042,7 +67047,7 @@ function bind(r){
     var t=e.target; if(!t)return;
     if(t.id==='crQ'){ clearTimeout(qT); qT=setTimeout(function(){ S.q=t.value; softRender('crQ'); },250); }
     if(t.id==='crCtQ'){ clearTimeout(qT); qT=setTimeout(function(){ S.ct.q=t.value; softRender('crCtQ'); },250); }
-    if(t.id==='crMapQ'){ var qq=t.value.trim().toLowerCase(); $$('#crMapLs .rgi').forEach(function(e){ e.style.display=!qq||e.getAttribute('data-s').indexOf(qq)>=0?'':'none'; }); }
+    if(t.id==='crRgQ'){ clearTimeout(qT); qT=setTimeout(function(){ if((S.rgQ||'')===t.value)return; S.rgQ=t.value; S.rgSel=null; MAPS.view=null; softRender('crRgQ'); },300); }
     if(t.id==='crJump')sugg(t.value);
   });
   /* v1847 : 글자·표를 선택한 채 끌면 브라우저가 화면 조각을 통째로 끌어 화면이 움직이는 것처럼 보임 → 끌기 막음(파일 끌어다 놓기는 그대로) */
