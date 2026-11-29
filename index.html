@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1782';
+<script>window.APP_BUILD='v1783';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -20348,27 +20348,33 @@ function arLong(model){var q=(state.ar.search||'').toLowerCase(),all=model.custo
 ;(function(){if(typeof arLong!=='function')return;
 function _op(o,n){var ap=o.agingPay||{};return n===30?((ap.d31||0)+(ap.d61||0)+(ap.d91||0)+(ap.d181||0)):((ap.d61||0)+(ap.d91||0)+(ap.d181||0));}
 arLong=function(model){
+/* v1783 : 장기미수 = 결제일(월말+결제일수) 지난 뒤 90일 초과 · 표의 30·60·90·180일↑ 모두 결제일 기준으로 통일
+   (전: 30·60일↑은 결제일 기준, 90일 초과·181일 이상은 매출일 기준이 섞여 결제일 60일 업체도 아직 결제일 전 금액이 장기미수로 잡혔음) */
 var q=(state.ar.search||'').toLowerCase(),
-all=model.customers.filter(function(o){return o.balance>0&&o.long90>0&&(!q||[o.cust,o.manager,o.grade,o.risk].join(' ').toLowerCase().includes(q));}).sort(function(a,b){return b.long90-a.long90}),
+P90=function(o){return +o.long90Pay||0;},P180=function(o){return +((o.agingPay||{}).d181)||0;},
+all=model.customers.filter(function(o){return o.balance>0&&_op(o,30)>0&&(!q||[o.cust,o.manager,o.grade,o.risk].join(' ').toLowerCase().includes(q));}).sort(function(a,b){return P90(b)-P90(a)||_op(b,60)-_op(a,60)||_op(b,30)-_op(a,30)}),
 id=state.ar.card,
-arr=id==='long_181'?all.filter(function(o){return o.aging.d181>0}):id==='long_op30'?all.filter(function(o){return _op(o,30)>0}):id==='long_op60'?all.filter(function(o){return _op(o,60)>0}):id==='long_plan'?all.filter(function(o){return o.plan&&o.plan.date}):all,
+arr=id==='long_181'?all.filter(function(o){return P180(o)>0}):id==='long_total'?all.filter(function(o){return P90(o)>0}):id==='long_op30'?all.filter(function(o){return _op(o,30)>0}):id==='long_op60'?all.filter(function(o){return _op(o,60)>0}):id==='long_plan'?all.filter(function(o){return o.plan&&o.plan.date}):all,
 focusCount=Object.keys(state.ar.focusCustomers||{}).filter(function(c){return state.ar.focusCustomers[c]}).length;
 var sum=function(a,f){return a.reduce(function(s,o){return s+f(o)},0);};
+var n90=all.filter(function(o){return P90(o)>0}).length;
 var kpis='<div class="ar-kpis">'
-+arKpi('장기미수 업체',arMoney(all.length)+'개','선택하면 전체 장기미수 업체','','long_count')
-+arKpi('장기미수 합계',arMoney(sum(all,function(o){return o.long90}))+'원','선택하면 장기미수 전체','danger','long_total')
-+arKpi('결제일 30일 초과',arMoney(sum(all,function(o){return _op(o,30)}))+'원','결제일 지난 뒤 30일↑ · 선택 시 해당 업체','warn','long_op30')
-+arKpi('결제일 60일 초과',arMoney(sum(all,function(o){return _op(o,60)}))+'원','결제일 지난 뒤 60일↑ · 선택 시 해당 업체','danger','long_op60')
-+arKpi('181일 이상',arMoney(sum(all,function(o){return o.aging.d181}))+'원','선택하면 181일 이상만','danger','long_181')
++arKpi('결제일 30일↑ 업체',arMoney(all.length)+'개','결제일 지나 30일 넘은 미수 있는 업체','','long_count')
++arKpi('결제일 30일 초과',arMoney(sum(all,function(o){return _op(o,30)}))+'원','60·90일 포함 · 선택 시 해당 업체','warn','long_op30')
++arKpi('결제일 60일 초과',arMoney(sum(all,function(o){return _op(o,60)}))+'원','90일 포함 · 선택 시 해당 업체','danger','long_op60')
++arKpi('장기미수 (결제일 90일 초과)',arMoney(sum(all,P90))+'원',n90+'개 업체 · 선택 시 장기미수 업체만','danger','long_total')
++arKpi('결제일 180일 초과',arMoney(sum(all,P180))+'원','선택하면 180일 초과만','danger','long_181')
 +arKpi('회수계획 등록',arMoney(all.filter(function(o){return o.plan&&o.plan.date}).length)+'개','선택하면 계획등록 업체만','good','long_plan')
 +'</div>';
 var rows=arr.map(function(o,i){
 var focused=!!(state.ar.focusCustomers||{})[o.cust];
 var focus=state.ar.focusMode?'<input type="checkbox" class="ar-focus-check" data-focus-cust="'+esc(o.cust)+'" '+(focused?'checked':'')+' title="집중관리 업체 선택"> ':focused?'<span class="ar-focus-badge">⭐ 집중관리</span> ':'';
-return '<tr class="'+(focused?'ar-focus-row':'')+'" data-cust="'+esc(o.cust)+'"><td class="c">'+(i+1)+'</td><td class="l">'+focus+'<b>'+esc(o.cust)+'</b><br><span class="ar-muted">'+esc(o.manager||'미배정')+'</span> <span class="ar-paytag">· 결제일 '+esc(arPayText(o.cust))+'</span></td><td class="c">'+gradeBadge(o.grade)+'</td><td class="c">'+arRiskBadge(o.risk)+'</td><td>'+arMoney(o.balance)+'<div class="ar-subpay">결제일 '+arMoney(o.overduePay)+'</div></td><td class="ar-neg">'+arMoney(_op(o,30))+'</td><td class="ar-neg">'+arMoney(_op(o,60))+'</td><td class="ar-neg">'+arMoney(o.long90)+'<div class="ar-subpay">결제일 '+arMoney(o.long90Pay)+'</div></td><td>'+arMoney(o.aging.d181)+'<div class="ar-subpay">결제일 '+arMoney(o.agingPay.d181)+'</div></td><td>'+arPct(o.longShare)+'</td><td>'+esc(o.lastReceipt||'-')+'</td><td class="c">'+esc((o.plan||{}).status||'미등록')+'</td><td>'+esc((o.plan||{}).date||'-')+'</td></tr>';
+var z=function(v,c){return v>0?'<span class="'+(c||'ar-neg')+'">'+arMoney(v)+'</span>':'<span class="ar-muted">-</span>';};
+return '<tr class="'+(focused?'ar-focus-row':'')+'" data-cust="'+esc(o.cust)+'"><td class="c">'+(i+1)+'</td><td class="l">'+focus+'<b>'+esc(o.cust)+'</b><br><span class="ar-muted">'+esc(o.manager||'미배정')+'</span> <span class="ar-paytag">· 결제일 '+esc(arPayText(o.cust))+'</span></td><td class="c">'+gradeBadge(o.grade)+'</td><td class="c">'+arRiskBadge(o.risk)+'</td><td>'+arMoney(o.balance)+'<div class="ar-subpay">결제일 경과 '+arMoney(o.overduePay)+'</div></td><td>'+z(_op(o,30))+'</td><td>'+z(_op(o,60))+'</td><td><b>'+z(P90(o))+'</b></td><td>'+z(P180(o))+'</td><td>'+arPct(o.balance?P90(o)/o.balance:0)+'</td><td>'+esc(o.lastReceipt||'-')+'</td><td class="c">'+esc((o.plan||{}).status||'미등록')+'</td><td>'+esc((o.plan||{}).date||'-')+'</td></tr>';
 }).join('');
-var table='<div class="ar-tablewrap"><table class="ar-table"><thead><tr><th>#</th><th>업체·영업담당</th><th>신용등급</th><th>위험</th><th>미수금</th><th>결제일 30일↑</th><th>결제일 60일↑</th><th>90일 초과</th><th>181일 이상</th><th>장기비중</th><th>최근수금</th><th>회수상태</th><th>회수예정일</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="4" class="l">합 계</td><td>'+arMoney(sum(arr,function(o){return o.balance}))+'</td><td>'+arMoney(sum(arr,function(o){return _op(o,30)}))+'</td><td>'+arMoney(sum(arr,function(o){return _op(o,60)}))+'</td><td>'+arMoney(sum(arr,function(o){return o.long90}))+'</td><td>'+arMoney(sum(arr,function(o){return o.aging.d181}))+'</td><td colspan="4"></td></tr></tfoot></table></div>';
-return arToolbar('<label>장기 기준 <select id="arThreshold"><option value="90">90일</option><option value="180">180일</option></select></label><button class="ar-btn ar-focus-toggle '+(state.ar.focusMode?'on':'')+'" id="arFocusMode" type="button">⭐ 집중관리 '+(state.ar.focusMode?'선택 중':'선택')+' ('+focusCount+')</button>')+kpis+(state.ar.focusMode?'<div class="ar-source-note"><b>집중관리 선택</b><span>업체명 앞의 체크박스를 선택하면 집중관리업체 목록에 바로 저장됩니다.</span></div>':'')+table;
+var table='<div class="ar-tablewrap"><table class="ar-table"><thead><tr><th>#</th><th>업체·영업담당</th><th>신용등급</th><th>위험</th><th>미수금</th><th title="결제일 지난 뒤 30일 넘은 미수(60·90일 포함)">결제일 30일↑</th><th title="결제일 지난 뒤 60일 넘은 미수(90일 포함)">결제일 60일↑</th><th title="결제일 지난 뒤 90일 넘은 미수 = 장기미수">결제일 90일↑ (장기)</th><th title="결제일 지난 뒤 180일 넘은 미수">결제일 180일↑</th><th title="미수금 중 장기미수(결제일 90일↑) 비율">장기비중</th><th>최근수금</th><th>회수상태</th><th>회수예정일</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="4" class="l">합 계</td><td>'+arMoney(sum(arr,function(o){return o.balance}))+'</td><td>'+arMoney(sum(arr,function(o){return _op(o,30)}))+'</td><td>'+arMoney(sum(arr,function(o){return _op(o,60)}))+'</td><td>'+arMoney(sum(arr,P90))+'</td><td>'+arMoney(sum(arr,P180))+'</td><td colspan="4"></td></tr></tfoot></table></div>';
+var basis='<div class="ar-source-note"><b>기준</b><span>모든 칸 = 결제일(매출월 말 + 업체 결제일수) 지난 뒤 경과일 · 장기미수 = 결제일 지난 뒤 90일 초과 · 결제일 없는 업체는 월말 기준 · 결제일 30일 넘은 미수가 있는 업체만 표시</span></div>';
+return arToolbar('<label>장기 기준 <select id="arThreshold"><option value="90">90일</option><option value="180">180일</option></select></label><button class="ar-btn ar-focus-toggle '+(state.ar.focusMode?'on':'')+'" id="arFocusMode" type="button">⭐ 집중관리 '+(state.ar.focusMode?'선택 중':'선택')+' ('+focusCount+')</button>')+kpis+basis+(state.ar.focusMode?'<div class="ar-source-note"><b>집중관리 선택</b><span>업체명 앞의 체크박스를 선택하면 집중관리업체 목록에 바로 저장됩니다.</span></div>':'')+table;
 };
 })();
 
@@ -22794,8 +22800,9 @@ window.arDetailHtmlV1231=function(cust){
     function sumIn(l,a,b){ var s=0; (l||[]).forEach(function(x){ if(x.d>=a&&x.d<=b)s+=x.a; }); return s; }
     var lastModel=null, lastRows=[];
     function build(model){ var p=ps(), wk=p.wk, we=addD(wk,6), sm=salesBy(), rm=rcBy(), w0=pd(wk), ym=w0.getFullYear()*12+w0.getMonth(), ex=state.ar.excludedCustomers||{}, fo=state.ar.focusCustomers||{}, pw=addD(wk,-7);
-      return (model.customers||[]).filter(function(o){ return o&&o.cust&&!ex[o.cust]; }).map(function(o){ var c=o.cust, s=sm.get(c)||{}, rl=rm.get(c)||[], e=ent(c,wk), pv=prevEnt(c,wk), lr=rl.length?rl[rl.length-1]:null;
-        var ag=o.aging||{}, a60=(+ag.d61||0)+(+ag.d91||0)+(+ag.d181||0), a30=a60+(+ag.d31||0), m1=s[ym-1]||0, m3=((s[ym-1]||0)+(s[ym-2]||0)+(s[ym-3]||0))/3, cm=s[ym]||0;
+      return (model.customers||[]).filter(function(o){ return o&&o.cust&&!ex[o.cust]; }).map(function(o0){ var o=Object.create(o0); o.long90=+o0.long90Pay||0;   /* v1783 : 장기 90일↑ = 결제일 지난 뒤 90일 초과 */
+        var c=o.cust, s=sm.get(c)||{}, rl=rm.get(c)||[], e=ent(c,wk), pv=prevEnt(c,wk), lr=rl.length?rl[rl.length-1]:null;
+        var ag=o.agingPay||{}, a60=(+ag.d61||0)+(+ag.d91||0)+(+ag.d181||0), a30=a60+(+ag.d31||0), m1=s[ym-1]||0, m3=((s[ym-1]||0)+(s[ym-2]||0)+(s[ym-3]||0))/3, cm=s[ym]||0;
         return {o:o,c:c,a30:a30,a60:a60,e:e||{},has:has(e),pv:pv,m1:m1,m3:m3,cm:cm,lr:lr,wr:sumIn(rl,wk,we),pr:sumIn(rl,pw,addD(pw,6)),focus:!!fo[c]}; }); }
     function filt(rows){ var p=ps(), q=String(p.q||'').trim().toLowerCase();
       return rows.filter(function(r){ var o=r.o;
@@ -22803,7 +22810,7 @@ window.arDetailHtmlV1231=function(cust){
         if(q&&r.c.toLowerCase().indexOf(q)<0&&String(r.e.ctc||'').toLowerCase().indexOf(q)<0)return false;
         if(p.f==='bal')return o.balance>=1||r.has; if(p.f==='od')return o.overduePay>=1; if(p.f==='long')return o.long90>=1; if(p.f==='focus')return r.focus;
         if(p.f==='plan')return r.has; if(p.f==='todo')return o.overduePay>=1&&!r.has; return true; }); }
-    var HD=[['name','업체명 · 영업담당'],['pd','결제일'],['m1','전월 매출'],['m3','3개월 평균'],['bal','미수잔액'],['od','결제일 경과','결제일(월말+결제일수)이 지난 미수'],['a30','30일↑','매출일부터 30일 넘은 미수(60·90일 포함 누적)'],['a60','60일↑','매출일부터 60일 넘은 미수(90일 포함 누적)'],['long','장기 90일↑','매출일부터 90일 넘은 미수'],['lr','최근 입금'],
+    var HD=[['name','업체명 · 영업담당'],['pd','결제일'],['m1','전월 매출'],['m3','3개월 평균'],['bal','미수잔액'],['od','결제일 경과','결제일(월말+결제일수)이 지난 미수'],['a30','30일↑','결제일 지난 뒤 30일 넘은 미수(60·90일 포함 누적)'],['a60','60일↑','결제일 지난 뒤 60일 넘은 미수(90일 포함 누적)'],['long','장기 90일↑','결제일 지난 뒤 90일 넘은 미수 = 장기미수'],['lr','최근 입금'],
       ['chk','확인일'],['how','확인방법'],['ctc','업체 담당자'],['pay','입금방법'],['amt','수금예정액'],['due','회수예정일'],['st','진행상태'],['ans','업체 답변 · 지연사유'],['nxt','다음 조치'],['wr','주간 입금'],['rate','달성']];
     var TXT={name:1,how:1,ctc:1,pay:1,st:1,ans:1,nxt:1,chk:1,due:1,lr:1};
     function skv(r,k){ var o=r.o, e=r.e;
