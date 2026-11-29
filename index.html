@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1860';
+<script>window.APP_BUILD='v1861';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -66187,6 +66187,11 @@ html.crmOnlyV1831 #sbV967,html.crmOnlyV1831 #cbBtn,html.crmOnlyV1831 #cbPanel,ht
 #crmV1831 .crg-b .num{width:44px;text-align:right}
 #crmV1831 td.crg-t{max-width:150px;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1100px){#crmV1831 .crsplit{grid-template-columns:1fr}#crmV1831 .crs-l{padding-right:0;border-right:0;border-bottom:1px solid var(--line2);padding-bottom:16px}#crmV1831 .crs-r{padding-left:0;padding-top:16px}}
+#crmV1831 .dr-t>.btn{margin-top:2px}
+#crmV1831 .qtm{display:inline-flex;align-items:center;gap:5px;margin-top:2px;padding:3px 6px;border:1px solid #fecaca;background:#fff7f7;border-radius:9px}
+#crmV1831 .qtm .muted{font-size:11.5px;padding:0 3px}
+#crmV1831 a.qtlk{font-size:11.5px;color:#64748b;cursor:pointer;white-space:nowrap;text-decoration:none;border-bottom:1px dashed #cbd5e1}
+#crmV1831 a.qtlk:hover{color:#1d4ed8;border-color:#93c5fd}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -66279,6 +66284,8 @@ function model(){
     var acts=ci.crmA||{}; o.acts=Object.keys(acts).map(function(k){ var a=acts[k]; return a&&a.d?Object.assign({id:k,cust:c},a):null; }).filter(Boolean).sort(function(a,b){ return (b.d+b.at)>(a.d+a.at)?1:-1; });
     o.lastAct=o.acts[0]||null;
     o.nx=(ci.crmN&&ci.crmN.d)?ci.crmN:null;
+    /* v1861 : 거래 종료 — 직접 뺀 업체(custInfo.crmQ {on:1,r,by,at}) + 미수관리 신용상태 «거래중지» 자동. on:0 = 거래중지라도 다시 표시 */
+    var qt=ci.crmQ; o.quit=(qt&&qt.on===1)?(qt.r||'기타'):((qt&&qt.on===0)?'':(o.cat==='거래중지'?'거래중지':'')); o.quitAuto=!!(o.quit&&!(qt&&qt.on===1)); o.quitBy=(qt&&qt.on===1)?qt:null;
     /* 상태 */
     if(o.cy<=0)o.status='이탈';
     else if(o.py<=0&&!o.older)o.status='신규';
@@ -66386,13 +66393,14 @@ function vDash(m){
       var gs=Object.keys(x.g).sort(function(a,b){ return grRank(a==='미등록'?'':a).localeCompare(grRank(b==='미등록'?'':b)); }).map(function(g){ return esc(g)+' '+x.g[g]; }).join(' · ');
       return '<div class="r" data-crc="'+esc(x.c)+'" style="cursor:pointer"><span class="dot" style="background:'+crCol(x.c)+'"></span><b style="width:auto;min-width:64px;white-space:nowrap;color:'+crCol(x.c)+'">'+esc(x.c)+'</b><span style="white-space:nowrap;min-width:48px">'+x.n+'곳</span><span class="muted" style="font-size:11.5px">'+gs+'</span>'+(x.od>0?'<span class="neg" style="white-space:nowrap;font-size:11.5px">연체 '+kr(x.od)+'</span>':'')+'<span class="sp"></span><b class="num" style="width:auto">'+kr(x.s)+'</b><span class="muted num" style="width:48px;text-align:right">'+(x.s/sT*100).toFixed(1)+'%</span></div>'; }).join('')
    +'</div><div class="help" style="margin-top:12px">정상 '+nOk+'곳 · 관리·주의·위험·거래제한·거래중지 매출 '+(risk/sT*100).toFixed(0)+'%'+(riskOd>0?' · 연체 미수 '+kr(riskOd):'')+' · 줄 누르면 그 상태 거래처 목록</div></div><div class="crs-r">'+crGradeTbl(CA,sT)+'</div></div></div></div>';
-  var drop=L.filter(function(o){ return o.cy>0&&o.pyY>0&&o.cy<o.pyY; }).map(function(o){ o._loss=o.pyY-o.cy; return o; }).sort(function(a,b){ return b._loss-a._loss; }).slice(0,8);
-  var quiet=L.filter(function(o){ return o.days!=null&&o.days>=45&&(o.cy>0||o.py>0); }).sort(function(a,b){ return (b.cy+b.py)-(a.cy+a.py); }).slice(0,8);
+  var drop=L.filter(function(o){ return !o.quit&&o.cy>0&&o.pyY>0&&o.cy<o.pyY; }).map(function(o){ o._loss=o.pyY-o.cy; return o; }).sort(function(a,b){ return b._loss-a._loss; }).slice(0,8);
+  var nQuit=L.filter(function(o){ return o.quit; }).length;
+  var quiet=L.filter(function(o){ return !o.quit&&o.days!=null&&o.days>=45&&(o.cy>0||o.py>0); }).sort(function(a,b){ return (b.cy+b.py)-(a.cy+a.py); }).slice(0,8);
   var odl=L.filter(function(o){ return o.od>0; }).sort(function(a,b){ return b.od-a.od; }).slice(0,8);
   var li=function(o,right,sub){ return '<div class="it" data-c="'+esc(o.cust)+'">'+grBadge(o)+'<span class="n">'+esc(o.cust)+'</span><span class="m">'+sub+'</span><span class="v num">'+right+'</span></div>'; };
   h+='<div class="grid g3 mb">'
    +'<div class="card"><div class="hd"><h3>📉 매출 감소 상위</h3><span>전년 같은 기간 대비 감소액</span></div><div class="bd ls">'+(drop.map(function(o){ return li(o,'<span class="neg">-'+kr(o._loss)+'</span>',pct(o.yoy,0)); }).join('')||'<div class="empty">감소 거래처 없음</div>')+'</div></div>'
-   +'<div class="card"><div class="hd"><h3>⏸ 장기 미거래</h3><span>45일 이상 · 매출 큰 순</span></div><div class="bd ls">'+(quiet.map(function(o){ return li(o,o.days+'일',kr(o.cy||o.py)+(o.cy?'':' (전년)')); }).join('')||'<div class="empty">해당 없음</div>')+'</div></div>'
+   +'<div class="card"><div class="hd"><h3>⏸ 장기 미거래</h3><span>45일 이상 · 매출 큰 순</span><span class="sp" style="flex:1"></span>'+(nQuit?'<a class="qtlk" data-go="acc:종료" title="폐업·거래중지 등으로 뺀 업체 · 거래처 상세에서 되돌리기">거래 종료 '+nQuit+'곳 빠짐 ›</a>':'')+'</div><div class="bd ls">'+(quiet.map(function(o){ return li(o,o.days+'일',kr(o.cy||o.py)+(o.cy?'':' (전년)')); }).join('')||'<div class="empty">해당 없음</div>')+'</div></div>'
    +'<div class="card"><div class="hd"><h3>⚠ 연체 미수</h3><span>결제일 기준 · '+esc(m.arEnd||'')+'</span></div><div class="bd ls">'+(odl.map(function(o){ return li(o,'<span class="neg">'+kr(o.od)+'</span>',o.grade?('신용 '+esc(o.grade)):''); }).join('')||'<div class="empty">'+(m.hasAR?'연체 없음':'미수 자료 없음')+'</div>')+'</div></div>'
    +'</div>';
   /* 일정 + 최근 활동 */
@@ -66458,7 +66466,7 @@ function accRows(m){
   if(S.abc)L=L.filter(function(o){ return o.cy>0&&(o.cat||'기타')===S.abc; });   /* v1854 : 미수관리와 같이 올해 거래 거래처만 */
   if(S.abcA)L=L.filter(function(o){ return o.abc===S.abcA; });
   if(S.gr)L=L.filter(function(o){ return o.cy>0&&grNorm(o.grade)===S.gr; });
-  if(S.st)L=L.filter(function(o){ return o.status===S.st; });
+  if(S.st)L=L.filter(function(o){ return S.st==='종료'?!!o.quit:o.status===S.st; });
   if(S.rg)L=L.filter(function(o){ return (o.sido||'미입력')===S.rg; });
   if(S.cls)L=L.filter(function(o){ return o.cls.indexOf(S.cls)>=0; });
   if(S.person)L=L.filter(function(o){ var v=o.mg[S.role]||''; return S.person==='(미배정)'?!v:(v===S.person||String(v).split('/').map(function(x){ return x.trim(); }).indexOf(S.person)>=0); });
@@ -66489,6 +66497,7 @@ function vAcc(m){
    +(S.abcA?'<button class="chip on" data-abca="1" title="홈 매출 비중 '+S.abcA+'군 거래처">매출 '+S.abcA+'군 ✕</button>':'')
    +(function(){ var gc={}; all.forEach(function(o){ if(!(o.cy>0))return; var g=o.cat||'기타'; gc[g]=(gc[g]||0)+1; }); return CR_ORDER.concat(Object.keys(gc).filter(function(c){ return CR_ORDER.indexOf(c)<0; })).filter(function(c){ return gc[c]; }).map(function(a){ var on=S.abc===a, col=crCol(a); return '<button class="chip'+(on?' on':'')+'" data-abc="'+esc(a)+'" title="신용상태 '+esc(a)+' · 올해 거래 거래처" style="'+(on?'background:'+col+';border-color:'+col+';color:#fff':'color:'+col+';border-color:'+col+'55')+'">'+esc(a)+' <b>'+gc[a]+'</b></button>'; }).join(''); })()
    +['신규','성장','유지','감소','휴면','이탈'].map(function(s){ return '<button class="chip'+(S.st===s?' on':'')+'" data-st="'+s+'">'+s+' <b>'+(stC[s]||0)+'</b></button>'; }).join('')
+   +(function(){ var nq=all.filter(function(o){ return o.quit; }).length; return nq||S.st==='종료'?'<button class="chip'+(S.st==='종료'?' on':'')+'" data-st="종료" title="폐업·거래중지 등 거래 종료 업체(홈 장기 미거래·매출 감소에서 빠짐)">⏹ 거래 종료 <b>'+nq+'</b></button>':''; })()
    +'</div><span class="sp"></span><span class="muted" style="font-size:12px">'+L.length+'곳 · 합계 '+kr(L.reduce(function(s,o){ return s+o.cy; },0))+'</span></div>';
   var th=COLS.map(function(c){ var on=S.sk===c[0]; return '<th class="'+c[2]+'" data-sk="'+c[0]+'"'+(c[0]==='hs'?' title="'+esc(hsTip())+'"':'')+'>'+c[1]+(on?'<span class="arw">'+(S.sd<0?'▼':'▲')+'</span>':'')+'</th>'; }).join('');
   var rows=L.slice(0,S.lim).map(function(o){
@@ -66870,9 +66879,12 @@ function drawDrawer(){
   var dr=$('#crDr'); if(!dr||!S.cust)return; var m=model(), o=m.by[S.cust]&&m.list.filter(function(x){ return x.cust===S.cust; })[0];
   if(!o){ dr.innerHTML='<div class="dr-hd"><div class="dr-t"><h2>'+esc(S.cust)+'</h2><span class="sp"></span><button class="dr-x" data-x>✕</button></div></div><div class="dr-bd empty">매출 자료 없음</div>'; return; }
   var bdS=(function(){ var b=dr.querySelector('.dr-bd'); return b?b.scrollTop:0; })(), same=dr.getAttribute('data-c')===o.cust&&dr.getAttribute('data-t')===S.dtab;
-  var tags='<span class="bg s-'+o.status+'">'+o.status+'</span>'+(o.grade?'<span class="bg cr-'+esc(o.cat)+grCls(o)+'">신용 '+esc(o.grade)+(o.cat?' · '+esc(o.cat):'')+'</span>':'')+o.cls.map(function(x){ return '<span class="bg">'+esc(x)+'</span>'; }).join('')+(o.sido?'<span class="bg">'+esc(o.sido)+'</span>':'')+(o.ex?'<span class="bg">제외업체</span>':'');
+  var tags='<span class="bg s-'+o.status+'">'+o.status+'</span>'+(o.grade?'<span class="bg cr-'+esc(o.cat)+grCls(o)+'">신용 '+esc(o.grade)+(o.cat?' · '+esc(o.cat):'')+'</span>':'')+o.cls.map(function(x){ return '<span class="bg">'+esc(x)+'</span>'; }).join('')+(o.sido?'<span class="bg">'+esc(o.sido)+'</span>':'')+(o.ex?'<span class="bg">제외업체</span>':'')+(o.quit?'<span class="bg crRed" title="'+(o.quitAuto?'미수관리 신용상태 거래중지 → 자동':esc((o.quitBy.by||'')+' '+(o.quitBy.at?ymd(new Date(o.quitBy.at)):'')))+'">⏹ 거래 종료 · '+esc(o.quit)+'</span>':'');
+  var qb=o.quit?'<button class="btn sm" data-qt="off" title="홈 장기 미거래·매출 감소 목록에 다시 표시">↩ 장기 미거래에 다시 표시</button>'
+   :(S.qtMenu===o.cust?'<span class="qtm"><span class="muted">사유</span>'+['폐업','거래중지','휴업','기타'].map(function(r){ return '<button class="btn sm" data-qt="set:'+r+'">'+r+'</button>'; }).join('')+'<button class="btn sm" data-qt="x">취소</button></span>'
+   :'<button class="btn sm" data-qt="menu" title="폐업·거래중지 등 · 홈 장기 미거래·매출 감소 목록에서 뺌 (목표·매출 집계는 그대로)">⏹ 장기 미거래에서 빼기</button>');
   var T=[['ov','개요'],['info','기본정보·담당자'],['act','영업활동'+(o.acts.length?' '+o.acts.length:'')],['prod','품목·거래']];
-  var h='<div class="dr-hd"><div class="dr-t"><div><h2>'+esc(o.cust)+'</h2><div class="tags">'+tags+'</div></div><span class="sp"></span><button class="dr-x" data-x title="닫기 (Esc)">✕</button></div>'
+  var h='<div class="dr-hd"><div class="dr-t"><div><h2>'+esc(o.cust)+'</h2><div class="tags">'+tags+'</div></div><span class="sp"></span>'+qb+'<button class="dr-x" data-x title="닫기 (Esc)">✕</button></div>'
    +'<div class="dr-tabs">'+T.map(function(t){ return '<button type="button" data-dt="'+t[0]+'" class="'+(S.dtab===t[0]?'on':'')+'">'+t[1]+'</button>'; }).join('')+'</div></div><div class="dr-bd">';
   if(S.dtab==='ov')h+=dOv(o,m); else if(S.dtab==='info')h+=dInfo(o); else if(S.dtab==='act')h+=dAct(o); else h+=dProd(o,m);
   h+='</div>'; dr.innerHTML=h; dr.setAttribute('data-c',o.cust); dr.setAttribute('data-t',S.dtab);
@@ -66946,6 +66958,12 @@ function drawerChange(e){
 function drawerClick(e){
   var t=e.target, c=S.cust; if(!t||!t.closest)return;
   if(t.closest('[data-x]')){ closeCust(); return; }
+  var qt=t.closest('[data-qt]'); if(qt){ var a=qt.getAttribute('data-qt');
+    if(a==='menu'){ S.qtMenu=c; drawDrawer(); return; } if(a==='x'){ S.qtMenu=''; drawDrawer(); return; }
+    var oq=ciE(c), mo=model().list.filter(function(x){ return x.cust===c; })[0];
+    if(a==='off'){ oq.crmQ=(mo&&mo.cat==='거래중지')?{on:0,by:me(),at:Date.now()}:null; persist('고객관리',c+' 거래 종료 해제(장기 미거래 다시 표시)'); toast('장기 미거래에 다시 표시'); }
+    else { var r=a.slice(4); oq.crmQ={on:1,r:r,by:me(),at:Date.now()}; persist('고객관리',c+' 거래 종료('+r+') · 장기 미거래에서 뺌'); toast('장기 미거래에서 뺌 · '+r); }
+    S.qtMenu=''; drawDrawer(); render._keep=true; render(); return; }
   var dt=t.closest('[data-dt]'); if(dt){ S.dtab=dt.getAttribute('data-dt'); drawDrawer(); var b=$('#crDr .dr-bd'); if(b)b.scrollTop=0; return; }
   if(t.closest('[data-padd]')){ var o=ciE(c); o.contacts.push({n:'',pos:'',dept:'',p:'',email:'',m:''}); drawDrawer(); var ins=$$('#crDr tr[data-pr="c"]'); var last=ins[ins.length-1]; if(last){ var i0=last.querySelector('input'); if(i0)i0.focus(); } return; }
   if(t.closest('[data-pdel]')){ var tr=t.closest('tr'), i=+tr.getAttribute('data-pi'), o2=ciE(c), p=o2.contacts[i]||{}; if(p.n&&!confirm((p.n||'')+' 담당자를 지울까요?'))return; o2.contacts.splice(i,1); persist('담당정보',c+' 담당자 삭제'); drawDrawer(); return; }
