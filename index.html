@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1804';
+<script>window.APP_BUILD='v1805';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -20762,7 +20762,7 @@ function arPrevMonData(model){
   var due=hasPay?arAddDays(prevEnd,payDays):'';
   var arrived=hasPay?(due<=asOf):true;   /* 결제조건 미지정은 판단할 수 없어 그대로 둡니다 */
   rows.push({cust:c,manager:o.manager||'',grade:o.grade||'',status:o.status||'',
-   sales:sv,recv:gv,gap:sv-gv,rate:sv?gv/sv:0,balance:arN(o.balance),
+   sales:sv,recv:gv,rawGap:sv-gv,gap:(sv-gv>0?Math.min(sv-gv,Math.max(0,Math.round(arN(o.balance)))):sv-gv),rate:sv?gv/sv:0,balance:arN(o.balance),   /* v1805 : 부족액은 현재 미수잔액을 넘지 않음(전월에 이미 받은 돈 반영) */
    last:last[c]||'',cnt:cnt[c]||0,
    payDays:payDays,hasPay:hasPay,due:due,arrived:arrived,pre:preV});
  });
@@ -20782,8 +20782,9 @@ function arPrevMonView(model){
           .filter(function(r){ return !(_isPre(r)&&r.gap<=0); });
  var futureN=D.rows.length-D.rows.filter(function(r){return r.arrived;}).length;
  var list=base.filter(function(r){
-  if(mode==='zero')return r.recv<=0;
   if(mode==='all'||mode==='future')return true;
+  if(!(r.balance>0))return false;   /* v1805 : 미수잔액 0원 = 받을 돈 없음 */
+  if(mode==='zero')return r.recv<=0;
   if(mode==='half')return r.rate<0.5;
   return r.gap>0;
  });
@@ -20791,13 +20792,13 @@ function arPrevMonView(model){
      tRecv=base.reduce(function(a,r){return a+r.recv;},0),
      shortRows=base.filter(function(r){return r.gap>0;}),
      tGap=shortRows.reduce(function(a,r){return a+r.gap;},0),
-     zeroN=base.filter(function(r){return r.recv<=0;}).length;
+     zeroN=base.filter(function(r){return r.recv<=0&&r.balance>0;}).length;
  var monthOpts=Array.from({length:12},function(_,i){var m=i+1;
    return'<option value="'+m+'" '+(D.mo===m?'selected':'')+'>'+m+'월 수금 기준</option>';}).join('');
  var modeOpts=[['short','수금 부족 업체만'],['half','수금률 50% 미만'],['zero','당월 수금 0원'],['all','전체 업체'],['future','미도래 포함 전체']]
    .map(function(x){return'<option value="'+x[0]+'" '+(mode===x[0]?'selected':'')+'>'+x[1]+'</option>';}).join('');
  var body=list.map(function(r,i){
-  var cls=r.recv<=0?'bad':(r.rate<0.5?'late':(r.gap>0?'future':'ok'));
+  var cls=!(r.balance>0)?'ok':(r.recv<=0?'bad':(r.rate<0.5?'late':(r.gap>0?'future':'ok')));
   var rateTxt=arPct(r.rate,0);
   return'<tr class="ar-due-row ar-due-'+cls+' ar-pm-row" data-cust="'+esc(r.cust)+'" style="cursor:pointer" title="클릭: 업체별 상세로 이동">'
    +'<td class="c">'+(i+1)+'</td>'
@@ -20817,7 +20818,7 @@ function arPrevMonView(model){
  }).join('')||'<tr><td colspan="11" class="c ar-muted" style="padding:34px">해당 조건의 업체가 없습니다.</td></tr>';
  var note='<div class="ar-note" style="margin:8px 0 10px;padding:9px 12px;border:1px solid #dbe4ee;border-radius:9px;background:#f8fafc;font-size:12.5px;line-height:1.65">'
   +'<b>'+esc(D.prevLabel)+' 매출액</b> 과 <b>'+esc(D.curLabel)+' 수금액</b> 을 업체별로 견줍니다. '
-  +'<b>부족액 = 전월매출 − 당월수금</b>, <b>수금률 = 당월수금 ÷ 전월매출</b>입니다. '
+  +'<b>부족액 = 전월매출 − 당월수금</b>(단, <b>현재 미수잔액까지만</b> — 전월 중 이미 받은 돈 반영), <b>수금률 = 당월수금 ÷ 전월매출</b>입니다. 미수잔액 0원 업체는 부족으로 보지 않음. '
   +'전월 매출이 없는 업체는 비교 대상에서 빠집니다. 수금액은 그 달의 <b>순수금</b>(수금취소·부도 차감)이며, 행을 누르면 업체별 상세로 갑니다.'
   +'<br><b>결제일</b>은 <b>'+esc(D.prevEnd)+'(전월 말일) + 결제조건 일수</b>이고, <b>기준일 '+esc(D.asOf)+' 까지 결제일이 지난 업체만</b> 표에 남깁니다'
   +(futureN?(' — 아직 결제일이 오지 않은 <b>'+arMoney(futureN)+'개사</b>는 감췄습니다(보기에서 <b>미도래 포함 전체</b>를 고르면 나옵니다)'):'')
