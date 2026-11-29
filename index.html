@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1842';
+<script>window.APP_BUILD='v1843';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -66240,30 +66240,34 @@ function vDash(m){
   var yoy=pyY>0?cy/pyY-1:null, nNew=L.filter(function(o){ return o.status==='신규'; }), nLost=L.filter(function(o){ return o.status==='이탈'; }), nSleep=L.filter(function(o){ return o.status==='휴면'; });
   var od=L.reduce(function(s,o){ return s+o.od; },0), bal=L.reduce(function(s,o){ return s+o.bal; },0), l90=L.reduce(function(s,o){ return s+o.l90; },0);
   var fillAvg=act.length?act.reduce(function(s,o){ return s+o.fill; },0)/act.length:0;
-  var keyA=act.filter(function(o){ return o.abc==='A'; });
+  var keyA=act.filter(function(o){ return /^A/.test(o.grade||''); });
   setTitle('홈',m.CY+'년 1월 ~ '+(m.end.getMonth()+1)+'월 '+m.end.getDate()+'일 매출 기준 · 전년 같은 기간 대비');
   var h='<div class="grid g6 mb">'
-   +kpi('거래 거래처',cm(act.length)+'<small>곳</small>','A등급 '+keyA.length+'곳 · 전년만 거래 '+nLost.length+'곳','acc:')
+   +kpi('거래 거래처',cm(act.length)+'<small>곳</small>','신용 A '+keyA.length+'곳 · 전년만 거래 '+nLost.length+'곳','acc:')
    +kpi('올해 매출',kr(cy),'<span class="'+(yoy==null?'':yoy>=0?'pos':'neg')+'">'+pct(yoy)+'</span> 전년 같은 기간 '+kr(pyY))
    +kpi('신규 거래처',cm(nNew.length)+'<small>곳</small>','올해 매출 '+kr(nNew.reduce(function(s,o){ return s+o.cy; },0)),'acc:신규')
    +kpi('이탈·휴면',cm(nLost.length+nSleep.length)+'<small>곳</small>','이탈 '+nLost.length+' · 90일 이상 미거래 '+nSleep.length,'acc:휴면')
    +kpi('연체 미수',m.hasAR?kr(od):'–',m.hasAR?('미수잔액 '+kr(bal)+' · 장기 '+kr(l90)):'미수 자료 없음')
    +kpi('정보 완성도',Math.round(fillAvg*100)+'<small>%</small>','사업자·대표·전화·주소·키맨·담당','up:')
    +'</div>';
-  /* 월별 추이 + ABC */
-  var A=act.filter(function(o){ return o.abc==='A'; }), Bq=act.filter(function(o){ return o.abc==='B'; }), Cq=act.filter(function(o){ return o.abc==='C'; });
-  var sum=function(a){ return a.reduce(function(s,o){ return s+o.cy; },0); }, sA=sum(A), sB=sum(Bq), sC=sum(Cq), sT=sA+sB+sC||1;
+  /* 신용등급 구성 */
+  var GC={}; act.forEach(function(o){ var g=o.grade||'미등록'; var x=GC[g]||(GC[g]={g:g,n:0,s:0,od:0,cat:o.cat}); x.n++; x.s+=o.cy; x.od+=o.od; });
+  var GL=Object.keys(GC).map(function(k){ return GC[k]; }).sort(function(a,b){ return grRank(a.g==='미등록'?'':a.g).localeCompare(grRank(b.g==='미등록'?'':b.g)); });
+  var sT=GL.reduce(function(s,x){ return s+x.s; },0)||1;
+  var gcol=function(g){ return /^A\+/.test(g)?'#047857':/^A/.test(g)?'#34d399':/^B\+/.test(g)?'#1d4ed8':/^B/.test(g)?'#60a5fa':/^C\+/.test(g)?'#d97706':/^C/.test(g)?'#f87171':g==='미등록'?'#e2e8f0':'#94a3b8'; };
+  var hiA=GL.filter(function(x){ return /^A/.test(x.g); }), loC=GL.filter(function(x){ return /^C/.test(x.g); });
+  var sum2=function(a,k){ return a.reduce(function(s,x){ return s+x[k]; },0); };
   h+='<div class="grid mb">'
-   +'<div class="card"><div class="hd"><h3>거래처 ABC 구성</h3><span>올해 매출 누적 70% · 90%</span></div><div class="bd">'
-   +'<div class="abc"><i style="width:'+(sA/sT*100)+'%;background:#1e3a5f"></i><i style="width:'+(sB/sT*100)+'%;background:#60a5fa"></i><i style="width:'+(sC/sT*100)+'%;background:#cbd5e1"></i></div>'
-   +'<div class="abcl">'+[['A',A,sA,'#1e3a5f','핵심 · 월 1회 이상 접촉'],['B',Bq,sB,'#60a5fa','육성 · 분기 1회 이상 접촉'],['C',Cq,sC,'#cbd5e1','유지 · 반기 점검']].map(function(x){
-      return '<div class="r" data-abc="'+x[0]+'" style="cursor:pointer"><span class="dot" style="background:'+x[3]+'"></span><b>'+x[0]+'</b><span>'+x[1].length+'곳</span><span class="muted">'+x[4]+'</span><span class="sp"></span><b class="num" style="width:auto">'+kr(x[2])+'</b><span class="muted num" style="width:48px;text-align:right">'+(x[2]/sT*100).toFixed(1)+'%</span></div>'; }).join('')
-   +'</div><div class="help" style="margin-top:12px">A등급 '+A.length+'곳이 매출 '+(sA/sT*100).toFixed(0)+'% 차지 · 핵심 거래처 이탈 관리가 최우선</div></div></div></div>';
+   +'<div class="card"><div class="hd"><h3>거래처 신용등급 구성</h3><span>올해 거래 거래처 · 매출 비중</span></div><div class="bd">'
+   +'<div class="abc">'+GL.map(function(x){ return '<i title="'+esc(x.g)+' '+kr(x.s)+'" style="width:'+(x.s/sT*100)+'%;background:'+gcol(x.g)+'"></i>'; }).join('')+'</div>'
+   +'<div class="abcl">'+GL.map(function(x){
+      return '<div class="r" data-abc="'+esc(x.g)+'" style="cursor:pointer"><span class="dot" style="background:'+gcol(x.g)+'"></span><b style="min-width:44px">'+esc(x.g)+'</b><span>'+x.n+'곳</span><span class="muted">'+(x.od>0?'연체 미수 '+kr(x.od):'')+'</span><span class="sp"></span><b class="num" style="width:auto">'+kr(x.s)+'</b><span class="muted num" style="width:48px;text-align:right">'+(x.s/sT*100).toFixed(1)+'%</span></div>'; }).join('')
+   +'</div><div class="help" style="margin-top:12px">신용 A '+sum2(hiA,'n')+'곳 매출 '+(sum2(hiA,'s')/sT*100).toFixed(0)+'% · 신용 C '+sum2(loC,'n')+'곳 매출 '+(sum2(loC,'s')/sT*100).toFixed(0)+'%'+(sum2(loC,'od')>0?' · 연체 미수 '+kr(sum2(loC,'od')):'')+' · C등급 매출 비중 관리 필요</div></div></div></div>';
   /* 주의 거래처 3칸 */
   var drop=L.filter(function(o){ return o.cy>0&&o.pyY>0&&o.cy<o.pyY; }).map(function(o){ o._loss=o.pyY-o.cy; return o; }).sort(function(a,b){ return b._loss-a._loss; }).slice(0,8);
   var quiet=L.filter(function(o){ return o.days!=null&&o.days>=45&&(o.cy>0||o.py>0); }).sort(function(a,b){ return (b.cy+b.py)-(a.cy+a.py); }).slice(0,8);
   var odl=L.filter(function(o){ return o.od>0; }).sort(function(a,b){ return b.od-a.od; }).slice(0,8);
-  var li=function(o,right,sub){ return '<div class="it" data-c="'+esc(o.cust)+'"><span class="bg '+o.abc.toLowerCase()+'">'+(o.abc||'–')+'</span><span class="n">'+esc(o.cust)+'</span><span class="m">'+sub+'</span><span class="v num">'+right+'</span></div>'; };
+  var li=function(o,right,sub){ return '<div class="it" data-c="'+esc(o.cust)+'">'+grBadge(o)+'<span class="n">'+esc(o.cust)+'</span><span class="m">'+sub+'</span><span class="v num">'+right+'</span></div>'; };
   h+='<div class="grid g3 mb">'
    +'<div class="card"><div class="hd"><h3>📉 매출 감소 상위</h3><span>전년 같은 기간 대비 감소액</span></div><div class="bd ls">'+(drop.map(function(o){ return li(o,'<span class="neg">-'+kr(o._loss)+'</span>',pct(o.yoy,0)); }).join('')||'<div class="empty">감소 거래처 없음</div>')+'</div></div>'
    +'<div class="card"><div class="hd"><h3>⏸ 장기 미거래</h3><span>45일 이상 · 매출 큰 순</span></div><div class="bd ls">'+(quiet.map(function(o){ return li(o,o.days+'일',kr(o.cy||o.py)+(o.cy?'':' (전년)')); }).join('')||'<div class="empty">해당 없음</div>')+'</div></div>'
@@ -66304,6 +66308,7 @@ function monChart(el,cy,py,CY,PY,endM){
 
 /* ── 거래처 목록 ── */
 var COLS=[['grade','등급','c'],['cust','거래처',''],['st','상태','c'],['sido','지역',''],['cy','올해 매출','r'],['yoy','전년 대비','r'],['t3','최근 3개월','r'],['days','최근 거래','r'],['e','영업',''],['s','고객관리',''],['t','기술개발',''],['km','고객 키맨',''],['od','연체 미수','r'],['hs','관리점수','c'],['nx','다음 할 일','']];
+function grBadge(o){ return o.grade?'<span class="bg cr-'+esc(o.cat)+'">'+esc(o.grade)+'</span>':'<span class="bg">–</span>'; }
 function grRank(g){ var m=/^([A-Z])\s*([+0-]?)/.exec(g||''); if(!m)return g?'Y'+g:'Z'; return m[1]+({'+':'0','0':'1','':'1','-':'2'})[m[2]]; }
 function accRows(m){
   var L=scoped(m), q=S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -66370,12 +66375,12 @@ function vMgr(m){
   var rk=S.prole, rl=(ROLES.filter(function(r){ return r[0]===rk; })[0]||ROLES[0])[1];
   setTitle('담당자별 거래처 현황',rl+' 담당 기준 · '+m.CY+'년 '+m.endS+'까지');
   var L=scoped(m).filter(function(o){ return o.cy>0||o.py>0; }), G={}, tot=0, now=today(), m30=new Date(now-30*86400000);
-  L.forEach(function(o){ var k=o.mg[rk]||'(미배정)'; var g=G[k]||(G[k]={k:k,n:0,a:0,cy:0,pyY:0,risk:0,od:0,fill:0,acts:0,nx:0,late:0,list:[]}); g.n++; if(o.abc==='A')g.a++; g.cy+=o.cy; g.pyY+=o.pyY; if(o.status==='감소'||o.status==='휴면'||o.status==='이탈')g.risk++; g.od+=o.od; g.fill+=o.fill; g.list.push(o);
+  L.forEach(function(o){ var k=o.mg[rk]||'(미배정)'; var g=G[k]||(G[k]={k:k,n:0,a:0,cy:0,pyY:0,risk:0,od:0,fill:0,acts:0,nx:0,late:0,list:[]}); g.n++; if(/^A/.test(o.grade||''))g.a++; g.cy+=o.cy; g.pyY+=o.pyY; if(o.status==='감소'||o.status==='휴면'||o.status==='이탈')g.risk++; g.od+=o.od; g.fill+=o.fill; g.list.push(o);
     o.acts.forEach(function(a){ if(new Date(a.d)>=m30)g.acts++; }); if(o.nx&&!o.nx.done){ g.nx++; if(dDays(o.nx.d)<0)g.late++; } tot+=o.cy; });
   var arr=Object.keys(G).map(function(k){ return G[k]; }).sort(function(a,b){ return (a.k==='(미배정)')-(b.k==='(미배정)')||b.cy-a.cy; });
   var h='<div class="fbar"><div class="seg" id="crPRole">'+ROLES.map(function(r){ return '<button type="button" data-prole="'+r[0]+'" class="'+(rk===r[0]?'on':'')+'">'+r[1]+'</button>'; }).join('')+'</div><span class="sp"></span><span class="help">담당자 이름 누름 → 그 담당 거래처 목록</span></div>';
-  h+='<div class="grid g3 mb">'+arr.filter(function(g){ return g.k!=='(미배정)'; }).slice(0,6).map(function(g){ var y=g.pyY>0?g.cy/g.pyY-1:null; return '<div class="card kpi" data-go="acc-p:'+esc(g.k)+'"><div class="lb">'+esc(g.k)+'</div><div class="v num">'+kr(g.cy)+'<small>'+(tot?(g.cy/tot*100).toFixed(1):0)+'%</small></div><div class="ft">'+g.n+'곳 · A등급 '+g.a+' · <span class="'+(y==null?'':y>=0?'pos':'neg')+'">'+pct(y)+'</span> · 위험 '+g.risk+'곳</div></div>'; }).join('')+'</div>';
-  h+='<div class="card"><div class="tw"><table class="t"><thead><tr><th>담당자</th><th class="r">거래처</th><th class="r">A등급</th><th class="r">올해 매출</th><th>비중</th><th class="r">전년 대비</th><th class="r">감소·휴면·이탈</th><th class="r">연체 미수</th><th class="r">정보 완성도</th><th class="r">최근 30일 활동</th><th class="r">예정 일정</th><th class="r">기한 지남</th></tr></thead><tbody>'
+  h+='<div class="grid g3 mb">'+arr.filter(function(g){ return g.k!=='(미배정)'; }).slice(0,6).map(function(g){ var y=g.pyY>0?g.cy/g.pyY-1:null; return '<div class="card kpi" data-go="acc-p:'+esc(g.k)+'"><div class="lb">'+esc(g.k)+'</div><div class="v num">'+kr(g.cy)+'<small>'+(tot?(g.cy/tot*100).toFixed(1):0)+'%</small></div><div class="ft">'+g.n+'곳 · 신용 A '+g.a+' · <span class="'+(y==null?'':y>=0?'pos':'neg')+'">'+pct(y)+'</span> · 위험 '+g.risk+'곳</div></div>'; }).join('')+'</div>';
+  h+='<div class="card"><div class="tw"><table class="t"><thead><tr><th>담당자</th><th class="r">거래처</th><th class="r">신용 A</th><th class="r">올해 매출</th><th>비중</th><th class="r">전년 대비</th><th class="r">감소·휴면·이탈</th><th class="r">연체 미수</th><th class="r">정보 완성도</th><th class="r">최근 30일 활동</th><th class="r">예정 일정</th><th class="r">기한 지남</th></tr></thead><tbody>'
    +arr.map(function(g){ var y=g.pyY>0?g.cy/g.pyY-1:null, sh=tot?g.cy/tot:0; return '<tr data-gp="'+esc(g.k)+'" style="cursor:pointer"><td class="nm">'+esc(g.k)+'</td><td class="r num">'+g.n+'</td><td class="r num">'+g.a+'</td><td class="r num" title="'+cm(g.cy)+'원">'+kr(g.cy)+'</td><td><div class="pbar"><i style="width:'+(sh*100)+'%"></i></div></td><td class="r num '+(y==null?'mu':y>=0?'pos':'neg')+'">'+pct(y)+'</td><td class="r num '+(g.risk?'neg':'mu')+'">'+g.risk+'</td><td class="r num '+(g.od?'neg':'mu')+'">'+(g.od?kr(g.od):'–')+'</td><td class="r num">'+Math.round(g.fill/g.n*100)+'%</td><td class="r num">'+g.acts+'</td><td class="r num">'+g.nx+'</td><td class="r num '+(g.late?'neg':'mu')+'">'+g.late+'</td></tr>'; }).join('')
    +'</tbody></table></div></div>';
   return h;
@@ -66410,14 +66415,14 @@ function vCt(m){
   if(C.k==='none'){
     var L=R0.none.filter(function(o){ return (!C.rg||(o.sido||'미입력')===C.rg)&&(!q.length||q.every(function(t){ return o.cust.toLowerCase().indexOf(t)>=0; })); }).sort(function(a,b){ return b.cy-a.cy; });
     h+='<div class="card"><div class="tw" style="max-height:calc(100vh - 200px)"><table class="t"><thead><tr><th class="c">등급</th><th>거래처</th><th>지역</th><th class="r">올해 매출</th><th>회사전화</th><th>영업</th><th>고객관리</th><th>기술개발</th><th></th></tr></thead><tbody>'
-     +(L.map(function(o){ return '<tr data-c="'+esc(o.cust)+'" data-ctinfo="1"><td class="c"><span class="bg '+(o.abc||'c').toLowerCase()+'">'+(o.abc||'–')+'</span></td><td class="nm">'+esc(o.cust)+'</td><td class="mu">'+esc(o.sido||'')+'</td><td class="r num">'+kr(o.cy)+'</td><td class="num">'+esc(o.ad.tel||'')+'</td><td>'+esc(o.mg.e||'')+'</td><td>'+esc(o.mg.s||'')+'</td><td>'+esc(o.mg.t||'')+'</td><td><span class="btn sm">＋ 담당자 등록</span></td></tr>'; }).join('')||'<tr><td colspan="9" class="empty">모든 거래처에 담당자 있음</td></tr>')
+     +(L.map(function(o){ return '<tr data-c="'+esc(o.cust)+'" data-ctinfo="1"><td class="c">'+grBadge(o)+'</td><td class="nm">'+esc(o.cust)+'</td><td class="mu">'+esc(o.sido||'')+'</td><td class="r num">'+kr(o.cy)+'</td><td class="num">'+esc(o.ad.tel||'')+'</td><td>'+esc(o.mg.e||'')+'</td><td>'+esc(o.mg.s||'')+'</td><td>'+esc(o.mg.t||'')+'</td><td><span class="btn sm">＋ 담당자 등록</span></td></tr>'; }).join('')||'<tr><td colspan="9" class="empty">모든 거래처에 담당자 있음</td></tr>')
      +'</tbody></table></div></div>';
     return h;
   }
   var last='';
   h+='<div class="card"><div class="tw" style="max-height:calc(100vh - 200px)"><table class="t ctT"><thead><tr><th class="c">등급</th><th>거래처</th><th>구분</th><th>이름</th><th>직책</th><th>부서·업무</th><th>휴대전화</th><th>이메일</th><th>회사전화</th><th>비고</th><th>우리 영업</th><th>우리 고객관리</th></tr></thead><tbody>'
    +(rows.slice(0,800).map(function(x){ var o=x.o, p=x.p, first=o.cust!==last; last=o.cust; var tel=String(p.p||'').replace(/[^\d+]/g,'');
-     return '<tr data-c="'+esc(o.cust)+'" data-ctinfo="1" class="'+(first?'ctF':'ctN')+'"><td class="c">'+(first?'<span class="bg '+(o.abc||'c').toLowerCase()+'">'+(o.abc||'–')+'</span>':'')+'</td>'
+     return '<tr data-c="'+esc(o.cust)+'" data-ctinfo="1" class="'+(first?'ctF':'ctN')+'"><td class="c">'+(first?grBadge(o):'')+'</td>'
       +'<td class="nm">'+(first?esc(o.cust):'')+'</td>'
       +'<td>'+(x.r==='km'?'<span class="bg" style="background:#fef3c7;color:#b45309">🔑 키맨</span>':'<span class="bg">담당</span>')+'</td>'
       +'<td><b>'+esc(p.n||'')+'</b></td><td class="mu">'+esc(p.pos||'')+'</td><td class="mu" style="max-width:160px;overflow:hidden;text-overflow:ellipsis">'+esc(p.dept||'')+'</td>'
@@ -66454,9 +66459,9 @@ function vAct(m){
 function vRg(m){
   setTitle('지역 분포','주소(거래처주소정보) 기준 · 없으면 신용등급표 지역');
   var L=scoped(m).filter(function(o){ return o.cy>0; }), G={}, tot=0;
-  L.forEach(function(o){ var k=o.sido||'미입력', g=G[k]||(G[k]={k:k,n:0,cy:0,pyY:0,a:0,list:[]}); g.n++; g.cy+=o.cy; g.pyY+=o.pyY; if(o.abc==='A')g.a++; g.list.push(o); tot+=o.cy; });
+  L.forEach(function(o){ var k=o.sido||'미입력', g=G[k]||(G[k]={k:k,n:0,cy:0,pyY:0,a:0,list:[]}); g.n++; g.cy+=o.cy; g.pyY+=o.pyY; if(/^A/.test(o.grade||''))g.a++; g.list.push(o); tot+=o.cy; });
   var arr=Object.keys(G).map(function(k){ return G[k]; }).sort(function(a,b){ return b.cy-a.cy; }), mx=arr.length?arr[0].cy:1;
-  var h='<div class="card"><div class="tw"><table class="t"><thead><tr><th>지역</th><th class="r">거래처</th><th class="r">A등급</th><th class="r">올해 매출</th><th style="width:28%">비중</th><th class="r">전년 대비</th><th>주요 거래처</th></tr></thead><tbody>'
+  var h='<div class="card"><div class="tw"><table class="t"><thead><tr><th>지역</th><th class="r">거래처</th><th class="r">신용 A</th><th class="r">올해 매출</th><th style="width:28%">비중</th><th class="r">전년 대비</th><th>주요 거래처</th></tr></thead><tbody>'
    +arr.map(function(g){ var y=g.pyY>0?g.cy/g.pyY-1:null; g.list.sort(function(a,b){ return b.cy-a.cy; }); return '<tr data-rg="'+esc(g.k)+'" style="cursor:pointer"><td class="nm">'+esc(g.k)+'</td><td class="r num">'+g.n+'</td><td class="r num">'+g.a+'</td><td class="r num">'+kr(g.cy)+'</td><td><div style="display:flex;align-items:center;gap:8px"><div class="pbar" style="flex:1"><i style="width:'+(g.cy/mx*100)+'%"></i></div><span class="num muted" style="width:44px;text-align:right">'+(tot?(g.cy/tot*100).toFixed(1):0)+'%</span></div></td><td class="r num '+(y==null?'mu':y>=0?'pos':'neg')+'">'+pct(y)+'</td><td class="mu" style="max-width:340px;overflow:hidden;text-overflow:ellipsis">'+g.list.slice(0,3).map(function(o){ return esc(o.cust); }).join(' · ')+'</td></tr>'; }).join('')
    +'</tbody></table></div></div><div class="help" style="margin-top:10px">지역 누름 → 그 지역 거래처 목록 · 주소가 비어 있으면 «자료 올리기»에서 거래처주소정보 엑셀 올리기</div>';
   return h;
@@ -66554,7 +66559,7 @@ function drawDrawer(){
   var dr=$('#crDr'); if(!dr||!S.cust)return; var m=model(), o=m.by[S.cust]&&m.list.filter(function(x){ return x.cust===S.cust; })[0];
   if(!o){ dr.innerHTML='<div class="dr-hd"><div class="dr-t"><h2>'+esc(S.cust)+'</h2><span class="sp"></span><button class="dr-x" data-x>✕</button></div></div><div class="dr-bd empty">매출 자료 없음</div>'; return; }
   var bdS=(function(){ var b=dr.querySelector('.dr-bd'); return b?b.scrollTop:0; })(), same=dr.getAttribute('data-c')===o.cust&&dr.getAttribute('data-t')===S.dtab;
-  var tags='<span class="bg '+(o.abc||'c').toLowerCase()+'">'+(o.abc||'–')+'등급</span><span class="bg s-'+o.status+'">'+o.status+'</span>'+(o.grade?'<span class="bg cr-'+esc(o.cat)+'">신용 '+esc(o.grade)+(o.cat?' · '+esc(o.cat):'')+'</span>':'')+o.cls.map(function(x){ return '<span class="bg">'+esc(x)+'</span>'; }).join('')+(o.sido?'<span class="bg">'+esc(o.sido)+'</span>':'')+(o.ex?'<span class="bg">제외업체</span>':'');
+  var tags='<span class="bg s-'+o.status+'">'+o.status+'</span>'+(o.grade?'<span class="bg cr-'+esc(o.cat)+'">신용 '+esc(o.grade)+(o.cat?' · '+esc(o.cat):'')+'</span>':'')+o.cls.map(function(x){ return '<span class="bg">'+esc(x)+'</span>'; }).join('')+(o.sido?'<span class="bg">'+esc(o.sido)+'</span>':'')+(o.ex?'<span class="bg">제외업체</span>':'');
   var T=[['ov','개요'],['info','기본정보·담당자'],['act','영업활동'+(o.acts.length?' '+o.acts.length:'')],['prod','품목·거래']];
   var h='<div class="dr-hd"><div class="dr-t"><div><h2>'+esc(o.cust)+'</h2><div class="tags">'+tags+'</div></div><span class="sp"></span><span class="hs '+hsCls(o.hs)+'" style="width:auto;padding:0 10px;height:30px;font-size:13px" title="'+esc(hsTip())+'">관리점수 '+o.hs+'</span><button class="dr-x" data-x title="닫기 (Esc)">✕</button></div>'
    +'<div class="dr-tabs">'+T.map(function(t){ return '<button type="button" data-dt="'+t[0]+'" class="'+(S.dtab===t[0]?'on':'')+'">'+t[1]+'</button>'; }).join('')+'</div></div><div class="dr-bd">';
@@ -66654,7 +66659,7 @@ function bind(r){
       if(a==='acc'){ S.abc='';S.abcA='';S.st=b||'';S.person='';S.rg='';S.cls='';S.q=''; if(b==='휴면')S.st=''; go('acc'); if(b==='휴면'){ S.st='휴면'; render(); } return; }
       if(a==='acc-p'){ S.role=S.prole; S.person=b; S.abc='';S.abcA='';S.st='';S.rg='';S.cls='';S.q=''; go('acc'); return; }
       go(a); return; }
-    var ab=t.closest('[data-abc]'); if(ab&&S.tab!=='acc'){ S.abcA=ab.getAttribute('data-abc'); S.abc=''; S.st='';S.person='';S.rg='';S.cls='';S.q=''; go('acc'); return; }
+    var ab=t.closest('[data-abc]'); if(ab&&S.tab!=='acc'){ S.abc=ab.getAttribute('data-abc'); S.abcA=''; S.st='';S.person='';S.rg='';S.cls='';S.q=''; go('acc'); return; }
     if(S.tab==='acc'){
       if(ab){ var v=ab.getAttribute('data-abc'); S.abc=S.abc===v?'':v; S.st=''; render._keep=true; render(); return; }
       var stb=t.closest('[data-st]'); if(stb){ var v2=stb.getAttribute('data-st'); S.st=S.st===v2?'':v2; S.abc=''; render._keep=true; render(); return; }
@@ -66709,7 +66714,7 @@ function bind(r){
 function sugg(q){
   var box=$('#crSug'); q=String(q||'').trim().toLowerCase(); if(!q){ box.classList.remove('on'); return; }
   var ts=q.split(/\s+/), L=model().list.filter(function(o){ var s=[o.cust,o.ad.ceo,o.ad.tel,o.mg.e,o.mg.s,o.mg.t,o.km.n,o.sido].join(' ').toLowerCase(); return ts.every(function(t){ return s.indexOf(t)>=0; }); }).sort(function(a,b){ return b.cy-a.cy; }).slice(0,12);
-  box.innerHTML=L.map(function(o,i){ return '<div data-c="'+esc(o.cust)+'" class="'+(i===0?'hi':'')+'"><span class="bg '+(o.abc||'c').toLowerCase()+'">'+(o.abc||'–')+'</span>'+esc(o.cust)+'<small>'+kr(o.cy)+(o.sido?' · '+esc(o.sido):'')+'</small></div>'; }).join('')||'<div class="muted" style="cursor:default">없음</div>';
+  box.innerHTML=L.map(function(o,i){ return '<div data-c="'+esc(o.cust)+'" class="'+(i===0?'hi':'')+'">'+grBadge(o)+''+esc(o.cust)+'<small>'+kr(o.cy)+(o.sido?' · '+esc(o.sido):'')+'</small></div>'; }).join('')||'<div class="muted" style="cursor:default">없음</div>';
   box.classList.add('on');
 }
 function afterRender(tab,m){ if(tab==='dash'){ var L=scoped(m); var cy=Array(12).fill(0), py=Array(12).fill(0); L.forEach(function(o){ for(var i=0;i<12;i++){ cy[i]+=o.m[i]; py[i]+=o.pm[i]; } }); monChart($('#crMonChart'),cy,py,m.CY,m.PY,m.end.getMonth()); } }
