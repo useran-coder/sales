@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1876';
+<script>window.APP_BUILD='v1877';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -66379,6 +66379,10 @@ html.crmOnlyV1831 #sbV967,html.crmOnlyV1831 #cbBtn,html.crmOnlyV1831 #cbPanel,ht
 #crmV1831 .cr-jump{width:420px}
 @media (max-width:1200px){#crmV1831 .cr-jump{width:320px}}
 @media (max-width:900px){#crmV1831 .cr-top{display:flex}#crmV1831 .ct-l{flex:1}#crmV1831 .cr-jump{width:100%}}
+#crmV1831 table.acct.folded .fd{display:none}
+#crmV1831 .fdb{float:right;width:22px;height:22px;margin:-2px 0 -2px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;font-size:15px;font-weight:800;line-height:18px;padding:0;cursor:pointer}
+#crmV1831 .fdb:hover{border-color:#3b82f6;color:#1d4ed8;background:#eff6ff}
+#crmV1831 .fdb.on{background:#1e3a5f;border-color:#1e3a5f;color:#fff}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -66690,21 +66694,24 @@ function vAcc(m){
    +['신규','성장','유지','감소','휴면','이탈'].map(function(s){ return '<button class="chip'+(S.st===s?' on':'')+'" data-st="'+s+'">'+s+' <b>'+(stC[s]||0)+'</b></button>'; }).join('')
    +(function(){ var nq=all.filter(function(o){ return o.quit; }).length; return nq||S.st==='종료'?'<button class="chip'+(S.st==='종료'?' on':'')+'" data-st="종료" title="폐업·거래중지 등 거래 종료 업체(홈 장기 미거래·매출 감소에서 빠짐)">⏹ 거래 종료 <b>'+nq+'</b></button>':''; })()
    +'</div><span class="sp"></span><span class="muted" style="font-size:12px">'+L.length+'곳 · 합계 '+kr(L.reduce(function(s,o){ return s+o.cy; },0))+'</span></div>';
-  var th=COLS.map(function(c){ var on=S.sk===c[0]; return '<th class="'+c[2]+'" data-sk="'+c[0]+'"'+(c[0]==='hs'?' title="'+esc(hsTip())+'"':'')+'>'+c[1]+(on?'<span class="arw">'+(S.sd<0?'▼':'▲')+'</span>':'')+'</th>'; }).join('');
+  /* v1877 : 상태·지역·연체 미수·올해 매출·전년 대비·최근 3개월·사업자등록번호 = 접기 묶음(처음 접힘), 거래처 제목 옆 −/+ */
+  if(S.fold==null){ try{ S.fold=localStorage.getItem('crmAccFoldV1877')!=='0'; }catch(_e){ S.fold=true; } }
+  var FD=['st','sido','od','cy','yoy','t3','bizno'];
+  var th=COLS.map(function(c){ var on=S.sk===c[0]; return '<th class="'+c[2]+(FD.indexOf(c[0])>=0?' fd':'')+'" data-sk="'+c[0]+'"'+(c[0]==='hs'?' title="'+esc(hsTip())+'"':'')+'>'+c[1]+(on?'<span class="arw">'+(S.sd<0?'▼':'▲')+'</span>':'')+(c[0]==='cust'?'<button type="button" class="fdb'+(S.fold?'':' on')+'" data-fold="1" title="'+(S.fold?'펼치기 : 상태·지역·연체 미수·올해 매출·전년 대비·최근 3개월·사업자등록번호 보이기':'접기 : 상태~최근 3개월·사업자등록번호 숨기기')+'">'+(S.fold?'+':'−')+'</button>':'')+'</th>'; }).join('');
   var rows=L.slice(0,S.lim).map(function(o){
     var dd=o.nx&&!o.nx.done?dDays(o.nx.d):null;
     return '<tr data-c="'+esc(o.cust)+'"><td class="c num rk s1'+(o.srank&&o.srank<=10?' top':'')+'">'+(o.srank||'–')+'</td><td class="c s2">'+(o.grade?'<span class="bg cr-'+esc(o.cat)+grCls(o)+'">'+esc(o.grade)+'</span>':'')+'</td>'
      +'<td class="nm s3" title="'+esc(o.cust)+'">'+esc(o.cust)+(o.ex?' <span class="bg">제외</span>':'')+'</td>'
-     +'<td class="c"><span class="bg s-'+o.status+'">'+o.status+'</span></td>'
-     +'<td class="mu">'+esc(o.sido||'')+'</td>'
-     +'<td class="r num '+(o.od>0?'neg':'mu')+'">'+(o.od>0?kr(o.od):'–')+'</td>'
-     +'<td class="r num" title="'+cm(o.cy)+'원">'+kr(o.cy)+'</td>'
-     +'<td class="r num '+(o.yoy==null?'mu':o.yoy>=0?'pos':'neg')+'">'+pct(o.yoy,0)+'</td>'
-     +'<td class="r num '+(o.t3==null?'mu':o.t3>=0?'pos':'neg')+'" title="최근 3개월 '+cm(o.r3)+'원 · 전년 같은 3개월 '+cm(o.p3)+'원">'+pct(o.t3,0)+'</td>'
+     +'<td class="c fd"><span class="bg s-'+o.status+'">'+o.status+'</span></td>'
+     +'<td class="mu fd">'+esc(o.sido||'')+'</td>'
+     +'<td class="r num fd '+(o.od>0?'neg':'mu')+'">'+(o.od>0?kr(o.od):'–')+'</td>'
+     +'<td class="r num fd" title="'+cm(o.cy)+'원">'+kr(o.cy)+'</td>'
+     +'<td class="r num fd '+(o.yoy==null?'mu':o.yoy>=0?'pos':'neg')+'">'+pct(o.yoy,0)+'</td>'
+     +'<td class="r num fd '+(o.t3==null?'mu':o.t3>=0?'pos':'neg')+'" title="최근 3개월 '+cm(o.r3)+'원 · 전년 같은 3개월 '+cm(o.p3)+'원">'+pct(o.t3,0)+'</td>'
      +'<td class="r num" style="color:'+(o.days==null?'#94a3b8':o.days>=90?'#dc2626':o.days>=45?'#d97706':'#334155')+'">'+(o.days==null?'–':o.days+'일')+'</td>'
-     +AF_COLS.map(function(a){ var v=String(o.ad[a[0]]||''); return '<td class="crAf"><input class="acf'+(/bizno|tel|fax/.test(a[0])?' num':'')+'" data-acf="'+a[0]+'" value="'+esc(v)+'" title="'+esc(v)+'" placeholder="'+esc(a[3])+'" style="width:'+a[2]+'px" autocomplete="off" spellcheck="false"></td>'; }).join('')
+     +AF_COLS.map(function(a){ var v=String(o.ad[a[0]]||''); return '<td class="crAf'+(a[0]==='bizno'?' fd':'')+'"><input class="acf'+(/bizno|tel|fax/.test(a[0])?' num':'')+'" data-acf="'+a[0]+'" value="'+esc(v)+'" title="'+esc(v)+'" placeholder="'+esc(a[3])+'" style="width:'+a[2]+'px" autocomplete="off" spellcheck="false"></td>'; }).join('')
      +'<td>'+esc(o.km.n||'')+(o.km.pos?' <span class="muted">'+esc(o.km.pos)+'</span>':'')+(o.km2?' · '+esc(o.km2.n||'')+(o.km2.pos?' <span class="muted">'+esc(o.km2.pos)+'</span>':''):'')+'</td></tr>'; }).join('');
-  h+='<div class="card accCard"><div class="tw accTw" id="crAccTw"><table class="t acct"><thead><tr>'+th+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+COLS.length+'" class="empty">조건에 맞는 거래처 없음</td></tr>')+'</tbody></table>'
+  h+='<div class="card accCard"><div class="tw accTw" id="crAccTw"><table class="t acct'+(S.fold?' folded':'')+'"><thead><tr>'+th+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+COLS.length+'" class="empty">조건에 맞는 거래처 없음</td></tr>')+'</tbody></table>'
    +(L.length>S.lim?'<div style="padding:12px;text-align:center"><button class="btn" id="crMore">'+(L.length-S.lim)+'곳 더 보기</button></div>':'')+'</div></div>';
   return h;
 }
@@ -67211,6 +67218,7 @@ function bind(r){
     var crc=t.closest('[data-crc]'); if(crc&&S.tab!=='acc'){ S.abc=crc.getAttribute('data-crc'); S.ex=true; S.abcA='';S.gr=''; S.st='';S.person='';S.rg='';S.cls='';S.q=''; go('acc'); return; }
     var ab=t.closest('[data-abc]'); if(ab&&S.tab!=='acc'){ S.abc=ab.getAttribute('data-abc'); S.abcA='';S.gr=''; S.st='';S.person='';S.rg='';S.cls='';S.q=''; go('acc'); return; }
     if(S.tab==='acc'){ if(t.closest('.acf'))return;
+      if(t.closest('[data-fold]')){ S.fold=!S.fold; try{ localStorage.setItem('crmAccFoldV1877',S.fold?'1':'0'); }catch(_e){} var hd0=$('#crAccHd'); if(hd0)hd0.remove(); render._keep=true; render(); return; }
       if(ab){ var v=ab.getAttribute('data-abc'); S.abc=S.abc===v?'':v; S.st=''; render._keep=true; render(); return; }
       var stb=t.closest('[data-st]'); if(stb){ var v2=stb.getAttribute('data-st'); S.st=S.st===v2?'':v2; S.abc=''; render._keep=true; render(); return; }
       if(t.closest('[data-abca]')){ S.abcA='';S.gr=''; render._keep=true; render(); return; }
