@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1873';
+<script>window.APP_BUILD='v1874';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -23180,34 +23180,58 @@ window.arDetailHtmlV1231=function(cust){
     },true);
     window.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('#plnV1781 [data-pln-inl]'); if(!b)return; e.preventDefault(); e.stopPropagation(); inlOpenV1830(false); },true);   /* v1835 : 카드 안 «표에 없음» */
     /* v1873 : 미수 금액 칸 → 구성 팝업 */
-    function bkPopV1873(c,sk){ var old=document.querySelector('.plnBkV1873'); if(old)old.parentNode.removeChild(old);
+    function bkPopV1873(c,sk){ var old=document.querySelector('.plnBkV1873'); if(old)old.parentNode.removeChild(old);   /* v1874 : 월별 매출·수금 표 + 노랑 연결 */
       var model=lastModel; if(!model)return; var r=(lastRows||[]).find(function(x){ return x.c===c; })||build(model).find(function(x){ return x.c===c; }); if(!r)return;
       var o=r.o, end=model.end||'', g=(typeof arGrade==='function'?arGrade(c):null)||{}, pre=g.status==='선결제'||g.status==='거래제한', pdays=pre?0:(arN(g.pay)||0), lifo=typeof window.arLifoV1810==='function'&&window.arLifoV1810(c);
       var LB={bal:'미수잔액(전체)',nd:'결제일 전',od:'결제일 경과',a30:'결제일 경과 30일↑',a60:'결제일 경과 60일↑',long:'장기 90일↑'};
       var IN={bal:function(){ return true; },nd:function(a){ return a<=0; },od:function(a){ return a>0; },a30:function(a){ return a>30; },a60:function(a){ return a>60; },long:function(a){ return a>90; }};
       var CELL={bal:+o.balance||0,nd:Math.max(0,(+o.balance||0)-(+o.overduePay||0)),od:+o.overduePay||0,a30:r.a30,a60:r.a60,long:+o.long90||0}[sk]||0;
       function addDay(d,n){ var x=pd(d); x.setDate(x.getDate()+n); return ds(x); }
-      var sm=(salesBy().get(c))||{}, y0=String(model.year||end.slice(0,4)), G={}, order=[];
-      (o.openQV1794||[]).forEach(function(q){ var amt=+q.amount||0; if(!(amt>0.5))return; var d=String(q.date||''), carry=d===(+y0-1)+'-01-01';
+      var sm=(salesBy().get(c))||{}, yN=+(model.year||end.slice(0,4)), y0=String(yN), G={};
+      (o.openQV1794||[]).forEach(function(q){ var amt=+q.amount||0; if(!(amt>0.5))return; var d=String(q.date||''), carry=d===(yN-1)+'-01-01';
         var due=pre?d:addDay(arMEndV1188(d),pdays), a=pre?arDays(d,end):arDays(arMEndV1188(d),end)-pdays, key=carry?'carry':d.slice(0,7);
-        var m=G[key]; if(!m){ m=G[key]={k:key,carry:carry,rem:0,inA:0,dues:{},aMin:1e9,aMax:-1e9}; order.push(key); }
+        var m=G[key]; if(!m){ m=G[key]={k:key,rem:0,inA:0,dues:{},aMin:1e9,aMax:-1e9}; }
         m.rem+=amt; if(IN[sk](a))m.inA+=amt; m.dues[due]=1; m.aMin=Math.min(m.aMin,a); m.aMax=Math.max(m.aMax,a); });
-      order.sort(function(a,b){ return a==='carry'?-1:b==='carry'?1:a<b?-1:1; });
-      var tot=0, totIn=0, rows=order.map(function(k){ var m=G[k]; tot+=m.rem; totIn+=m.inA; var ym=k==='carry'?null:(+k.slice(0,4))*12+(+k.slice(5,7))-1, sale=ym!=null?(sm[ym]||0):0;
-        var dl=Object.keys(m.dues).sort(), dueTx=k==='carry'?'-':(dl.length===1?dl[0]:dl[0]+' ~ '+dl[dl.length-1].slice(5));
-        var aTx=k==='carry'?'':(m.aMin===m.aMax?(m.aMax>0?'경과 '+m.aMax+'일':(m.aMax===0?'오늘 결제일':'결제일 '+(-m.aMax)+'일 전')):(m.aMax>0?'경과 '+Math.max(0,m.aMin)+'~'+m.aMax+'일':'결제일 전'));
-        var full=m.inA>0.5&&Math.abs(m.inA-m.rem)<1, part=m.inA>0.5&&!full;
-        return '<tr class="'+(full?'f':part?'p':'x')+'"><td class="l">'+(full||part?'<i class="sq"></i>':'')+(k==='carry'?'전년 이월':(+k.slice(0,4)!==+y0?k.slice(0,4)+'년 ':'')+(+k.slice(5,7))+'월 매출')+'</td><td>'+(sale?W(sale):'<span class="mu">-</span>')+'</td><td>'+W(m.rem)+'</td><td class="c">'+X(dueTx)+'</td><td class="c '+(m.aMax>90?'a9':m.aMax>60?'a6':m.aMax>30?'a3':m.aMax>0?'a0':'ok')+'">'+X(aTx)+'</td><td class="in">'+(m.inA>0.5?W(m.inA):'<span class="mu">-</span>')+'</td><td class="l mu2">'+(full?(m.rem<sale-0.5?'일부 수금 후 잔액':'전액 미수'):part?'일부만 해당':'')+'</td></tr>'; }).join('');
+      var cash=Array(12).fill(0), bill=Array(12).fill(0);
+      (state.ar.receipts||[]).forEach(function(x){ if(arCust(x.cust)!==c)return; var d=String(x.date||''); if(+d.slice(0,4)!==yN||(end&&d>end))return; var i=+d.slice(5,7)-1; if(i<0||i>11)return; (arMethod(x)==='받을어음'?bill:cash)[i]+=arN(x.amount); });
+      var eM=end.slice(0,4)===y0?+end.slice(5,7):12;
+      var keys=['carry'].concat(Object.keys(G).filter(function(k){ return k!=='carry'&&k.slice(0,4)!==y0; }).sort());
+      for(var mi=1;mi<=12;mi++){ var kk=y0+'-'+(mi<10?'0':'')+mi; if(mi<=eM||G[kk])keys.push(kk); }
+      var cum=Math.round(+o.opening||0), tot=0, totIn=0, sS=0, sC=0, sB=0, chips=[];
+      function aCls(m){ return m.aMax>90?'a9':m.aMax>60?'a6':m.aMax>30?'a3':m.aMax>0?'a0':'ok'; }
+      function aTxt(m){ return m.aMin===m.aMax?(m.aMax>0?m.aMax+'일 경과':(m.aMax===0?'오늘 결제일':(-m.aMax)+'일 전')):(m.aMax>0?Math.max(0,m.aMin)+'~'+m.aMax+'일 경과':'결제일 전'); }
+      var rows=keys.map(function(k){ var m=G[k]||{rem:0,inA:0,dues:{},aMin:0,aMax:0}, carry=k==='carry', cur=!carry&&k.slice(0,4)===y0, i=cur?+k.slice(5,7)-1:-1;
+        if(carry&&!(m.rem>0.5)&&!(cum>0.5))return '';
+        var ym=carry?null:(+k.slice(0,4))*12+(+k.slice(5,7))-1, sale=ym!=null?(sm[ym]||0):0, ca=i>=0?cash[i]:0, bi=i>=0?bill[i]:0, rc=ca+bi;
+        if(cur){ cum+=sale-rc; sS+=sale; sC+=ca; sB+=bi; }
+        tot+=m.rem; totIn+=m.inA;
+        var full=m.inA>0.5&&Math.abs(m.inA-m.rem)<1, part=m.inA>0.5&&!full, has=m.rem>0.5;
+        var lab=carry?'전년 이월':(cur?(i+1)+'월':k.slice(0,4)+'년 '+(+k.slice(5,7))+'월');
+        if(full||part)chips.push('<span class="cp'+(part?' p':'')+'">'+X(lab)+' <b>'+W(m.inA)+'</b></span>');
+        var dl=Object.keys(m.dues).sort(), dueTx=!has||carry?'':(dl.length===1?dl[0].slice(5).replace('-','/'):dl[0].slice(5).replace('-','/')+'~'+dl[dl.length-1].slice(5).replace('-','/'));
+        var bal=carry?Math.round(+o.opening||0):(cur?Math.round(cum):null);
+        return '<tr class="'+(full?'f':part?'p':has?'h':'x')+'"><td class="c mo">'+(full||part?'<i class="sq"></i>':'')+X(lab)+'</td>'
+          +'<td class="sl">'+(carry?'<span class="mu">-</span>':(sale?W(sale):'<span class="mu">0</span>'))+'</td>'
+          +'<td>'+(carry?'':W(ca))+'</td><td>'+(carry?'':W(bi))+'</td><td>'+(carry?'':W(rc))+'</td>'
+          +'<td class="'+(bal>0?'ng':'')+'">'+(bal==null?'<span class="mu">-</span>':W(bal))+'</td>'
+          +'<td class="rm">'+(has?W(m.rem):'<span class="mu">0</span>')+'</td>'
+          +'<td class="c dd">'+X(dueTx)+'</td><td class="c '+(has&&!carry?aCls(m):'')+'">'+(has&&!carry?X(aTxt(m)):'')+'</td>'
+          +'<td class="in">'+(m.inA>0.5?W(m.inA):'<span class="mu">-</span>')+'</td></tr>'; }).join('');
       var diff=Math.round(CELL-totIn);
       var cond=pre?(g.status+' (매출일 = 결제일)'):(pdays?'월말 후 '+pdays+'일':'월말');
-      var note=[ '결제일 = '+(pre?'매출일':'매출 달 말일 + '+pdays+'일')+' · 경과일 = 기준일 '+end+' − 결제일',
-        '수금은 '+(lifo?'최근 매출부터':'오래된 매출부터')+' 차례로 차감'+(lifo?'(거래제한)':'(FIFO)')+' · 노랑 = 이 칸 금액을 이루는 매출'+(sk==='bal'?'':' (진한 노랑 전액 · 연한 노랑 일부)')];
+      var note=[ '노랑 = 누른 칸 금액을 이루는 매출월 (진한 노랑 전액 · 연한 노랑 일부)',
+        '미수 누계 = 전년 이월 + 누적 매출 − 누적 총수금',
+        '원매출월 잔여미수 = 그 달 매출 중 아직 못 받은 금액 · 수금은 '+(lifo?'최근 매출부터 차감(거래제한)':'오래된 매출부터 차감(FIFO)'),
+        '결제일 = '+(pre?'매출일':'매출 달 말일'+(pdays?' + '+pdays+'일':''))+' · 경과 = 기준일 '+end+' − 결제일'];
       if(Math.abs(diff)>=1)note.push('표 금액과 '+W(Math.abs(diff))+'원 차이 (미수잔액 직접 입력·어음 등)');
       var body='<div class="hd2"><b>'+X(c)+'</b><span>'+X(LB[sk])+' <em>'+W(CELL)+'원</em></span><span class="mu2">기준일 '+X(end)+' · 결제조건 '+X(cond)+' · 미수잔액 '+W(o.balance)+'원</span></div>'
-        +(rows?'<table><thead><tr><th class="l">원매출월</th><th>매출</th><th>미수로 남은 금액</th><th class="c">결제일</th><th class="c">경과</th><th>'+X(LB[sk])+'</th><th></th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td class="l">합계</td><td></td><td>'+W(tot)+'</td><td></td><td></td><td class="in">'+W(totIn)+'</td><td></td></tr></tfoot></table>':'<p class="mu2" style="padding:16px">남은 미수 매출 줄 없음</p>')
+        +(chips.length?'<div class="cps"><span class="ct">구성</span>'+chips.join('<span class="pl">+</span>')+'<span class="pl">=</span><span class="cp t"><b>'+W(totIn)+'</b></span></div>':'')
+        +'<div class="tw"><table><colgroup><col style="width:9%"><col style="width:10.5%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10.5%"><col style="width:11%"><col style="width:8.5%"><col style="width:9.5%"><col style="width:11%"></colgroup>'
+        +'<thead><tr><th class="c">월</th><th class="sl">매출</th><th>현금수금</th><th>어음수금</th><th>총수금</th><th>미수 누계</th><th class="rm">원매출월 잔여미수</th><th class="c">결제일</th><th class="c">경과</th><th class="in">'+X(LB[sk])+'</th></tr></thead><tbody>'+rows+'</tbody>'
+        +'<tfoot><tr><td class="c">합계</td><td>'+W(sS)+'</td><td>'+W(sC)+'</td><td>'+W(sB)+'</td><td>'+W(sC+sB)+'</td><td>'+W(Math.round(cum))+'</td><td>'+W(tot)+'</td><td></td><td></td><td class="in">'+W(totIn)+'</td></tr></tfoot></table></div>'
         +'<ul class="nt">'+note.map(function(s){ return '<li>'+X(s)+'</li>'; }).join('')+'</ul>';
       var ov=document.createElement('div'); ov.className='plnRpV1781 plnBkV1873';
-      ov.innerHTML='<div class="bx"><div class="bh"><b>🔎 '+X(LB[sk])+' 구성</b><span class="sp"></span><button type="button" data-rp="close">✕ 닫기</button></div><div class="ib">'+body+'</div></div>';
+      ov.innerHTML='<div class="bx"><div class="bh"><b>🔎 '+X(LB[sk])+' 구성 · 월별 매출·수금</b><span class="sp"></span><button type="button" data-rp="close">✕ 닫기</button></div><div class="ib">'+body+'</div></div>';
       document.body.appendChild(ov); }
     document.addEventListener('click',function(e){ var td=e.target&&e.target.closest&&e.target.closest('#plnV1781 tbody td[data-bk]'); if(!td)return; var tr=td.closest('tr[data-c]'); if(!tr)return; if(!/\d/.test(td.textContent||''))return; e.preventDefault(); bkPopV1873(tr.getAttribute('data-c'),td.getAttribute('data-bk')); });
     document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ var o=document.querySelector('.plnBkV1873'); if(o)o.parentNode.removeChild(o); } });
@@ -54584,7 +54608,25 @@ html body .plnV1781 .sh td.in input[type="date"].dtE:focus{color:#0f172a}
 /* v1873 : 미수 구성 팝업 */
 html body .plnV1781 .sh tbody td[data-bk]{cursor:pointer}
 html body .plnV1781 .sh tbody td[data-bk]:hover{box-shadow:inset 0 0 0 2px #f59e0b;background:#fffbeb}
-.plnBkV1873 .bx{width:min(980px,100%)}
+.plnBkV1873 .bx{width:min(1180px,100%)}
+.plnBkV1873 .tw{max-height:calc(100vh - 290px);overflow:auto;border:1px solid #e2e8f0;border-radius:8px}
+.plnBkV1873 .tw table{table-layout:fixed;min-width:900px}
+.plnBkV1873 .tw thead th{position:sticky;top:0;z-index:1}
+.plnBkV1873 th.in{background:#fef3c7;color:#92400e}
+.plnBkV1873 tr.h td{color:#334155}
+.plnBkV1873 tr.x td.rm,.plnBkV1873 tr.x td.in{color:#cbd5e1}
+.plnBkV1873 tr.f td.mo,.plnBkV1873 tr.f td.sl,.plnBkV1873 tr.f td.rm,.plnBkV1873 tr.f td.in{background:#fde68a;font-weight:800;color:#78350f}
+.plnBkV1873 tr.p td.mo,.plnBkV1873 tr.p td.sl,.plnBkV1873 tr.p td.rm,.plnBkV1873 tr.p td.in{background:#fef3c7;font-weight:700;color:#92400e}
+.plnBkV1873 tr.f td.mo,.plnBkV1873 tr.p td.mo{box-shadow:inset 4px 0 0 #f59e0b}
+.plnBkV1873 tr.p td.mo{box-shadow:inset 4px 0 0 #fcd34d}
+.plnBkV1873 td.ng{color:#b91c1c}
+.plnBkV1873 td.dd{color:#475569;font-size:12px}
+.plnBkV1873 .cps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;font-size:13px}
+.plnBkV1873 .cps .ct{font-weight:700;color:#475569;margin-right:2px}
+.plnBkV1873 .cps .cp{background:#fde68a;color:#78350f;border-radius:6px;padding:3px 8px}
+.plnBkV1873 .cps .cp.p{background:#fef3c7;color:#92400e;border:1px dashed #f59e0b}
+.plnBkV1873 .cps .cp.t{background:#1e3a5f;color:#fff}
+.plnBkV1873 .cps .pl{color:#94a3b8;font-weight:700}
 .plnBkV1873 .ib{padding:12px 16px 16px}
 .plnBkV1873 .hd2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:10px}
 .plnBkV1873 .hd2 b{font-size:16px;color:#0f172a}
@@ -54595,9 +54637,9 @@ html body .plnV1781 .sh tbody td[data-bk]:hover{box-shadow:inset 0 0 0 2px #f59e
 .plnBkV1873 th{background:#f1f5f9;color:#334155;font-weight:700;padding:7px 9px;border-bottom:1px solid #cbd5e1;text-align:right;white-space:nowrap}
 .plnBkV1873 td{padding:7px 9px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;color:#334155}
 .plnBkV1873 .l{text-align:left}.plnBkV1873 .c{text-align:center}
-.plnBkV1873 tr.f td{background:#fde68a}
-.plnBkV1873 tr.p td{background:#fef3c7}
-.plnBkV1873 tr.x td{color:#94a3b8}
+.plnBkV1873 tr.f td{background:#fffbeb}
+.plnBkV1873 tr.p td{background:#fffdf5}
+.plnBkV1873 tr.x td{color:#334155}
 .plnBkV1873 td.in{font-weight:800;color:#0f172a}
 .plnBkV1873 tr.x td.in{color:#cbd5e1;font-weight:400}
 .plnBkV1873 td.a0{color:#b45309}.plnBkV1873 td.a3{color:#c2410c}.plnBkV1873 td.a6{color:#dc2626}.plnBkV1873 td.a9{color:#991b1b;font-weight:700}.plnBkV1873 td.ok{color:#0369a1}
