@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1887';
+<script>window.APP_BUILD='v1888';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -66415,6 +66415,9 @@ html.crmOnlyV1831 #sbV967,html.crmOnlyV1831 #cbBtn,html.crmOnlyV1831 #cbPanel,ht
 #crmV1831 .leaflet-container,#crmV1831 .leaflet-container *{font-family:"DbfNum","NanumGothic","Nanum Gothic","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif!important}
 /* v1885 : 고객관리 화면이 켜져 있을 때 뒤에 깔린 매출분석 화면은 그리지 않음(속도) */
 html.crmOnlyV1831.crmOnV1885 body>header,html.crmOnlyV1831.crmOnV1885 body>.wrap{display:none!important}
+/* v1888 : 금액 원 단위 전체 표시 → 카드 아래 설명 줄이 잘리지 않게 줄바꿈 */
+#crmV1831 .kpi .ft{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45}
+#crmV1831 .kv .s{white-space:normal;line-height:1.45}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -66436,7 +66439,9 @@ function keepUi(){ try{ localStorage.setItem(UIK,JSON.stringify({tab:S.tab,role:
 function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function n0(v){ v=+v; return isFinite(v)?v:0; }
 function cm(v){ return Math.round(n0(v)).toLocaleString('ko-KR'); }
-function kr(v){ v=n0(v); var a=Math.abs(v), s=v<0?'-':'';
+/* v1888 : 금액은 원 단위 전체(쉼표)로 표시 — 사용자 요청. 그래프 눈금만 짧게(krS) */
+function kr(v){ return cm(v); }
+function krS(v){ v=n0(v); var a=Math.abs(v), s=v<0?'-':'';
   if(a>=1e8)return s+(a/1e8).toFixed(a>=1e10?0:1)+'억';
   if(a>=1e4)return s+Math.round(a/1e4).toLocaleString('ko-KR')+'만';
   return s+Math.round(a).toLocaleString('ko-KR'); }
@@ -66664,7 +66669,7 @@ function monChart(el,cy,py,CY,PY,endM){
   if(!el)return; var w=Math.max(320,el.clientWidth), h=el.clientHeight||230, l=46, r=10, t=12, b=26, iw=w-l-r, ih=h-t-b;
   var mx=Math.max.apply(null,cy.concat(py).concat([1])), nice=Math.pow(10,Math.floor(Math.log10(mx))), top=Math.ceil(mx/nice)*nice; if(top/mx>1.6)top=Math.ceil(mx/(nice/2))*(nice/2);
   var bw=iw/12, s='<svg width="'+w+'" height="'+h+'" style="display:block">';
-  for(var g=0;g<=4;g++){ var y=t+ih-ih*g/4; s+='<line x1="'+l+'" x2="'+(w-r)+'" y1="'+y+'" y2="'+y+'" stroke="#eef1f6"/><text x="'+(l-6)+'" y="'+(y+4)+'" text-anchor="end">'+kr(top*g/4)+'</text>'; }
+  for(var g=0;g<=4;g++){ var y=t+ih-ih*g/4; s+='<line x1="'+l+'" x2="'+(w-r)+'" y1="'+y+'" y2="'+y+'" stroke="#eef1f6"/><text x="'+(l-6)+'" y="'+(y+4)+'" text-anchor="end">'+krS(top*g/4)+'</text>'; }
   for(var i=0;i<12;i++){ var x=l+bw*i, hp=py[i]/top*ih, hc=cy[i]/top*ih, bwi=Math.min(16,bw*0.3);
     s+='<rect x="'+(x+bw/2-bwi-1)+'" y="'+(t+ih-hp)+'" width="'+bwi+'" height="'+hp+'" rx="2" fill="#cbd5e1"><title>'+PY+'년 '+(i+1)+'월 '+cm(py[i])+'원</title></rect>';
     if(i<=endM)s+='<rect x="'+(x+bw/2+1)+'" y="'+(t+ih-hc)+'" width="'+bwi+'" height="'+hc+'" rx="2" fill="#1e3a5f"><title>'+CY+'년 '+(i+1)+'월 '+cm(cy[i])+'원'+(py[i]>0?(' · 전년 대비 '+pct(cy[i]/py[i]-1)):'')+'</title></rect>';
