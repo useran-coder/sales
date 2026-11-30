@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1884';
+<script>window.APP_BUILD='v1885';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -39,6 +39,8 @@ if(window.__CRM_ONLY_V1831){ document.documentElement.classList.add('crmOnlyV183
     var self=this;
     self.__defer=0; self.__t=0; self.__pend=null; self.__cb=cb; ALL.push(self);
     self.__inner=new MO(function(recs,obs){
+      /* v1885 : 고객관리 전용 화면(crm.html) — #crmV1831 안에서 생긴 변화는 매출분석 보조 감시자에게 넘기지 않음(입력·화면 이동 때 수천 번 불리던 것) */
+      if(window.__CRM_ONLY_V1831){ var cr=document.getElementById('crmV1831'); if(cr){ var kp=[]; for(var ii=0;ii<recs.length;ii++){ var tg=recs[ii].target; if(tg===cr||!cr.contains(tg))kp.push(recs[ii]); } if(!kp.length)return; recs=kp; } }
       if(!self.__defer){ try{ cb.call(self,recs,self); }catch(e){} return; }
       self.__pend=self.__pend?self.__pend.concat(recs):recs.slice();
       if(self.__t)return; self.__t=1;
@@ -55747,6 +55749,7 @@ function hook(){
 }
 function draw(){
   try{
+    if(window.__CRM_ONLY_V1831&&document.documentElement.classList.contains('crmOnV1885'))return;   /* v1885 : 고객관리 화면에선 아래 상태줄이 안 보임 — 동기화 진행 막대를 그릴 때마다 화면 전체 스타일 재계산(약 0.1초)되던 것 막음 */
     var sl=slot(); if(!sl)return;
     var n=document.getElementById('sbSyncV968');
     if(!SY.on){ if(n)n.remove(); return; }
@@ -66406,6 +66409,8 @@ html.crmOnlyV1831 #sbV967,html.crmOnlyV1831 #cbBtn,html.crmOnlyV1831 #cbPanel,ht
 #crmV1831 #crDrPt.hl{box-shadow:0 0 0 3px rgba(59,130,246,.45)}
 /* v1884 : 지도(Leaflet) 확대·축소 단추·팝업 닫기·안내 글자도 공통 글꼴(숫자·기호=맑은 고딕, 글자=나눔고딕) */
 #crmV1831 .leaflet-container,#crmV1831 .leaflet-container *{font-family:"DbfNum","NanumGothic","Nanum Gothic","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif!important}
+/* v1885 : 고객관리 화면이 켜져 있을 때 뒤에 깔린 매출분석 화면은 그리지 않음(속도) */
+html.crmOnlyV1831.crmOnV1885 body>header,html.crmOnlyV1831.crmOnV1885 body>.wrap{display:none!important}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -67327,6 +67332,7 @@ function bind(r){
   r.addEventListener('keydown',function(e){
     var t=e.target;
     if(t&&t.tagName==='INPUT'&&t.classList.contains('in')&&e.key==='Enter'&&!e.isComposing&&t.closest&&t.closest('#crDr')&&(t.hasAttribute('data-pf')||t.hasAttribute('data-af')||t.hasAttribute('data-cf')||t.hasAttribute('data-mg'))){ e.preventDefault(); t.blur(); return; }
+    if(t&&t.classList&&t.classList.contains('acf')&&/^Arrow(Up|Down|Left|Right)$/.test(e.key)&&!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){ if(cellArrow(t,e.key))e.preventDefault(); return; }
     if(t&&t.classList&&t.classList.contains('ctf')&&(e.key==='Enter'||e.key==='Escape')&&!e.isComposing){ e.preventDefault(); if(e.key==='Escape'){ t.blur(); return; } var trc=t.closest('tr'), fc=t.getAttribute('data-cf2'), nr=e.shiftKey?trc.previousElementSibling:trc.nextElementSibling, nc=null; while(nr&&!(nc=nr.querySelector('.ctf[data-cf2="'+fc+'"]')))nr=e.shiftKey?nr.previousElementSibling:nr.nextElementSibling; if(nc){ nc.focus(); nc.select(); } else t.blur(); return; }
     if(t&&t.classList&&t.classList.contains('acf')&&(e.key==='Enter'||e.key==='Escape')&&!e.isComposing){ e.preventDefault(); if(e.key==='Escape'){ t.blur(); return; } var tr1=t.closest('tr'), nx=e.shiftKey?tr1.previousElementSibling:tr1.nextElementSibling, f1=t.getAttribute('data-acf'), n1=nx&&nx.querySelector('.acf[data-acf="'+f1+'"]'); if(n1){ n1.focus(); n1.select(); } else t.blur(); return; }
     if(t&&t.id==='crJump'&&S.tab==='acc'){ if(e.key==='Escape'){ t.value=''; S.q=''; render(); } else if(e.key==='Enter'){ e.preventDefault(); clearTimeout(qT); S.q=t.value; render(); } return; }
@@ -67368,6 +67374,8 @@ function suggPick(el){ var box=$('#crSug'), j=$('#crJump'); box.classList.remove
   if(el.hasAttribute('data-sgp')){ S.role=el.getAttribute('data-sgr'); S.person=el.getAttribute('data-sgp'); S.abc='';S.abcA='';S.gr='';S.st='';S.rg='';S.cls='';S.q=''; go('acc'); return; }
   openCust(el.getAttribute('data-c'),el.getAttribute('data-dt')||'ov'); }
 /* v1869 : 거래처 표 — 표 안 세로 스크롤 없앰(화면 스크롤 사용), 미수관리 수금계획처럼 머리줄 고정 복사본 + 화면 아래 고정 가로 스크롤 막대 */
+/* v1885 : 속도 — 스크롤·창 크기 바뀔 때 accFix 를 화면 그리기 한 번에 한 번만 */
+function accFixQ(){ if(accFixQ.t)return; accFixQ.t=requestAnimationFrame(function(){ accFixQ.t=0; accFix(); }); }
 function accFix(){
   var body=$('#crBody'), tw=$('#crAccTw'), hd=$('#crAccHd'), hb=$('#crAccHb');
   if(!body||!tw||(S.tab!=='acc'&&S.tab!=='ct')){ if(hd)hd.classList.remove('on'); if(hb)hb.classList.remove('on'); return; }
@@ -67378,15 +67386,15 @@ function accFix(){
   if(!tw._fx){ tw._fx=1; tw.addEventListener('scroll',function(){ var h1=$('#crAccHd'), b1=$('#crAccHb'); if(h1)h1.scrollLeft=tw.scrollLeft; if(b1&&!tw._lock){ b1._lock=1; b1.scrollLeft=tw.scrollLeft; setTimeout(function(){ b1._lock=0; },0); } }); }
   var br=body.getBoundingClientRect(), tr=tw.getBoundingClientRect(), hh=tb.tHead.offsetHeight;
   if(tr.top<br.top&&tr.bottom>br.top+hh+30){
-    var ths=tb.tHead.rows[0].cells, cs=hd.querySelector('tr').cells; for(var i=0;i<ths.length&&i<cs.length;i++){ var w0=ths[i].getBoundingClientRect().width+'px'; cs[i].style.width=w0; cs[i].style.minWidth=w0; cs[i].style.maxWidth=w0; }
-    hd.firstChild.style.width=tb.offsetWidth+'px'; hd.style.left=tr.left+'px'; hd.style.top=br.top+'px'; hd.style.width=tw.clientWidth+'px'; hd.classList.add('on'); hd.scrollLeft=tw.scrollLeft;
+    var tw0=tb.offsetWidth; if(hd._w!==tw0){ hd._w=tw0; var ths=tb.tHead.rows[0].cells, cs=hd.querySelector('tr').cells, ws=[]; for(var i=0;i<ths.length;i++)ws.push(ths[i].getBoundingClientRect().width+'px');
+      for(var j=0;j<ws.length&&j<cs.length;j++){ cs[j].style.width=ws[j]; cs[j].style.minWidth=ws[j]; cs[j].style.maxWidth=ws[j]; } hd.firstChild.style.width=tw0+'px'; } hd.style.left=tr.left+'px'; hd.style.top=br.top+'px'; hd.style.width=tw.clientWidth+'px'; hd.classList.add('on'); hd.scrollLeft=tw.scrollLeft;
   } else hd.classList.remove('on');
   var need=tw.scrollWidth>tw.clientWidth+2;
   if(need&&tr.bottom>br.bottom&&tr.top<br.bottom-60){ hb.style.left=tr.left+'px'; hb.style.width=tw.clientWidth+'px'; hb.style.bottom=Math.max(0,innerHeight-br.bottom)+'px'; hb.firstChild.style.width=tw.scrollWidth+'px'; hb.classList.add('on'); if(hb.scrollLeft!==tw.scrollLeft){ hb._lock=1; hb.scrollLeft=tw.scrollLeft; setTimeout(function(){ hb._lock=0; },0); } }
   else hb.classList.remove('on');
 }
 function afterRender(tab,m){
-  var bd0=$('#crBody'); if(bd0){ bd0.style.paddingBottom=(tab==='acc'||tab==='ct')?'14px':''; if(!bd0._accFx){ bd0._accFx=1; bd0.addEventListener('scroll',accFix,{passive:true}); W.addEventListener('resize',accFix); } }
+  var bd0=$('#crBody'); if(bd0){ bd0.style.paddingBottom=(tab==='acc'||tab==='ct')?'14px':''; if(!bd0._accFx){ bd0._accFx=1; bd0.addEventListener('scroll',accFixQ,{passive:true}); W.addEventListener('resize',function(){ var h=$('#crAccHd'); if(h)h._w=-1; accFixQ(); }); } }
   setTimeout(accFix,0); if(tab==='rg')rgMount(m); else if(MAPS.map){ try{ MAPS.map.remove(); }catch(_e){} MAPS.map=null; } if(tab==='dash'){ var L=scoped(m); var cy=Array(12).fill(0), py=Array(12).fill(0); L.forEach(function(o){ for(var i=0;i<12;i++){ cy[i]+=o.m[i]; py[i]+=o.pm[i]; } }); monChart($('#crMonChart'),cy,py,m.CY,m.PY,m.end.getMonth()); } }
 
 /* ── 동기화 표시·받기 ── */
@@ -67411,14 +67419,26 @@ W.addEventListener('popstate',function(e){ var st=e.state&&e.state.crmV1832; if(
   try{ if(S.tab!==st.t){ S.tab=st.t; keepUi(); var b=$('#crBody'); if(b)b.scrollTop=0; render(); }
     if(st.c){ S.dtab=st.d||'ov'; openCust(st.c,S.dtab); } else if(S.cust)closeCust(true); }finally{ hist.busy=false; } });
 /* ── 시작 : 매출 분석 도구 준비(대기화면 끝) 뒤 화면 열기 ── */
+/* v1885 : 표 입력칸 방향키 이동 — ↑↓ 위·아래 줄 같은 칸, ←→ 글자 맨 앞·맨 끝(또는 전체 선택)일 때 옆 칸 */
+function cellArrow(t,k){ var len=t.value.length, s0=t.selectionStart, s1=t.selectionEnd, all=len>0&&s0===0&&s1===len, tr=t.closest('tr'), nx=null; if(!tr)return false;
+  if(k==='ArrowLeft'&&!(all||(s0===0&&s1===0)))return false; if(k==='ArrowRight'&&!(all||(s0===len&&s1===len)))return false;
+  if(k==='ArrowUp'||k==='ArrowDown'){ var at=t.hasAttribute('data-cf2')?'data-cf2':'data-acf', fv=t.getAttribute(at), r=tr; while((r=(k==='ArrowUp'?r.previousElementSibling:r.nextElementSibling))){ nx=r.querySelector('.acf['+at+'="'+fv+'"]'); if(nx)break; } if(!nx)return true; }
+  else { var ins=[].slice.call(tr.querySelectorAll('.acf')), ix=ins.indexOf(t); nx=ins[ix+(k==='ArrowLeft'?-1:1)]||null; if(!nx)return false; }
+  try{ nx.focus({preventScroll:true}); }catch(_e){ nx.focus(); } try{ nx.select(); }catch(_e){} cellVis(nx); return true; }
+function cellVis(nx){ var body=$('#crBody'), td=nx.parentNode, tw=nx.closest('.tw'); if(!body||!td)return; var br=body.getBoundingClientRect(), r=td.getBoundingClientRect(), hd=$('#crAccHd'), hb=$('#crAccHb');
+  var top=br.top+(hd&&hd.classList.contains('on')?hd.offsetHeight:0)+4, bot=br.bottom-(hb&&hb.classList.contains('on')?hb.offsetHeight:0)-4;
+  if(r.top<top)body.scrollTop-=top-r.top+6; else if(r.bottom>bot)body.scrollTop+=r.bottom-bot+6;
+  if(tw){ var wr=tw.getBoundingClientRect(), st=td.parentNode.querySelector('td.s3'), lf=st?st.getBoundingClientRect().right:wr.left; r=td.getBoundingClientRect();
+    if(r.left<lf+2)tw.scrollLeft-=lf+2-r.left; else if(r.right>wr.right-2)tw.scrollLeft+=r.right-wr.right+2; } }
+function crmOn(on){ var h=D.documentElement; if(!!on!==h.classList.contains('crmOnV1885'))h.classList.toggle('crmOnV1885',!!on); }
 function ready(){ return !!W.__readyGateV1129&&!D.getElementById('auGate')&&typeof CUR!=='undefined'; }
 var opened=false, lastSig='';
 setInterval(function(){
   if(D.title!=='고객관리')D.title='고객관리';   /* v1838 : 탭 제목 고정 */
   var r=D.getElementById('crmV1831');
-  if(!ready()){ if(r&&r.classList.contains('on')&&D.getElementById('auGate'))r.classList.remove('on'); return; }
-  if(!opened){ opened=true; shell().classList.add('on'); render(); try{ history.replaceState(hstate(),''); }catch(_e){} lastSig=sigNow(); setTimeout(function(){ pull(false); },4000); return; }
-  if(!r.classList.contains('on'))r.classList.add('on');
+  if(!ready()){ if(r&&r.classList.contains('on')&&D.getElementById('auGate'))r.classList.remove('on'); crmOn(r&&r.classList.contains('on')); return; }
+  if(!opened){ opened=true; shell().classList.add('on'); crmOn(1); render(); try{ history.replaceState(hstate(),''); }catch(_e){} lastSig=sigNow(); setTimeout(function(){ pull(false); },4000); return; }
+  if(!r.classList.contains('on'))r.classList.add('on'); crmOn(1);
   paintSync();
   var s=sigNow(); if(s!==lastSig){ var a=D.activeElement, typing=a&&r.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName); if(!typing){ lastSig=s; M=null; render._keep=true; render(); } }
 },700);
