@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1888';
+<script>window.APP_BUILD='v1889';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -22,7 +22,7 @@ window.__AR_ONLY_V1739=!window.__PRICE_ONLY_V1468&&!!(window.__AR_ONLY_V1739||/[
 if(window.__AR_ONLY_V1739){ document.documentElement.classList.add('arOnlyV1739'); }
 /* v1831 : 고객관리 전용 화면 — https://useran-coder.github.io/sales/crm.html (이 파일을 불러와 __CRM_ONLY_V1831=1 로 엶) 또는 ?crm=1 */
 window.__CRM_ONLY_V1831=!window.__PRICE_ONLY_V1468&&!window.__AR_ONLY_V1739&&!!(window.__CRM_ONLY_V1831||/[?&]crm=1(&|$)/.test(location.search));
-if(window.__CRM_ONLY_V1831){ document.documentElement.classList.add('crmOnlyV1831'); }
+if(window.__CRM_ONLY_V1831){ document.documentElement.classList.add('crmOnlyV1831','crmOnV1885'); try{ var _hs=document.createElement('style'); _hs.id='crmHideV1889'; _hs.textContent='html.crmOnlyV1831 body>header,html.crmOnlyV1831 body>.wrap{display:none!important}'; (document.head||document.documentElement).appendChild(_hs); }catch(_e){} }   /* v1889 : 고객관리 화면이 열리기 전 0.3~0.7초 매출분석 첫 화면이 비치던 깜빡임 → 처음부터 숨김 */
 /* v1774 : 미수관리 페이지 글꼴 — 나눔고딕 웹폰트 (v1784 : 단가표 만들기 페이지도) */
 /* v1786 : 모든 화면 */ if(true){ try{ ['https://fonts.googleapis.com','https://fonts.gstatic.com'].forEach(function(h){ var l=document.createElement('link'); l.rel='preconnect'; l.href=h; if(h.indexOf('gstatic')>0)l.crossOrigin=''; document.head.appendChild(l); }); var f=document.createElement('link'); f.rel='stylesheet'; f.href='https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap'; document.head.appendChild(f); }catch(_e){} }</script>
 <script id="v767-idle-observers">
@@ -20141,7 +20141,8 @@ function arCompactDate(t){
 }
 function arDate(v){if(v==null||v==='')return'';if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');var cp=arCompactDate(v);if(cp)return cp;if(typeof v==='number'&&window.XLSX&&XLSX.SSF&&v>0&&v<80000){var p=XLSX.SSF.parse_date_code(v);if(p)return p.y+'-'+String(p.m).padStart(2,'0')+'-'+String(p.d).padStart(2,'0');}var s=String(v).trim().replace(/[.\/]/g,'-');var m=s.match(/(20\d{2})-(\d{1,2})-(\d{1,2})/);return m?m[1]+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0'):'';}
 function arDay(s){var d=new Date((s||'2000-01-01')+'T00:00:00');return isNaN(d)?null:d;}
-function arDays(a,b){var x=arDay(a),y=arDay(b);return x&&y?Math.floor((y-x)/86400000):0;}
+var _arTV1889=new Map();function _arT(s){var k=s||'';var v=_arTV1889.get(k);if(v===undefined){var d=arDay(k);v=d?d.getTime():null;if(_arTV1889.size>20000)_arTV1889.clear();_arTV1889.set(k,v);}return v;}   /* v1889 : 같은 날짜 글자를 매번 날짜로 바꾸던 것 재사용(미수 계산 속도) */
+function arDays(a,b){var x=_arT(a),y=_arT(b);return x!=null&&y!=null?Math.floor((y-x)/86400000):0;}
 /*
  * 수금자료와 매출자료의 법인 표기가 달라도 같은 업체로 대사한다.
  * 예: 대흥건철 주식회사 ↔ 대흥건철(주), 주식회사 금천 ↔ (주)금천.
@@ -20175,6 +20176,8 @@ function arCust(s){
  var raw;try{raw=_nm(String(s||'').trim());}catch(_){raw=String(s||'').trim();}
  if(!raw)return'';var key=arCustMatchKey(raw),sales=arCustSalesAliases();return sales.get(key)||arCustStaticAliases().get(key)||raw;
 }
+/* v1889 : arCust 결과 재사용 — 매출·수금 줄마다 같은 업체명을 다시 정리하던 것. 매출자료·기본 별칭이 바뀌면 비움 */
+(function(){var base=arCust,memo=new Map(),mS=null,mT=null;arCust=function(s){var a=arCustSalesAliases(),b=arCustStaticAliases();if(a!==mS||b!==mT){memo.clear();mS=a;mT=b;}var k=(s==null)?'':(typeof s==='string'?s:String(s));var v=memo.get(k);if(v!==undefined)return v;v=base(s);if(memo.size>50000)memo.clear();memo.set(k,v);return v;};})();
 function arKey(year,cust){return year+'|'+arCust(cust);}
 function arRiskBadge(s){var c=s==='위험'?'danger':s==='주의'?'watch':s==='관리'?'manage':'normal';return '<span class="ar-risk '+c+'">'+esc(s)+'</span>';}
 function arReceiptKey(r){return[r.no||'',r.line||'',r.date||'',arCust(r.cust),r.amount||0,r.control||''].join('|');}
@@ -20312,6 +20315,7 @@ function arModel(year){
  state.ar.receipts.forEach(function(r){if(+(r.date||'').slice(0,4)!==year||r.date>end)return;var c=arCust(r.cust);if(!c)return;custs.add(c);rm[c]=rm[c]||{};rm[c][r.date]=(rm[c][r.date]||0)+arN(r.amount);months[+(r.date||'').slice(5,7)-1].receipts+=arN(r.amount);});Object.keys(state.ar.balances||{}).forEach(function(k){if(k.indexOf(year+'|')===0)custs.add(k.slice(String(year).length+1));});Object.keys(state.ar.opening||{}).forEach(function(k){if(k.indexOf(year+'|')===0)custs.add(k.slice(String(year).length+1));});
  var carryV1818={};if(futV1818){try{(arModel(year-1).customers||[]).forEach(function(o){if(o&&o.cust&&o.balance>=1){carryV1818[o.cust]={b:Math.round(o.balance),q:(o.openQV1794||[]).filter(function(x){return x&&x.amount>0.5;}).map(function(x){return{date:x.date,amount:x.amount};})};custs.add(o.cust);}});}catch(_e){}}
  var customers=[];
+ var rcByCV1889=new Map();state.ar.receipts.forEach(function(r){if(!(+(r.date||'').slice(0,4)===year&&r.date<=end))return;var c=arCust(r.cust),a=rcByCV1889.get(c);if(!a)rcByCV1889.set(c,a=[]);a.push(r);});   /* v1889 : 업체마다 전체 수금을 다시 훑던 것 → 한 번에 업체별로 나눔 */
  custs.forEach(function(c){
   var dates=new Set(Object.keys(sm[c]||{}).concat(Object.keys(rm[c]||{}))),seq=Array.from(dates).sort(),cum=0,min=0,sales=0,receipts=0;
   seq.forEach(function(d){var sa=arN((sm[c]||{})[d]),rr=arN((rm[c]||{})[d]);sales+=sa;receipts+=rr;cum+=sa-rr;if(cum<min)min=cum;});
@@ -20332,7 +20336,7 @@ var preQ=arLifoV1810(c);var credit=0,preAccV1807=0;seq.forEach(function(d){var s
    if(_ch>0){var _n=_ch;if(_cr>0){var _u=Math.min(_cr,_n);_cr-=_u;_n-=_u;}if(_n>0)_q.push({date:d,amount:_n});}
    if(_pay>0){if(preQ){_paV1807+=_pay;return;}for(var _i0=0;_i0<_q.length&&_pay>0.5;_i0++){var _i=_i0;var _t=Math.min(_q[_i].amount,_pay);_q[_i].amount-=_t;_pay-=_t;}if(_pay>0.5)_cr+=_pay;}});if(preQ&&_paV1807>0){for(var _i=_q.length-1;_i>=0&&_paV1807>0.5;_i--){var _t=Math.min(_q[_i].amount,_paV1807);_q[_i].amount-=_t;_paV1807-=_t;}}var _od=0;_q.forEach(function(x){if(x.amount>0.5&&(preV1784?arDays(x.date,_moEnd)>0:arDays(arMEndV1188(x.date),_moEnd)>payDays))_od+=x.amount;});monthOverdue[_mo]=Math.round(_od);}
   if(hasBal)monthOverdue[Math.max(1,Math.min(12,+(end.slice(5,7))||12))]=Math.round(overduePay);
-  var rr=state.ar.receipts.filter(function(r){return arCust(r.cust)===c&&+(r.date||'').slice(0,4)===year&&r.date<=end}),last=rr.filter(function(r){return r.amount>0}).map(function(r){return r.date}).sort().pop()||'',bills=rr.filter(function(r){return arMethod(r)==='받을어음'}),calcBills=bills.filter(function(r){var st=arBillDefault(r,end);return st!=='추심완료'&&st!=='취소';}).reduce(function(a,r){return a+Math.max(0,r.amount)},0),billKey=arKey(year,c),openBills=Object.prototype.hasOwnProperty.call(state.ar.yearEndBills||{},billKey)?Math.max(0,arN(state.ar.yearEndBills[billKey])):hasActualYear?0:calcBills,g=arGrade(c),avg=sales/Math.max(1,(+(end.slice(5,7))||12)),ratio=avg>0?balance/avg:0,long90=aging.d91+aging.d181,longShare=balance?long90/balance:0,noDays=last?arDays(last,end):999;
+  var rr=(rcByCV1889.get(c)||[]).slice(),last=rr.filter(function(r){return r.amount>0}).map(function(r){return r.date}).sort().pop()||'',bills=rr.filter(function(r){return arMethod(r)==='받을어음'}),calcBills=bills.filter(function(r){var st=arBillDefault(r,end);return st!=='추심완료'&&st!=='취소';}).reduce(function(a,r){return a+Math.max(0,r.amount)},0),billKey=arKey(year,c),openBills=Object.prototype.hasOwnProperty.call(state.ar.yearEndBills||{},billKey)?Math.max(0,arN(state.ar.yearEndBills[billKey])):hasActualYear?0:calcBills,g=arGrade(c),avg=sales/Math.max(1,(+(end.slice(5,7))||12)),ratio=avg>0?balance/avg:0,long90=aging.d91+aging.d181,longShare=balance?long90/balance:0,noDays=last?arDays(last,end):999;
   var score=Math.min(40,longShare*40)+Math.min(25,ratio*8)+(noDays>90?15:noDays>60?10:noDays>30?5:0)+(g.status==='위험'||g.status==='거래중지'?15:g.status==='주의'||g.status==='관리'?8:0)+(openBills>0?5:0);score=Math.min(100,Math.round(score));var risk=score>=70?'위험':score>=50?'주의':score>=30?'관리':'정상';
   var plan=state.ar.plans[c]||{},calcBalance=Math.round(opening+sales-receipts),isActualBalance=hasBal||hasActualYear,balanceAdjustment=isActualBalance?Math.round(balance-calcBalance):0;customers.push({cust:c,sales:sales,receipts:receipts,opening:opening,openingMode:openingInfo.mode,balance:balance,calcBalance:calcBalance,balanceAdjustment:balanceAdjustment,balanceMode:isActualBalance?'실제입력':'추정',aging:aging,agingSale:agingSaleV1784,openQV1794:queue.map(function(q){return{date:q.date,amount:q.amount};}),agingPay:agingPay,long90Pay:long90Pay,overduePay:overduePay,agingMEV1249:agingMEV1249,payDays:payDays,monthOverdue:monthOverdue,long90:long90,longShare:longShare,lastReceipt:last,noDays:noDays,bills:openBills,grade:g.grade,status:g.status,pay:g.pay,avgSales:avg,ratio:ratio,dso:avg>0?balance/avg*30:0,score:score,risk:risk,manager:(typeof mgrS==='function'?mgrS(c):''),tech:(typeof mgrT==='function'?mgrT(c):''),plan:plan});
  });
@@ -28428,8 +28432,9 @@ async function auBoot(){
 window.auBoot=auBoot;
 (async function(){
   try{ await auRestore(); }catch(_e){}
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(auBoot,400);},{once:true});
-  else setTimeout(auBoot,400);
+  var _abD=window.__CRM_ONLY_V1831?60:400;   /* v1889 : 고객관리 화면은 로그인 확인을 0.34초 먼저 시작 */
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(auBoot,_abD);},{once:true});
+  else setTimeout(auBoot,_abD);
   /* 나중에 서버 주소를 입력하면 그때 로그인을 요구합니다 */
   setTimeout(function(){ var u=document.getElementById('gsUrl');
     if(u)u.addEventListener('change',function(){ setTimeout(function(){ if(!auValid())auBoot(); },300); });
@@ -38996,7 +39001,8 @@ try{ clsSales=sgClsSales; }catch(_e){}
 
 /* 미수관리 업로드 자료: 파일명 정규화 중복은 최신 1개만 유지하고 삭제표시는 변형 이름에도 적용합니다. */
 (function(){
-  function srcNorm(v){return String(v||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('ko-KR');}
+  var _snV1889=new Map();   /* v1889 : 같은 파일명을 수금 줄마다 다시 정규화하던 것(시작 때 약 0.3초) → 한 번 계산한 값 재사용 */
+  function srcNorm(v){var k=String(v||''),r=_snV1889.get(k);if(r===undefined){r=k.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('ko-KR');if(_snV1889.size>20000)_snV1889.clear();_snV1889.set(k,r);}return r;}
   window.arDedupeUploadedV556=function(){
     if(!state.ar)return false;var a=state.ar,del={};Object.keys(a.delSources||{}).forEach(function(n){var k=srcNorm(n);del[k]=Math.max(del[k]||0,+a.delSources[n]||0);});
     var pick=new Map();(a.sources||[]).forEach(function(s){if(!s||!s.name)return;var k=srcNorm(s.name),ts=+s.at||0;if(del[k]&&ts<=del[k])return;var old=pick.get(k);if(!old||(+old.at||0)<=ts)pick.set(k,s);});
@@ -66414,7 +66420,7 @@ html.crmOnlyV1831 #sbV967,html.crmOnlyV1831 #cbBtn,html.crmOnlyV1831 #cbPanel,ht
 /* v1884 : 지도(Leaflet) 확대·축소 단추·팝업 닫기·안내 글자도 공통 글꼴(숫자·기호=맑은 고딕, 글자=나눔고딕) */
 #crmV1831 .leaflet-container,#crmV1831 .leaflet-container *{font-family:"DbfNum","NanumGothic","Nanum Gothic","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif!important}
 /* v1885 : 고객관리 화면이 켜져 있을 때 뒤에 깔린 매출분석 화면은 그리지 않음(속도) */
-html.crmOnlyV1831.crmOnV1885 body>header,html.crmOnlyV1831.crmOnV1885 body>.wrap{display:none!important}
+html.crmOnlyV1831 body>header,html.crmOnlyV1831 body>.wrap{display:none!important}
 /* v1888 : 금액 원 단위 전체 표시 → 카드 아래 설명 줄이 잘리지 않게 줄바꿈 */
 #crmV1831 .kpi .ft{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45}
 #crmV1831 .kv .s{white-space:normal;line-height:1.45}
@@ -67450,17 +67456,26 @@ function cellVis(nx){ var body=$('#crBody'), td=nx.parentNode, tw=nx.closest('.t
   if(tw){ var wr=tw.getBoundingClientRect(), st=td.parentNode.querySelector('td.s3'), lf=st?st.getBoundingClientRect().right:wr.left; r=td.getBoundingClientRect();
     if(r.left<lf+2)tw.scrollLeft-=lf+2-r.left; else if(r.right>wr.right-2)tw.scrollLeft+=r.right-wr.right+2; } }
 function crmOn(on){ var h=D.documentElement; if(!!on!==h.classList.contains('crmOnV1885'))h.classList.toggle('crmOnV1885',!!on); }
-function ready(){ return !!W.__readyGateV1129&&!D.getElementById('auGate')&&typeof CUR!=='undefined'; }
+function ready(){ if(!W.__readyGateV1129||D.getElementById('auGate')||typeof CUR==='undefined')return false;
+  /* v1889 : 새 PC(이 PC에 매출자료 없음) — 0원 화면이 잠깐 열렸다가 «최신 매출자료 받는 중» 화면으로 바뀌던 깜빡임 → 받기 화면이 끝날 때까지 열지 않음 */
+  if(D.getElementById('autoLoadV1042'))return false; if(CUR.length)return true; if(!ready._t)ready._t=Date.now(); return Date.now()-ready._t>2600; }
 var opened=false, lastSig='';
-setInterval(function(){
+/* v1889 : 매출분석 첫 화면·이동 그리기 건너뜀 — 고객관리 전용 화면에선 뒤에 숨어 안 보이는데 시작·동기화 때마다 다시 그리던 것(속도) */
+function skipHidden(){ ['runAct','homeDashboard'].forEach(function(k){ var f=W[k]; if(typeof f!=='function'||f.__crmSkipV1889)return; var g=function(){ if(D.documentElement.classList.contains('crmOnV1885'))return; return f.apply(this,arguments); }; g.__crmSkipV1889=1; try{ W[k]=g; }catch(_e){} }); }
+skipHidden();   /* 나중에 다른 감싸기가 덮어써도 바깥에 다시 씌움(tick 마다 확인) */
+function tick(){
+  skipHidden();
   if(D.title!=='고객관리')D.title='고객관리';   /* v1838 : 탭 제목 고정 */
   var r=D.getElementById('crmV1831');
-  if(!ready()){ if(r&&r.classList.contains('on')&&D.getElementById('auGate'))r.classList.remove('on'); crmOn(r&&r.classList.contains('on')); return; }
+  if(!ready()){ if(r&&r.classList.contains('on')&&D.getElementById('auGate'))r.classList.remove('on'); crmOn(1); return; }   /* v1889 : 열리기 전에도 매출분석 화면은 계속 숨김(깜빡임) */
   if(!opened){ opened=true; shell().classList.add('on'); crmOn(1); render(); try{ history.replaceState(hstate(),''); }catch(_e){} lastSig=sigNow(); setTimeout(function(){ pull(false); },4000); return; }
   if(!r.classList.contains('on'))r.classList.add('on'); crmOn(1);
   paintSync();
   var s=sigNow(); if(s!==lastSig){ var a=D.activeElement, typing=a&&r.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName); if(!typing){ lastSig=s; M=null; render._keep=true; render(); } }
-},700);
+}
+setInterval(tick,700);
+/* v1889 : 준비되면 0.1초 안에 바로 열기(0.7초마다 확인 → 대기화면이 사라진 뒤 빈 화면이 잠깐 보이던 틈) */
+var fastIv=setInterval(function(){ if(opened){ clearInterval(fastIv); return; } tick(); },100);
 /* 다른 PC 수정 받기 : 3분마다(화면 보일 때) */
 setInterval(function(){ if(opened&&!D.hidden)pull(false); },180000);
 D.addEventListener('visibilitychange',function(){ if(!D.hidden&&opened)setTimeout(function(){ pull(false); },800); });
