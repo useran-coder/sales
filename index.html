@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1874';
+<script>window.APP_BUILD='v1875';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -49756,6 +49756,8 @@ function quiet(p){ window.__sgQuietV1104=(window.__sgQuietV1104||0)+1; return Pr
 /* v1105 : «무엇이» 바뀌었는지 알기 위해 서버의 수정이력(editLog)만 받아 이 PC에 없는 항목을 찾습니다.
    수정이력은 사람이 고치거나 올릴 때만 생기므로, 자동 계산값·동기화 기록 같은 내부 변경으로는 알림이 뜨지 않습니다. */
 var AUTO_CAT=/^(목표액 변동|동기화)$/, AUTO_D=/동기화로 받음|자동 복구|엑셀 복원 19개사/;
+var AR_CAT=/^(미수관리|신용등급|신용상태|결제일|수금담당|담당정보|담당자|업체담당|거래처제외|신규거래처 연결|연락처정리)$/;   /* v1875 : 미수 전용 화면은 미수와 관계있는 수정만 */
+function arOnly(){ return !!window.__AR_ONLY_V1739; }
 function key(e){ return (+e.t||0)+'|'+String(e.c||'')+'|'+String(e.d||''); }
 async function checkGs(force){
   var g=gcfg(); if(!g)return false; var rev=force?'':String(g.lastRevision||''); if(!force&&!rev)return false;
@@ -49768,7 +49770,7 @@ async function checkGs(force){
   var remote=Array.isArray(data.editLog)?data.editLog:[];
   var have={}; (state.editLog||[]).forEach(function(e){ if(e)have[key(e)]=1; });
   var since=T0-300000; /* 이 PC가 앱을 연 뒤(5분 여유)에 생긴 수정만 */
-  var fresh=remote.filter(function(e){ return e&&!have[key(e)]&&(+e.t||0)>since&&!AUTO_CAT.test(String(e.c||''))&&!AUTO_D.test(String(e.d||'')); });
+  var fresh=remote.filter(function(e){ return e&&!have[key(e)]&&(+e.t||0)>since&&!AUTO_CAT.test(String(e.c||''))&&!AUTO_D.test(String(e.d||''))&&(!arOnly()||AR_CAT.test(String(e.c||''))); });
   if(!fresh.length)return false;
   fresh.forEach(function(e){ add({kind:'gs',t:+e.t||0,u:String(e.u||''),c:String(e.c||''),d:String(e.d||''),k:'gs|'+key(e)}); });
   return true;
@@ -49791,6 +49793,7 @@ async function checkDs(){
   return n>0;
 }
 async function checkMv(){
+  if(arOnly())return false;   /* v1875 : 미수 전용 화면은 재고현황 안 받음 */
   if(typeof mvsManifest!=='function'||typeof MVS==='undefined'||!MVS.sig||typeof mvsSig!=='function')return false;
   var mf=await mvsManifest(); if(!mf||mvsSig(mf)===MVS.sig)return false;
   var lm=(MVS.manifest&&MVS.manifest.months)||{}, n=0;
@@ -49845,12 +49848,13 @@ async function update(why){
   updating=true; paintNote(); var sx=window.scrollX||0, sy=window.scrollY||0;
   try{
     window.__gsAllowLoadV1104=Date.now()+180000; window.__sgLoudV1103=0;
-    if(pend.gs){ wait(true,'매출 목표·설정·미수 자료 받는 중…');
+    if(pend.gs){ wait(true,arOnly()?'미수 자료 받는 중…':'매출 목표·설정·미수 자료 받는 중…');
       if(pend.gsForce){ try{ state.gsync.lastRevision=''; }catch(e){} }
       for(var i=0;i<60&&typeof _gsBusy!=='undefined'&&_gsBusy;i++)await new Promise(function(r){setTimeout(r,500);});
       await quiet(function(){ return gsLoad(true); });
       pend.gs=false; pend.gsForce=false; }
     if(pend.ds&&typeof dsAutoPullLatest==='function'){ wait(true,'매출자료 받는 중…'); await quiet(function(){ return dsAutoPullLatest(); }); pend.ds=false; }
+    if(arOnly())pend.mv=false;
     if(pend.mv&&typeof window.mvSyncNowV870==='function'){ wait(true,'재고 자료 받는 중…'); await quiet(function(){ return window.mvSyncNowV870(false); }); pend.mv=false; }
     wait(true,'화면 정리 중…');
     try{ state._syncDeferred=false; if(typeof runAct==='function')runAct(); }catch(e){}
