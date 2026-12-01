@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1891';
+<script>window.APP_BUILD='v1892';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -67510,6 +67510,56 @@ W.crmV1831={render:render,model:function(){ M=null; return model(); },open:openC
   }catch(_e){} }
   var n=0, t=setInterval(function(){ save(); if(++n>40)clearInterval(t); },5000);
   setInterval(save,60000); document.addEventListener('visibilitychange',function(){ if(!document.hidden)save(); });
+})();
+</script>
+<style id="v1892-ar-emb-css">
+/* v1892 : 홈 검색 «미수관리» 안에 넣은 미수관리 화면(?emb=1) — 위 메뉴·햄버거 숨김, 업체 열기 전까지 화면 가림(대시보드 깜빡임 방지) */
+html.arEmbV1892 header.hdStkV1763,html.arEmbV1892 .dbfm-btn,html.arEmbV1892 #aoBarV1739{display:none!important}
+html.arEmbV1892:not(.arEmbOkV1892) #app{visibility:hidden}
+</style>
+<script id="v1892-ar-cust-link">
+/* v1892 : 미수관리 업체 바로 열기 — sales/ar.html?cust=업체명 (홈 검색 «미수관리»가 씀)
+   - 준비 끝(대기화면 닫힘)난 뒤 업체별 상세 탭으로 엶 · 업체명은 정확히 → (주)·띄어쓰기 빼고 → 일부 포함(미수 큰 업체) 순
+   - &emb=1 : 홈 화면 안에 넣을 때 위 메뉴·햄버거 숨김, 부모 창에 {arEmb:'shown'|'none',cust} 알림
+   - 뒤늦은 서버 동기화로 화면이 바뀌면 20초 동안 다시 맞춤(사용자가 누르거나 입력하면 멈춤) · 저장(arSave)은 안 함 */
+(function(){
+if(!window.__AR_ONLY_V1739)return;
+var sp; try{ sp=new URLSearchParams(location.search); }catch(_e){ return; }
+var want=String(sp.get('cust')||'').trim(), emb=sp.get('emb')==='1', H=document.documentElement;
+if(emb)H.classList.add('arEmbV1892');
+if(!want){ H.classList.add('arEmbOkV1892'); return; }
+var par=(emb&&window.parent!==window)?window.parent:null, got='', T0=Date.now(), touched=false;
+function post(m){ try{ if(par)par.postMessage(m,location.origin); }catch(_e){} }
+function nz(x){ return String(x||'').replace(/\(주\)|주식회사|㈜|\(유\)|유한회사|\s/g,'').toLowerCase(); }
+function ready(){ try{
+  if(!(typeof state!=='undefined'&&state.ar&&typeof arModel==='function'&&typeof window.runAct==='function'))return false;
+  if(window.__readyGateV1129)return true;
+  return !document.getElementById('readyGateV1129')&&typeof CUR!=='undefined'&&CUR.length>0;
+}catch(_e){ return false; } }
+function find(v){
+  var cat=[]; try{ cat=(arModel(state.ar.viewYear).customers)||[]; }catch(_e){}
+  var a=v; try{ if(typeof arCust==='function')a=arCust(v)||v; }catch(_e){}
+  var q=nz(a);
+  return cat.find(function(o){ return o.cust===a||o.cust===v; })||cat.find(function(o){ return nz(o.cust)===q; })
+    ||cat.filter(function(o){ return q&&nz(o.cust).indexOf(q)>=0; }).sort(function(x,y){ return (+y.balance||0)-(+x.balance||0); })[0]||null;
+}
+function show(c){
+  try{ if(state.ar.tab!=='detail')state.ar.prevTab=state.ar.tab||'dash'; state.ar.selectedCust=c; state.ar.detailSearchV1199=c; state.ar.tab='detail'; state.ar.search=''; state.act='ar'; window.runAct(); window.scrollTo(0,0); }catch(_e){}
+}
+function tick(){
+  if(!got){
+    if(!ready()){ if(Date.now()-T0>90000){ H.classList.add('arEmbOkV1892'); return; } return setTimeout(tick,300); }
+    var o=find(want);
+    if(!o){ got='-'; H.classList.add('arEmbOkV1892'); post({arEmb:'none',cust:want}); return; }
+    got=o.cust; show(got); H.classList.add('arEmbOkV1892'); post({arEmb:'shown',cust:got,ask:want}); T0=Date.now();
+    return setTimeout(tick,1000);
+  }
+  if(touched||Date.now()-T0>20000)return;
+  try{ if(state.act!=='ar'||state.ar.tab!=='detail'||state.ar.selectedCust!==got)show(got); }catch(_e){}
+  setTimeout(tick,1000);
+}
+['pointerdown','keydown','wheel'].forEach(function(ev){ document.addEventListener(ev,function(){ if(got)touched=true; },{capture:true,passive:true}); });
+tick();
 })();
 </script>
 </html>
