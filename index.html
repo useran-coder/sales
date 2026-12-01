@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1892';
+<script>window.APP_BUILD='v1893';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -67520,17 +67520,20 @@ html.arEmbV1892:not(.arEmbOkV1892) #app{visibility:hidden}
 <script id="v1892-ar-cust-link">
 /* v1892 : 미수관리 업체 바로 열기 — sales/ar.html?cust=업체명 (홈 검색 «미수관리»가 씀)
    - 준비 끝(대기화면 닫힘)난 뒤 업체별 상세 탭으로 엶 · 업체명은 정확히 → (주)·띄어쓰기 빼고 → 일부 포함(미수 큰 업체) 순
-   - &emb=1 : 홈 화면 안에 넣을 때 위 메뉴·햄버거 숨김, 부모 창에 {arEmb:'shown'|'none',cust} 알림
+   - &emb=1 : 홈 화면 안에 넣을 때 위 메뉴·햄버거 숨김, 부모 창에 {arEmb:'shown'|'none'|'gate',cust,ask} 알림
+   - v1893 : 부모 창 {arEmb:'open',cust} → 다시 불러오지 않고 다른 업체로 바꿈(홈이 숨은 화면 하나로 계속 씀) · 로그인 화면이면 'gate' 알림
    - 뒤늦은 서버 동기화로 화면이 바뀌면 20초 동안 다시 맞춤(사용자가 누르거나 입력하면 멈춤) · 저장(arSave)은 안 함 */
 (function(){
 if(!window.__AR_ONLY_V1739)return;
 var sp; try{ sp=new URLSearchParams(location.search); }catch(_e){ return; }
 var want=String(sp.get('cust')||'').trim(), emb=sp.get('emb')==='1', H=document.documentElement;
 if(emb)H.classList.add('arEmbV1892');
-if(!want){ H.classList.add('arEmbOkV1892'); return; }
-var par=(emb&&window.parent!==window)?window.parent:null, got='', T0=Date.now(), touched=false;
+if(!want&&!emb){ H.classList.add('arEmbOkV1892'); return; }
+if(!want)H.classList.add('arEmbOkV1892');
+var par=(emb&&window.parent!==window)?window.parent:null, got='', T0=Date.now(), touched=false, gen=0, gated=false;
 function post(m){ try{ if(par)par.postMessage(m,location.origin); }catch(_e){} }
 function nz(x){ return String(x||'').replace(/\(주\)|주식회사|㈜|\(유\)|유한회사|\s/g,'').toLowerCase(); }
+function gateOn(){ try{ var g=document.getElementById('auGate'); return !!(g&&g.offsetWidth>0&&getComputedStyle(g).display!=='none'); }catch(_e){ return false; } }
 function ready(){ try{
   if(!(typeof state!=='undefined'&&state.ar&&typeof arModel==='function'&&typeof window.runAct==='function'))return false;
   if(window.__readyGateV1129)return true;
@@ -67546,20 +67549,25 @@ function find(v){
 function show(c){
   try{ if(state.ar.tab!=='detail')state.ar.prevTab=state.ar.tab||'dash'; state.ar.selectedCust=c; state.ar.detailSearchV1199=c; state.ar.tab='detail'; state.ar.search=''; state.act='ar'; window.runAct(); window.scrollTo(0,0); }catch(_e){}
 }
-function tick(){
+function tick(g){
+  if(g!==gen)return;
   if(!got){
-    if(!ready()){ if(Date.now()-T0>90000){ H.classList.add('arEmbOkV1892'); return; } return setTimeout(tick,300); }
+    if(!ready()){
+      if(gateOn()){ if(!gated){ gated=true; post({arEmb:'gate',ask:want}); } } else gated=false;
+      if(Date.now()-T0>90000){ H.classList.add('arEmbOkV1892'); return; } return setTimeout(function(){ tick(g); },300); }
     var o=find(want);
-    if(!o){ got='-'; H.classList.add('arEmbOkV1892'); post({arEmb:'none',cust:want}); return; }
+    if(!o){ got='-'; H.classList.add('arEmbOkV1892'); post({arEmb:'none',cust:want,ask:want}); return; }
     got=o.cust; show(got); H.classList.add('arEmbOkV1892'); post({arEmb:'shown',cust:got,ask:want}); T0=Date.now();
-    return setTimeout(tick,1000);
+    return setTimeout(function(){ tick(g); },1000);
   }
   if(touched||Date.now()-T0>20000)return;
   try{ if(state.act!=='ar'||state.ar.tab!=='detail'||state.ar.selectedCust!==got)show(got); }catch(_e){}
-  setTimeout(tick,1000);
+  setTimeout(function(){ tick(g); },1000);
 }
+function start(v){ want=String(v||'').trim(); if(!want)return; got=''; touched=false; gated=false; T0=Date.now(); tick(++gen); }
 ['pointerdown','keydown','wheel'].forEach(function(ev){ document.addEventListener(ev,function(){ if(got)touched=true; },{capture:true,passive:true}); });
-tick();
+window.addEventListener('message',function(e){ var d=e.data; if(!d||d.arEmb!=='open'||e.origin!==location.origin)return; start(d.cust); });
+if(want)start(want);
 })();
 </script>
 </html>
