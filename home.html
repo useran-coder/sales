@@ -3507,7 +3507,7 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
   var render = () => {
   var KEY = 'dbfDispatchV1';
   var v; try { v = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { v = null; }
-  var list = document.getElementById('list'); if (!list || !v) return 'no-data';
+  var list = document.getElementById('list'); if (!list) return 'no-data'; var nov = !v || !v.at; if (!v) v = {days:{}, changes:[]};
   var HUB = 'https://hub.dbang.co.kr/prodlog/dispatch';
   var WD = ['일','월','화','수','목','금','토'];
   var kst = function (d) { return new Date(new Date(d).getTime() + 9 * 3600e3); };
@@ -3518,7 +3518,8 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
   var today = ymd(Date.now());
   var nx = new Date(today + 'T00:00:00Z'); do { nx.setUTCDate(nx.getUTCDate() + 1); } while (nx.getUTCDay() === 0 || nx.getUTCDay() === 6);
   var next = nx.toISOString().slice(0, 10);
-  var sum = function (d) { var day = (v.days || {})[d]; if (!day) return null; var names = Object.keys(day); if (!names.length) return null; var n = 0; names.forEach(function (k) { n += day[k]; }); return { names: names, n: n, day: day }; };
+  var cnt = function (x) { return Array.isArray(x) ? x.length : (x && typeof x === 'object') ? (+x.n || (x.stops || x.list || []).length) : (+x || 0); };
+  var sum = function (d) { var day = (v.days || {})[d]; if (!day) return null; var names = Object.keys(day); if (!names.length) return null; var n = 0; names.forEach(function (k) { n += cnt(day[k]); }); return { names: names, n: n, day: day }; };
   var t = sum(today), x = sum(next);
   var ch = (v.changes || []).filter(function (c) { return ymd(c.at) === today; });
   var last = (v.changes || [])[0];
@@ -3527,14 +3528,14 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
   var badge = ch.length ? '<i class="rp" style="color:#f87171;border-color:rgba(248,113,113,.6)">오늘 변경 ' + ch.length + '</i>' : '';
   var tip = (v.changes || []).slice(0, 12).map(function (c) { return hm(c.at) + '  ' + c.text; }).join('\n') || '최근 변경 없음';
   row.innerHTML = '<div class="rpt"><div class="rbs">' +
-    '<a class="rb" href="' + HUB + '?date=' + today + '" target="_blank" rel="noopener" title="' + esc(t ? t.names.map(function (k) { return k + ' ' + t.day[k] + '곳'; }).join('\n') : '오늘 일정 없음') + '">' +
+    '<a class="rb" href="' + HUB + '?date=' + today + '" target="_blank" rel="noopener" title="' + esc(t ? t.names.map(function (k) { return k + ' ' + cnt(t.day[k]) + '곳'; }).join('\n') : '오늘 일정 없음') + '">' +
       '<span class="rt"><span class="rtt">🚚 오늘 배차</span></span>' +
-      '<span class="ra">' + (t ? md(today) + ' ' + t.names.length + '명 · ' + t.n + '곳' : md(today) + ' 일정 없음') + '</span>' +
+      '<span class="ra">' + (t ? md(today) + ' ' + t.names.length + '명 · ' + t.n + '곳' : md(today) + (nov ? ' 자료 받는 중' : ' 일정 없음')) + '</span>' +
       '<span class="rs">다음 ' + md(next) + ' ' + (x ? x.names.length + '명 · ' + x.n + '곳' : '미등록') + '</span></a>' +
     '<a class="rb" href="' + HUB + (last ? '?date=' + last.date : '') + '" target="_blank" rel="noopener" title="' + esc(tip) + '">' +
       '<span class="rt"><span class="rtt">운행일정 변경</span>' + badge + '</span>' +
       '<span class="ra">' + (last ? esc(last.text) : '변경 없음') + '</span>' +
-      '<span class="rs">' + (last ? '감지 ' + hm(last.at) + ' · ' : '') + '확인 ' + hm(v.at) + '</span></a>' +
+      '<span class="rs">' + (last ? '감지 ' + hm(last.at) + ' · ' : '') + (nov ? '자료 받는 중 · 매출분석 로그인 필요할 수 있음' : '확인 ' + hm(v.at)) + '</span></a>' +
   '</div></div>';
   return 'ok';
 };
@@ -3555,6 +3556,8 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
     });
   }
   function token(){
+    var hc=null; try{ hc=window.__home&&window.__home.getCur(); }catch(e){}
+    if(hc&&hc.token&&(!hc.exp||Date.now()<hc.exp)) return Promise.resolve(hc.token);
     var own=null; try{ own=JSON.parse(sessionStorage.getItem('dbfHomeAu_v1')||'null'); }catch(e){}
     if(ok(own)) return Promise.resolve(own.token);
     return idbAuth().then(function(a){ return ok(a)?a.token:''; });
@@ -3578,6 +3581,32 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.addEventListener('storage', function(e){ if (!e.key || e.key === KEY) paint(); });
   window.addEventListener('focus', function(){ paint(); pull(); });
+})();
+</script>
+<script id="dp-share">
+/* 12-03 오늘 배차 자료 PC 간 공유: 자료를 받은 브라우저(예: Aside)가 출고매칭 서버 숨은 기록 kind 'dpsum' 으로 올리고,
+   로그인 토큰이 없어 dpGet 을 못 하는 브라우저(예: 크롬)는 그 기록을 받아 카드 표시 */
+(function(){
+  var KEY='dbfDispatchV1', LP=0;
+  function cmf(){ var f=document.querySelector('#rpv iframe'); try{ var w=f&&f.contentWindow; return (w&&w.eval('typeof sync==="function"&&typeof state!=="undefined"&&!!state.db&&state.db.upload instanceof Map'))?w:null; }catch(e){ return null; } }
+  function rd(){ try{ return JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){ return null; } }
+  function slim(v){ var d={}, ks=Object.keys(v.days||{}).sort().slice(-40); ks.forEach(function(k){ d[k]=v.days[k]; });
+    return {at:v.at, days:d, changes:(v.changes||[]).slice(0,40)}; }
+  function tick(){
+    var w=cmf(); if(!w) return;
+    var best=null; try{ w.eval('state.db.upload').forEach(function(u){ if(u&&u.kind==='dpsum'&&u.data&&u.data.at&&(!best||String(u.data.at)>String(best.data.at))) best=u; }); }catch(e){ return; }
+    var v=rd(), la=v&&v.at?String(v.at):'';
+    if(best && String(best.data.at)>la){
+      try{ localStorage.setItem(KEY, JSON.stringify(best.data)); }catch(e){}
+      window.dispatchEvent(new Event('focus'));
+    } else if(la && (!best || la>String(best.data.at)) && Date.now()-LP>60000){
+      LP=Date.now();
+      try{ var u={id:w.eval('uid()'), kind:'dpsum', name:'오늘 배차 요약', rows:0, maxS:0, hidden:true, t:Date.now(), data:slim(v)};
+        Promise.resolve(w.eval('sync')({payload:{upload:u}})).then(function(){ try{ w.eval('state.db.upload').set(u.id,u); }catch(e){} }).catch(function(){}); }catch(e){}
+    }
+  }
+  setTimeout(tick, 5000); setInterval(tick, 20000);
+  window.addEventListener('focus', function(){ setTimeout(tick, 1500); });
 })();
 </script>
 <style id="dp-cal-css">
@@ -3662,8 +3691,33 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
 #dpCal .dc-lg{font-size:11.5px;color:var(--sub);margin:-4px 0 10px}
 #dpCal .st{color:#facc15;font-weight:700}#dpCal .cu{color:#93c5fd}#dpCal .bs{color:#6b7280}
 #dpCal li.base{color:#6b7280}#dpCal .nph{color:#fca5a5;font-size:11px}
+#dpCal .dc-q{height:30px;width:240px;background:#0f1114;border:1px solid #3a3f47;color:var(--text);border-radius:8px;padding:0 10px;font:inherit;font-size:13px}
+#dpCal .dc-q:focus{outline:none;border-color:#facc15}
+#dpCal .dc-d.dim{opacity:.32}
+#dpCal .dc-d li.more[data-more],#dpCal .dc-d li.more[data-less]{cursor:pointer;color:#93c5fd}
+#dpCal .dc-d li.more[data-more]:hover,#dpCal .dc-d li.more[data-less]:hover{text-decoration:underline}
+#dpCal .dc-d.open{background:#15181d}
+#dpCal .dc-day li.hit{background:#2a2208;border-radius:4px}
+#dpCal .dc-qr{max-height:430px;overflow:auto}
+#dpCal .dc-qr .r{display:flex;gap:8px;padding:5px 4px;border-top:1px solid #1c1f24;cursor:pointer;font-size:12.5px;line-height:1.5}
+#dpCal .dc-qr .r:hover{background:#14161a}
+#dpCal .dc-qr .r .d{color:var(--sub);flex:none;min-width:64px}
 @media(max-width:1200px){#dpCal .dc-main{grid-template-columns:1fr}#dpCal .dc-row2{grid-template-columns:1fr}}
 @media(max-width:700px){#dpCal .dc-d{min-height:74px;font-size:11px}#dpCal .dc-d ul{display:none}}
+/* 12-03 Aside 레이아웃: 요약 한 줄 위로 · 오른쪽 상세는 달력 높이에 맞춰 안에서 스크롤 · 아래 3칸 높이 맞춤 */
+#dpCal .dc-kpirow{margin:0 0 12px;padding:10px 14px}
+#dpCal .dc-kpirow h4{margin-bottom:6px}
+#dpCal .dc-kpirow .dc-kps{grid-template-columns:repeat(6,minmax(0,1fr))}
+#dpCal .dc-main{align-items:stretch}
+#dpCal .dc-side{height:0;min-height:100%;overflow-y:auto;padding-right:4px;scrollbar-width:thin}
+#dpCal .dc-side .dc-qr{max-height:none}
+#dpCal .dc-row2{align-items:stretch}
+#dpCal .dc-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+#dpCal .dc-col>.dc-card:last-child{flex:1 1 auto}
+#dpCal .dc-trend{display:flex;flex-direction:column}
+#dpCal .dc-trend .dc-bars{flex:1 1 60%;height:auto;min-height:110px}
+#dpCal .dc-trend .dc-wk{flex:1 1 40%;height:auto;min-height:110px}
+@media(max-width:1200px){#dpCal .dc-side{height:auto;min-height:0;overflow:visible}#dpCal .dc-kpirow .dc-kps{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <script id="dp-cal-js">
 /* 2026-12-03 사용자 요청: «오늘 배차» 카드 안 월달력 아이콘 → 월달력(그날 방문 업체), 위 기사 이름 고르면 그 기사 업체만, 배차 분석 화면
@@ -3725,7 +3779,10 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
     var h=rd(HK)||{days:{}}, v=rd(KEY); h.days=h.days||{};
     if(v&&v.days){ Object.keys(v.days).forEach(function(d){ if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
         var cur=h.days[d], named=cur&&Object.keys(cur).some(function(k){ return Array.isArray(cur[k])||(cur[k]&&typeof cur[k]==='object'); });
-        if(named){ /* 붙여 넣은 업체 자료는 지키고, 요약에만 있는 기사(곳 수)는 더함 */ Object.keys(v.days[d]).forEach(function(k){ if(!(k in cur)) cur[k]=v.days[d][k]; }); }
+        var inNamed=Object.keys(v.days[d]).some(function(k){ var x=v.days[d][k]; return Array.isArray(x)||(x&&typeof x==='object'); });
+        /* 12-03 Aside: 루틴 요약에 업체명(HUB 원본)이 들어오면 그것이 최신 → 그날 통째로 바꿈 */
+        if(inNamed){ h.days[d]=v.days[d]; }
+        else if(named){ /* 붙여 넣은 업체 자료는 지키고, 요약에만 있는 기사(곳 수)는 더함 */ Object.keys(v.days[d]).forEach(function(k){ if(!(k in cur)) cur[k]=v.days[d][k]; }); }
         else h.days[d]=v.days[d]; }); h.at=v.at||h.at;
       try{ localStorage.setItem(HK, JSON.stringify(h)); }catch(e){} }
     h.changes=(v&&v.changes)||[]; return h;
@@ -3737,7 +3794,9 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
   function open(){
     var t=kday(); ST.y=+t.slice(0,4); ST.m=+t.slice(5,7)-1; ST.day=t;
     var box=$('dpCal'); if(!box){ box=document.createElement('div'); box.id='dpCal'; box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); document.body.appendChild(box);
-      box.addEventListener('click', onClick); }
+      box.addEventListener('click', onClick); box.addEventListener('input', onInput);
+      box.addEventListener('compositionend', function(e){ if(e.target&&e.target.id==='dcQ') qRun(e.target.value); });
+      box.addEventListener('keydown', function(e){ if(e.target&&e.target.id==='dcQ'&&e.key==='Enter'&&!e.isComposing){ e.preventDefault(); qRun(e.target.value, true); } }); }
     box.classList.add('on'); draw();
   }
   function close(){ var b=$('dpCal'); if(b) b.classList.remove('on'); }
@@ -3753,6 +3812,10 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
       var m2=$('dcPM'); toastDc(r.map(function(x){ var n=0; Object.keys(x.drv).forEach(function(k){ n+=x.drv[k].length; }); return md(x.date)+' '+Object.keys(x.drv).length+'명 '+n+'곳'; }).join(', ')+' 반영'); return; }
     var nv=t.closest('[data-mv]'); if(nv){ var mv=+nv.getAttribute('data-mv'); if(mv===0){ var k=kday(); ST.y=+k.slice(0,4); ST.m=+k.slice(5,7)-1; ST.day=k; } else { ST.m+=mv; if(ST.m<0){ST.m=11;ST.y--;} if(ST.m>11){ST.m=0;ST.y++;} ST.day=''; } return draw(); }
     var dv=t.closest('[data-drv]'); if(dv){ var n=dv.getAttribute('data-drv'); ST.drv=(ST.drv===n?'':n); return draw(); }
+    if(t.closest('.dc-q')) return;
+    var mo=t.closest('[data-more]'); if(mo){ ST.open=mo.getAttribute('data-more'); ST.day=ST.open; return draw(); }
+    if(t.closest('[data-less]')){ ST.open=''; return draw(); }
+    var jp=t.closest('[data-jump]'); if(jp){ var j=jp.getAttribute('data-jump'); ST.y=+j.slice(0,4); ST.m=+j.slice(5,7)-1; ST.day=j; return draw(); }
     var dd=t.closest('[data-day]'); if(dd&&!dd.classList.contains('out')){ ST.day=dd.getAttribute('data-day'); return draw(); }
   }
   function draw(){
@@ -3773,7 +3836,7 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
       if(!ST.drv && ns.length>1){ var sp=Math.max.apply(null,ns)-Math.min.apply(null,ns); if(!spreadMax||sp>spreadMax.v) spreadMax={v:sp,d:d}; } });
     /* 머리 */
     var o='<div class="dc-box"><div class="dc-hd"><b class="t">🚚 배차 달력 · 분석</b><span class="dc-nav"><button type="button" data-mv="-1" title="이전 달">‹</button><span class="dc-ym">'+ST.y+'년 '+(ST.m+1)+'월</span><button type="button" data-mv="1" title="다음 달">›</button><button type="button" data-mv="0">이번 달</button></span>'+
-      '<span class="dc-src">'+(H.at?'요약 받은 시각 '+esc(String(H.at).replace('T',' ').slice(0,16)):'')+'</span><button type="button" class="dc-pb" title="HUB 배차·운행일정 화면에서 Ctrl+A → Ctrl+C 한 글을 붙여 넣기">📋 HUB 붙여넣기</button><button type="button" class="dc-x">닫기 ✕</button></div>'+
+      '<input id="dcQ" class="dc-q" type="search" placeholder="🔎 업체명 검색 (전체 기간)" value="'+esc(ST.q||'')+'" autocomplete="off">'+'<span class="dc-src">'+(H.at?'요약 받은 시각 '+esc(String(H.at).replace('T',' ').slice(0,16)):'')+'</span><button type="button" class="dc-pb" title="HUB 배차·운행일정 화면에서 Ctrl+A → Ctrl+C 한 글을 붙여 넣기">📋 HUB 붙여넣기</button><button type="button" class="dc-x">닫기 ✕</button></div>'+
       '<div class="dc-paste"'+(ST.paste?'':' hidden')+'><textarea id="dcPT" placeholder="HUB 배차·운행일정 화면(hub.dbang.co.kr/prodlog/dispatch?date=…)에서 Ctrl+A → Ctrl+C 후 여기에 Ctrl+V\n날짜·기사·순번·거래처·차량·비고·인수확인서를 읽어 그날 자료로 저장 (여러 날 화면을 이어 붙여도 됨)"></textarea><div><button type="button" class="dc-pgo">반영</button> <span id="dcPM" class="dc-note"></span></div></div>';
     o+='<div class="dc-drv"><button type="button" data-drv="" class="'+(ST.drv?'':'on')+'">전체 기사 <small>'+allDrv.length+'명</small></button>'+
       allDrv.map(function(k){ return '<button type="button" data-drv="'+esc(k)+'" class="'+(ST.drv===k?'on':'')+'"><i style="background:'+color(k,allDrv)+'"></i>'+esc(k)+' <small>'+sumD[k].n+'곳</small></button>'; }).join('')+'</div>';
@@ -3784,21 +3847,22 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
     var g='<div class="dc-grid">'+WD.map(function(w,i){ return '<div class="dc-wd'+(i===0?' su':i===6?' sa':'')+'">'+w+'</div>'; }).join('');
     for(var b=0;b<first.getUTCDay();b++) g+='<div class="dc-d out"></div>';
     var chBy={}; (H.changes||[]).forEach(function(c){ if(c&&c.date) chBy[c.date]=(chBy[c.date]||0)+1; });
-    days.forEach(function(d){ var w=new Date(d+'T00:00:00Z').getUTCDay(), x=M[d], li=[], cnt=0, bs={};
+    days.forEach(function(d){ var w=new Date(d+'T00:00:00Z').getUTCDay(), x=M[d], li=[], cnt=0, bs={}, hitN=0;
       if(x){ Object.keys(x.drv).forEach(function(k){ if(ST.drv&&k!==ST.drv) return; var q=x.drv[k], col=color(k,allDrv); cnt+=q.n;
-          if(q.stops.length) q.stops.forEach(function(s){ var c=cls(s.c); if(c.k==='base'){ bs[s.c]=(bs[s.c]||0)+1; return; } li.push([rank(c.k), '<li title="'+esc(k+' · '+s.c+(s.car?' · '+s.car:'')+(s.m?' · '+s.m:''))+'"><i style="background:'+col+'"></i>'+tag(s)+'</li>']); });
-          else if(q.n) li.push([5,'<li><i style="background:'+col+'"></i>'+esc(k)+' '+q.n+'곳</li>']); }); }
+          if(q.stops.length) q.stops.forEach(function(s){ var c=cls(s.c); if(ST.q){ if(!qm(s.c)) return; hitN++; } else if(c.k==='base'){ bs[s.c]=(bs[s.c]||0)+1; return; } li.push([rank(c.k), '<li title="'+esc(k+' · '+s.c+(s.car?' · '+s.car:'')+(s.m?' · '+s.m:''))+'"><i style="background:'+col+'"></i>'+tag(s)+'</li>']); });
+          else if(q.n&&!ST.q) li.push([5,'<li><i style="background:'+col+'"></i>'+esc(k)+' '+q.n+'곳</li>']); }); }
       li.sort(function(a,b){ return a[0]-b[0]; }); li=li.map(function(x){ return x[1]; });
       Object.keys(bs).forEach(function(b){ li.push('<li class="more">🏭 '+esc(b)+' ×'+bs[b]+'</li>'); });
-      var MAXL=6, more=li.length>MAXL?'<li class="more">외 '+(li.length-MAXL)+'곳</li>':'';
-      g+='<div class="dc-d'+(w===0?' su':w===6?' sa':'')+(d===today?' td':'')+(d===ST.day?' sel':'')+'" data-day="'+d+'"><div class="n"><span>'+(+d.slice(8))+'</span>'+(chBy[d]?'<em class="ch" title="운행일정 변경 '+chBy[d]+'건">변경 '+chBy[d]+'</em>':'')+(cnt?'<em>'+cnt+'곳</em>':'')+'</div><ul>'+li.slice(0,MAXL).join('')+more+'</ul></div>'; });
+      var opn=(ST.open===d), MAXL=(opn||ST.q)?999:6, more=li.length>6&&!ST.q?(opn?'<li class="more" data-less="'+d+'">▴ 접기</li>':'<li class="more" data-more="'+d+'" title="눌러서 이날 업체 전체 보기">외 '+(li.length-MAXL)+'곳 ▾</li>'):'';
+      g+='<div class="dc-d'+(w===0?' su':w===6?' sa':'')+(d===today?' td':'')+(d===ST.day?' sel':'')+(ST.q&&!hitN?' dim':'')+(opn?' open':'')+'" data-day="'+d+'"><div class="n"><span>'+(+d.slice(8))+'</span>'+(chBy[d]?'<em class="ch" title="운행일정 변경 '+chBy[d]+'건">변경 '+chBy[d]+'</em>':'')+(ST.q?(hitN?'<em title="검색 업체 방문">'+hitN+'회</em>':''):(cnt?'<em>'+cnt+'곳</em>':''))+'</div><ul>'+li.slice(0,MAXL).join('')+more+'</ul></div>'; });
     var tail=(7-(first.getUTCDay()+last)%7)%7; for(var e=0;e<tail;e++) g+='<div class="dc-d out"></div>';
     g+='</div>';
     /* 오른쪽: 고른 날 상세 */
     var side='', sd=ST.day&&ST.day.slice(0,7)===ym?ST.day:'', X=sd?M[sd]:null;
+    if(ST.q) side+=qCard(H);
     side+='<div class="dc-card dc-day"><h4>📍 '+(sd?(+sd.slice(5,7))+'/'+(+sd.slice(8))+'('+WD[new Date(sd+'T00:00:00Z').getUTCDay()]+') 방문':'날짜를 누르면 그날 방문 업체')+'<small>'+(X?(ST.drv?(X.drv[ST.drv]?X.drv[ST.drv].n:0):X.tot)+'곳':'')+'</small></h4>';
     if(X){ Object.keys(X.drv).forEach(function(k){ if(ST.drv&&k!==ST.drv) return; var q=X.drv[k];
-        side+='<div class="dv"><b><i style="background:'+color(k,allDrv)+'"></i>'+esc(k)+'<small>'+q.n+'곳</small></b>'+(q.stops.length?'<ol>'+q.stops.map(function(s){ var c=cls(s.c); return '<li class="'+c.k+'">'+tag(s)+(s.car&&s.car!=='-'?' <span class="dc-note">🚚 '+esc(s.car)+'</span>':'')+(s.t?' <span class="dc-note">'+esc(s.t)+'</span>':'')+(s.m&&s.m!=='-'?' <span class="dc-note">· '+esc(s.m)+'</span>':'')+(c.k!=='base'&&s.ph!==''?(/^-?$/.test(String(s.ph))?' <span class="nph" title="인수확인서 없음">📎없음</span>':' <span class="dc-note">📎'+esc(s.ph)+'</span>'):'')+'</li>'; }).join('')+'</ol>':'')+'</div>'; });
+        side+='<div class="dv"><b><i style="background:'+color(k,allDrv)+'"></i>'+esc(k)+'<small>'+q.n+'곳</small></b>'+(q.stops.length?'<ol>'+q.stops.map(function(s){ var c=cls(s.c); return '<li class="'+c.k+(ST.q&&qm(s.c)?' hit':'')+'">'+tag(s)+(s.car&&s.car!=='-'?' <span class="dc-note">🚚 '+esc(s.car)+'</span>':'')+(s.t?' <span class="dc-note">'+esc(s.t)+'</span>':'')+(s.m&&s.m!=='-'?' <span class="dc-note">· '+esc(s.m)+'</span>':'')+(c.k!=='base'&&s.ph!==''?(/^-?$/.test(String(s.ph))?' <span class="nph" title="인수확인서 없음">📎없음</span>':' <span class="dc-note">📎'+esc(s.ph)+'</span>'):'')+'</li>'; }).join('')+'</ol>':'')+'</div>'; });
       var chs=(H.changes||[]).filter(function(c){ return c&&c.date===sd; });
       if(chs.length) side+='<div class="dv"><b>🔁 운행일정 변경 '+chs.length+'건</b><ol>'+chs.map(function(c){ return '<li>'+esc(c.text)+'</li>'; }).join('')+'</ol></div>';
     } else if(sd) side+='<div class="dc-note">이날 배차 기록 없음</div>';
@@ -3807,7 +3871,7 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
     var drvN=ST.drv?1:allDrv.length, avg=opDays?totAll/opDays:0, perDrv=0;
     if(opDays){ var dd2=0; days.forEach(function(d){ var x=M[d]; if(!x) return; Object.keys(x.drv).forEach(function(k){ if((!ST.drv||k===ST.drv)&&x.drv[k].n>0) dd2++; }); }); perDrv=dd2?totAll/dd2:0; }
     var nCust=Object.keys(cust).length;
-    side+='<div class="dc-card"><h4>📊 '+(ST.m+1)+'월 요약'+(ST.drv?' · '+esc(ST.drv):'')+'</h4><div class="dc-kps">'+
+    var kpiH='<div class="dc-card dc-kpirow"><h4>📊 '+(ST.m+1)+'월 요약'+(ST.drv?' · '+esc(ST.drv):'')+'</h4><div class="dc-kps">'+
       kp('운행일', opDays+'일', '평일 '+days.filter(function(d){ var w=new Date(d+'T00:00:00Z').getUTCDay(); return w>0&&w<6; }).length+'일 중')+
       kp('총 방문', totAll.toLocaleString()+'곳', named?'업체 '+nCust+'곳':'')+
       kp('하루 평균', avg.toFixed(1)+'곳', '운행일 기준')+
@@ -3815,7 +3879,7 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
       kp('기사 1명 하루', perDrv.toFixed(1)+'곳', '운행한 날 평균')+
       kp('일정 변경', ((H.changes||[]).filter(function(c){ return c&&String(c.date||'').slice(0,7)===ym; }).length)+'건', '받은 변경 이력 기준')+
       '</div></div>';
-    o+='<div class="dc-main"><div>'+g+'</div><div class="dc-side">'+side+'</div></div>';
+    o+=kpiH+'<div class="dc-main"><div class="dc-calw">'+g+'</div><div class="dc-side">'+side+'</div></div>';
     /* 아래 3칸: 기사별 · 요일·일별 · 업체 TOP / 점검 */
     var maxN=Math.max.apply(null,[1].concat(allDrv.map(function(k){ return sumD[k].n; })));
     var t1='<div class="dc-card"><h4>👷 기사별 실적<small>누르면 그 기사만</small></h4><table class="dc-t"><thead><tr><th>기사</th><th>운행일</th><th>총 방문</th><th>일평균</th><th>최다</th>'+(named?'<th>업체수</th>':'')+'</tr></thead><tbody>'+
@@ -3828,10 +3892,22 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
         return '<div class="b'+(w===0||w===6?' we':'')+'" title="'+(+d.slice(8))+'일 '+tot+'곳">'+seg+'<em style="bottom:'+(tot/mxDay*78+2)+'%">'+(tot||'')+'</em></div>'; }).join('')+'</div>';
     var wkMax=Math.max.apply(null,[1].concat([1,2,3,4,5].map(function(i){ return wkN[i]?wk[i]/wkN[i]:0; })));
     var wkH='<div class="dc-wk">'+[1,2,3,4,5].map(function(i){ var a=wkN[i]?wk[i]/wkN[i]:0; return '<div><b>'+(a?a.toFixed(1):'–')+'</b><i style="height:'+(a/wkMax*62)+'px"></i>'+WD[i]+'</div>'; }).join('')+'</div>';
-    var t2='<div class="dc-card"><h4>📈 일별 방문 추이<small>막대 색 = 기사</small></h4>'+bars+'<h4 style="margin-top:12px">요일별 하루 평균</h4>'+wkH+'</div>';
+    var t2='<div class="dc-card dc-trend"><h4>📈 일별 방문 추이<small>막대 색 = 기사</small></h4>'+bars+'<h4 style="margin-top:12px">요일별 하루 평균</h4>'+wkH+'</div>';
+    /* 12-03 Aside: 업체 TOP «이번 주»(월~일, 달 경계 무관) · «주 평균» = 이 달 횟수 ÷ (지난 평일 수 ÷ 5) — 이번 달은 오늘까지, 지난 달은 달 전체 평일 */
+    var dKeys=Object.keys(H.days||{}).filter(function(d){ var x=H.days[d]; return x&&Object.keys(x).length; }).sort(), d0=dKeys[0]||today;
+    /* 주 평균: 이번 달 = 최근 4주(오늘 포함 28일), 지난 달 = 그 달 전체 · 배차 기록이 시작된 날 이전은 빼고 평일 수 ÷ 5 로 주 수 계산 */
+    var curM=(ym===today.slice(0,7)), aE=curM?today:days[days.length-1], aS=curM?(function(){ var x=new Date(today+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()-27); return x.toISOString().slice(0,10); })():days[0];
+    if(aS<d0) aS=d0; if(aE>today) aE=today;
+    var wdEl=0; for(var dc=new Date(aS+'T00:00:00Z'); dc.toISOString().slice(0,10)<=aE; dc.setUTCDate(dc.getUTCDate()+1)){ var wq=dc.getUTCDay(); if(wq>0&&wq<6) wdEl++; }
+    var wkDen=wdEl/5, avgC={};
+    dKeys.forEach(function(d){ if(d<aS||d>aE) return; var x=dayInfo(H,d); if(!x) return; Object.keys(x.drv).forEach(function(k){ if(ST.drv&&k!==ST.drv) return; x.drv[k].stops.forEach(function(s){ if(cls(s.c).k==='base') return; avgC[s.c]=(avgC[s.c]||0)+1; }); }); });
+    var twS=(function(){ var x=new Date(today+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()-((x.getUTCDay()+6)%7)); return x.toISOString().slice(0,10); })();
+    var twE=(function(){ var x=new Date(twS+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+6); return x.toISOString().slice(0,10); })(), twC={};
+    Object.keys(H.days||{}).forEach(function(d){ if(d<twS||d>twE) return; var x=dayInfo(H,d); if(!x) return; Object.keys(x.drv).forEach(function(k){ if(ST.drv&&k!==ST.drv) return; x.drv[k].stops.forEach(function(s){ if(cls(s.c).k==='base') return; twC[s.c]=(twC[s.c]||0)+1; }); }); });
+    var wkNote='이번 주 = '+md(twS)+'~'+md(twE)+' 방문 횟수 · 주 평균 = '+(curM?'최근 4주':(ST.m+1)+'월')+' ('+md(aS)+'~'+md(aE)+') 방문 횟수 ÷ '+(wkDen?wkDen.toFixed(1):'0')+'주 (평일 '+wdEl+'일 ÷ 5)'+(curM&&aS===d0?' · 배차 기록이 '+md(d0)+'부터라 그날부터 계산':'');
     var top=Object.keys(cust).map(function(c){ return [c,cust[c]]; }).sort(function(a,b){ return b[1].n-a[1].n; }).slice(0,12);
-    var t3='<div class="dc-card"><h4>🏢 많이 간 업체 TOP'+(ST.drv?' · '+esc(ST.drv):'')+'</h4>'+(top.length?'<table class="dc-t"><thead><tr><th>업체</th><th>횟수</th><th>주 기사</th><th>마지막</th></tr></thead><tbody>'+
-      top.map(function(r){ var by=Object.keys(r[1].by).sort(function(a,b){ return r[1].by[b]-r[1].by[a]; }); return '<tr><td>'+tag({c:r[0]})+'</td><td>'+r[1].n+'</td><td>'+esc(by[0]||'')+(by.length>1?' 외 '+(by.length-1):'')+'</td><td>'+md(r[1].last)+'</td></tr>'; }).join('')+'</tbody></table>':'<div class="dc-note">업체명 자료가 들어오면 표시</div>');
+    var t3='<div class="dc-card"><h4>🏢 많이 간 업체 TOP'+(ST.drv?' · '+esc(ST.drv):'')+'</h4>'+(top.length?'<table class="dc-t"><thead><tr><th>업체</th><th>횟수</th><th title="'+esc(wkNote)+'">이번 주</th><th title="'+esc(wkNote)+'">'+(curM?'주 평균(4주)':'주 평균')+'</th><th>주 기사</th><th>마지막</th></tr></thead><tbody>'+
+      top.map(function(r){ var by=Object.keys(r[1].by).sort(function(a,b){ return r[1].by[b]-r[1].by[a]; }); return '<tr><td>'+tag({c:r[0]})+'</td><td>'+r[1].n+'</td><td>'+(twC[r[0]]?twC[r[0]]+'회':'–')+'</td><td title="'+md(aS)+'~'+md(aE)+' '+(avgC[r[0]]||0)+'회 ÷ '+(wkDen?wkDen.toFixed(1):'0')+'주 (평일 '+wdEl+'일 ÷ 5)">'+(wkDen>=1?'주 '+((avgC[r[0]]||0)/wkDen).toFixed(1)+'회':'–')+'</td><td>'+esc(by[0]||'')+(by.length>1?' 외 '+(by.length-1):'')+'</td><td>'+md(r[1].last)+'</td></tr>'; }).join('')+'</tbody></table><div class="dc-note" style="margin-top:6px">'+esc(wkNote)+'</div>':'<div class="dc-note">업체명 자료가 들어오면 표시</div>');
     /* 배차 점검(전문가 눈으로 보는 신호) */
     var tips=[];
     if(opDays){
@@ -3853,8 +3929,8 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
         rep=Object.keys(cust).filter(function(c){ return cust[c].n>=Math.max(4,opDays*0.4); });
         if(rep.length) tips.push(['','자주 가는 업체 '+rep.length+'곳(운행일 40%↑): '+rep.slice(0,5).join(', ')+' → 정기 노선·묶음 배송 후보']); }
     } else tips.push(['','이 달 자료가 쌓이면 편차·요일 쏠림·변경 빈도 자동 점검']);
-    t3+='<h4 style="margin-top:12px">🧭 배차 점검</h4><ul class="dc-tips">'+tips.map(function(x){ return '<li class="'+x[0]+'">'+esc(x[1])+'</li>'; }).join('')+'</ul></div>';
-    o+='<div class="dc-row2">'+t1+t2+t3+'</div></div>';
+    t3+='</div>'; var t4='<div class="dc-card"><h4>🧭 배차 점검</h4><ul class="dc-tips">'+tips.map(function(x){ return '<li class="'+x[0]+'">'+esc(x[1])+'</li>'; }).join('')+'</ul></div>';
+    o+='<div class="dc-row2"><div class="dc-col">'+t1+t4+'</div><div class="dc-col">'+t2+'</div><div class="dc-col">'+t3+'</div></div></div>';
     $('dpCal').innerHTML=o;
   }
   /* HUB 화면 글 읽기: «2026-12-03 (목) · 22곳» 날짜, «김남용 5곳» 기사, «1⇥홍죽리⇥차량⇥비고⇥인수확인서» 줄 */
@@ -3884,6 +3960,23 @@ body.hoAdm .hoTg:hover{filter:brightness(1.25)}
       ks.forEach(function(d){ if((h.srvT[d]||0)<(+best[d].t||0)){ h.days[d]=best[d].drv; h.srvT[d]=+best[d].t||0; ch=true; } });
       if(ch){ try{ localStorage.setItem(HK, JSON.stringify(h)); }catch(e){} setTimeout(function(){ var b=$('dpCal'); if(b&&b.classList.contains('on')) draw(); },0); } }catch(e){} }
   function toastDc(m){ var d=document.createElement('div'); d.className='hoToast'; d.textContent=m; document.body.appendChild(d); setTimeout(function(){ d.remove(); },3000); }
+  /* 12-03 Aside: 업체명 검색 (전체 기간) · «외 N곳» 눌러 그날 전체 보기 */
+  function qm(c){ var q=String(ST.q||'').trim(); if(!q) return false; var a=nz(c), b=nz(q); return (!!b && a.indexOf(b)>=0) || String(c||'').toLowerCase().indexOf(q.toLowerCase())>=0; }
+  function qCard(H){
+    var rows=[], names={};
+    Object.keys(H.days||{}).sort().reverse().forEach(function(d){ var x=dayInfo(H,d); if(!x) return;
+      Object.keys(x.drv).forEach(function(k){ if(ST.drv&&k!==ST.drv) return; x.drv[k].stops.forEach(function(s,i){ if(qm(s.c)){ rows.push({d:d,k:k,s:s,i:i+1}); names[s.c]=(names[s.c]||0)+1; } }); }); });
+    var nm=Object.keys(names).sort(function(a,b){ return names[b]-names[a]; });
+    var o='<div class="dc-card"><h4>🔎 «'+esc(ST.q)+'» 방문 '+rows.length+'회'+(ST.drv?' · '+esc(ST.drv):'')+'<small>'+(rows.length?md(rows[rows.length-1].d)+' ~ '+md(rows[0].d):'기록 없음')+'</small></h4>';
+    if(nm.length>1) o+='<div class="dc-note" style="margin-bottom:6px">'+nm.slice(0,8).map(function(n){ return esc(n)+' '+names[n]+'회'; }).join(' · ')+'</div>';
+    o+='<div class="dc-qr">'+rows.slice(0,300).map(function(r){ var s=r.s;
+      return '<div class="r" data-jump="'+r.d+'" title="눌러서 그날 보기"><span class="d">'+md(r.d)+'</span><span>'+esc(r.k)+' '+r.i+'번 · '+tag(s)+(s.car?' <span class="dc-note">🚚 '+esc(s.car)+'</span>':'')+(s.m?' <span class="dc-note">· '+esc(s.m)+'</span>':'')+(s.ph&&!/^-?$/.test(String(s.ph))?' <span class="dc-note">📎'+esc(s.ph)+'</span>':'')+'</span></div>'; }).join('')+
+      (rows.length>300?'<div class="dc-note">… 최근 300건만 표시</div>':'')+(rows.length?'':'<div class="dc-note">받아 둔 배차 기록(11/18~)에 이 업체가 없습니다</div>')+'</div></div>';
+    return o; }
+  var QT=0;
+  function qRun(v, now){ clearTimeout(QT); QT=setTimeout(function(){ var nv=String(v||'').trim(); if(nv===(ST.q||'')) return; ST.q=nv; ST.open='';
+      draw(); var el=$('dcQ'); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(_e){} } }, now?0:350); }
+  function onInput(e){ var t=e.target; if(!t||t.id!=='dcQ') return; if(e.isComposing){ clearTimeout(QT); QT=setTimeout(function(){ qRun(t.value, true); }, 900); return; } qRun(t.value); }
   function kp(l,v,s){ return '<div class="dc-kp"><span>'+l+'</span><b>'+v+'</b>'+(s?'<small>'+s+'</small>':'')+'</div>'; }
   function md(d){ return d?(+d.slice(5,7))+'/'+(+d.slice(8))+'('+WD[new Date(d+'T00:00:00Z').getUTCDay()]+')':''; }
   /* 카드에 📅 붙이기 (dp-card 가 카드를 다시 그릴 때마다) */
