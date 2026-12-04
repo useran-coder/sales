@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1899';
+<script>window.APP_BUILD='v1900';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -51502,32 +51502,52 @@ window.addEventListener('scroll',function(){ close(); },{passive:true});
 </script>
 <style id="v1899-pop-keys-css">
 #custLoadV1337 button,#bdAskV1717 button,#setClrV1336 button{transition:box-shadow .12s,transform .12s,filter .12s}
+.kfV1899{outline:0!important;box-shadow:0 0 0 3px #fbbf24!important}   /* v1900 : 모든 팝업 키보드 선택 표시 */
+.kHintV1899{margin-top:10px;font-size:11.5px;color:#94a3b8;text-align:right}
 #custLoadV1337 button:not(:disabled):hover,#bdAskV1717 button:not(:disabled):hover,#setClrV1336 button:not(:disabled):hover{filter:brightness(1.06);transform:translateY(-1px)}
 #custLoadV1337 button.kfV1899,#bdAskV1717 button.kfV1899,#setClrV1336 button.kfV1899{outline:0!important;box-shadow:0 0 0 3px #fbbf24!important}
 #custLoadV1337 .kHintV1899,#bdAskV1717 .kHintV1899,#setClrV1336 .kHintV1899{margin-top:10px;font-size:11.5px;color:#94a3b8;text-align:right}
 </style>
 <script id="v1899-pop-keys">
-/* v1899 : 단가표 선택 창(업체 선택·기준일 저장) — 방향키(←→↑↓·Tab)로 버튼 옮기고 Enter 로 선택, Esc 닫기. 창이 뜨면 안전한 버튼에 먼저 놓임 */
+/* v1899 : 단가표 선택 창 방향키 선택 → v1900 : 이 화면의 모든 팝업(화면을 덮는 창 : uiConfirm 확인창·업체 선택·기준일 저장·입력 지우기·기록 창 등)
+   ←→↑↓·Tab 으로 버튼 이동(노란 테두리), Enter 선택, Esc = 취소/닫기. 입력칸에 글자 쓰는 중엔 방향키·Enter 는 입력칸 그대로 */
 (function(){
-var IDS=['bdAskV1717','custLoadV1337'];
-function top(){ for(var i=0;i<IDS.length;i++){ var w=document.getElementById(IDS[i]); if(w&&w.getClientRects().length)return w; } return null; }
-function btns(w){ return [].slice.call(w.querySelectorAll('button')).filter(function(b){ return !b.disabled&&b.getClientRects().length; }); }
-function mark(w,b){ btns(w).forEach(function(x){ x.classList.toggle('kfV1899',x===b); }); if(b){ try{ b.focus({preventScroll:true}); }catch(_e){ b.focus(); } try{ b.scrollIntoView({block:'nearest'}); }catch(_s){} } }
+var KNOWN=['bdAskV1717','custLoadV1337','setClrV1336'];
+var SKIP={pcOvV1516:1,svDrV1470:1,bootWait:1,psCustDdV1323:1};
+var CANCEL=/^\s*(취소|닫기|✕|×|x|X|아니오|아니요)\s*$/;
+function vis(el){ return !!(el&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'); }
+function btns(w){ return [].slice.call(w.querySelectorAll('button,[role="button"]')).filter(function(b){ return !b.disabled&&vis(b)&&!b.closest('.cxV1898'); }); }
+function alpha(c){ var m=String(c||'').match(/rgba?\(([^)]+)\)/); if(!m)return 0; var p=m[1].split(','); return p.length>3?+p[3]:1; }
+function isModal(el){ if(!el||el.nodeType!==1||SKIP[el.id]||!vis(el))return false; if(KNOWN.indexOf(el.id)>=0)return true;
+  var cs=getComputedStyle(el); if(cs.position!=='fixed')return false; var r=el.getBoundingClientRect(); if(r.width<innerWidth*0.9||r.height<innerHeight*0.9)return false;
+  var a=alpha(cs.backgroundColor); if(!(a>0.05&&a<0.95))return false;   /* 반투명 바탕(뒤 화면을 가리는 창)만 */
+  var n=btns(el).length; return n>=1&&n<=24; }
+function top(){ var L=document.body.children, best=null, bz=-1; for(var i=L.length-1;i>=0;i--){ var el=L[i]; if(!isModal(el))continue; var z=parseInt(getComputedStyle(el).zIndex,10)||0; if(z>bz){ best=el; bz=z; } } return best; }
+function mark(w,b){ btns(w).forEach(function(x){ x.classList.toggle('kfV1899',x===b); }); if(b){ try{ b.focus({preventScroll:true}); }catch(_e){ try{ b.focus(); }catch(_f){} } try{ b.scrollIntoView({block:'nearest'}); }catch(_s){} } }
+function txt(b){ return String(b.textContent||'').replace(/[←-⯿☀-➿️]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/g,'').trim(); }
 function def(w){ var L=btns(w); if(!L.length)return null;
   if(w.id==='bdAskV1717')return w.querySelector('button.p')||L[0];
   if(w.id==='custLoadV1337')return w.querySelector('.cl1337')||w.querySelector('#clKeep1337')||L[0];   /* 저장본 있으면 첫(최근 기준일) 불러오기, 없으면 «지금 표 유지» */
-  return L[L.length-1]; }
-function init(w){ if(w.__k1899)return; w.__k1899=1; var bx=w.firstElementChild||w; if(!bx.querySelector('.kHintV1899')){ var h=document.createElement('div'); h.className='kHintV1899'; h.textContent='방향키로 이동 · Enter 선택 · Esc 닫기'; bx.appendChild(h); }
-  setTimeout(function(){ if(document.body.contains(w))mark(w,def(w)); },30);
-  w.addEventListener('mouseover',function(e){ var b=e.target.closest&&e.target.closest('button'); if(b&&!b.disabled)mark(w,b); }); }
-try{ new MutationObserver(function(){ var w=top(); if(w)init(w); }).observe(document.body,{childList:true}); }catch(_e){}
-document.addEventListener('keydown',function(e){ var w=top(); if(!w)return; init(w); var ae=document.activeElement; if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&w.contains(ae))return; var k=e.key, L=btns(w); if(!L.length)return;
-  var cur=L.indexOf(document.activeElement); if(cur<0)cur=L.findIndex(function(b){ return b.classList.contains('kfV1899'); });
+  var y=w.querySelector('#_ucYes'); if(y&&vis(y))return y;
+  var ok=L.filter(function(b){ return /^(확인|예|네|OK)$/i.test(txt(b)); }); if(ok.length)return ok[ok.length-1];
+  var nc=L.filter(function(b){ return !CANCEL.test(txt(b)); }); return nc.length?nc[nc.length-1]:L[0]; }
+function cancelOf(w){ var L=btns(w); return w.querySelector('#_ucNo')||w.querySelector('button[data-v=""]')||L.filter(function(b){ return CANCEL.test(txt(b)); })[0]||null; }
+function inField(w){ var ae=document.activeElement; return !!(ae&&w.contains(ae)&&(/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)||ae.isContentEditable)); }
+function init(w){ if(w.__k1899)return; w.__k1899=1; var bx=w.firstElementChild||w;
+  if(bx&&bx!==w&&!bx.querySelector('.kHintV1899')){ var h=document.createElement('div'); h.className='kHintV1899'; h.textContent='방향키로 이동 · Enter 선택 · Esc 닫기'; bx.appendChild(h); }
+  setTimeout(function(){ if(!document.body.contains(w))return; if(inField(w))return; mark(w,def(w)); },40);
+  w.addEventListener('mouseover',function(e){ var b=e.target.closest&&e.target.closest('button,[role="button"]'); if(b&&!b.disabled&&w.contains(b)&&!inField(w))mark(w,b); }); }
+var pend=0; try{ new MutationObserver(function(){ if(pend)return; pend=1; requestAnimationFrame(function(){ pend=0; var w=top(); if(w)init(w); }); }).observe(document.body,{childList:true}); }catch(_e){}
+document.addEventListener('keydown',function(e){ if(e.ctrlKey||e.altKey||e.metaKey)return; var k=e.key; if(!/^(ArrowRight|ArrowLeft|ArrowUp|ArrowDown|Tab|Enter|Escape|Home|End| )$/.test(k))return;
+  var w=top(); if(!w)return; init(w);
+  if(k==='Escape'){ var c=cancelOf(w); e.preventDefault(); e.stopPropagation(); if(c)c.click(); else { try{ w.dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); w.dispatchEvent(new MouseEvent('click',{bubbles:true})); }catch(_c){} } return; }
+  if(inField(w))return;   /* 입력칸 안에서는 기본 동작 */
+  var L=btns(w); if(!L.length)return; var cur=L.indexOf(document.activeElement); if(cur<0)cur=L.findIndex(function(b){ return b.classList.contains('kfV1899'); });
   if(k==='ArrowRight'||k==='ArrowDown'||(k==='Tab'&&!e.shiftKey)){ e.preventDefault(); e.stopPropagation(); mark(w,L[(cur+1+L.length)%L.length]); return; }
   if(k==='ArrowLeft'||k==='ArrowUp'||(k==='Tab'&&e.shiftKey)){ e.preventDefault(); e.stopPropagation(); mark(w,L[cur<0?L.length-1:(cur-1+L.length)%L.length]); return; }
-  if(k==='Home'||k==='End'){ e.preventDefault(); mark(w,L[k==='Home'?0:L.length-1]); return; }
-  if(k==='Enter'||k===' '){ var b=L[cur]; if(b){ e.preventDefault(); e.stopPropagation(); b.click(); } return; }
-  if(k==='Escape'){ e.preventDefault(); e.stopPropagation(); var c=w.querySelector('button[data-v=""]')||w.querySelector('[data-x],.x'); if(c&&c.tagName==='BUTTON')c.click(); else w.remove(); } },true);
+  if(k==='Home'||k==='End'){ e.preventDefault(); e.stopPropagation(); mark(w,L[k==='Home'?0:L.length-1]); return; }
+  if(k==='Enter'||k===' '){ var b=L[cur]; if(!b){ b=def(w); } if(b){ e.preventDefault(); e.stopPropagation(); b.click(); } return; } },true);
+window.popKeysTopV1900=top;
 })();
 </script>
 <script id="v1338-laser-price-pick">
