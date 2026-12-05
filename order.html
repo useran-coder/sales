@@ -54,6 +54,14 @@ main{flex:1;display:flex;min-height:0}
 .box.ok{border-color:rgba(22,163,74,.7);background:rgba(22,163,74,.08)}
 .box.warn{border-color:rgba(217,119,6,.8);background:rgba(217,119,6,.08)}
 .box.hl{outline:3px solid #f59e0b;outline-offset:1px;background:rgba(245,158,11,.18)}
+.box.sel{cursor:move;z-index:3}
+.box .hd{position:absolute;width:11px;height:11px;background:#fff;border:2px solid #f59e0b;border-radius:2px}
+.box .hd[data-h=nw]{left:-7px;top:-7px;cursor:nwse-resize}.box .hd[data-h=se]{right:-7px;bottom:-7px;cursor:nwse-resize}
+.box .hd[data-h=ne]{right:-7px;top:-7px;cursor:nesw-resize}.box .hd[data-h=sw]{left:-7px;bottom:-7px;cursor:nesw-resize}
+.bx-tools{position:absolute;right:0;top:-31px;display:flex;gap:4px;white-space:nowrap}
+.bx-tools button{height:26px;padding:0 9px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:12px;font-weight:800;cursor:pointer;color:#1e293b;box-shadow:0 2px 6px rgba(15,23,42,.15)}
+.bx-tools button[data-a=del]{color:#dc2626;border-color:#fecaca}
+.bx-tools button:hover{background:#f1f5f9}
 .box .n{position:absolute;left:-24px;top:50%;transform:translateY(-50%);background:var(--navy);color:#fff;font-size:11px;font-weight:800;border-radius:9px;padding:1px 6px}
 #sel{position:absolute;border:2px dashed #dc2626;background:rgba(220,38,38,.08);display:none;pointer-events:none}
 #stage.picking{cursor:crosshair}
@@ -162,6 +170,7 @@ td.u{width:52px}
     <div id="tblWrap"><div class="empty">주문서를 열면 품목을 읽어 단가표·출고 품목과 맞춰 보여줌</div></div>
     <div class="foot">
       <span>· 품목·규격 칸 고치면 바로 다시 매칭</span>
+      <span>· 원본 번호 상자 누르기 → 끌어 옮기기·모서리로 크기 조절(자동 다시 읽기)·✕ 삭제(Delete 키)</span>
       <span>· 후보 고르면 이 PC에 기억 → 다음 주문서부터 먼저 적용(<span class="lrn">기억</span>)</span>
       <span>· 매칭 자료 = 매출분석 출고 품목 + 저장된 단가표</span>
     </div>
@@ -179,7 +188,7 @@ td.u{width:52px}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v3';
+var VER='od-v4';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -367,12 +376,89 @@ function fitZoom(){
   $('#zLbl').textContent=ZOOM?Math.round(ZOOM*100)+'%':'';
 }
 function pxScale(){var p=PAGES[CUR];return p?$('#stage').clientWidth/p.cv.width:1;}
+var SELB=-1;
 function drawBoxes(){
-  var o=$('#ovl'),h='';
+  var o=$('#ovl'),h='',P=PAGES[CUR];if(!P){o.innerHTML='';return;}
   ROWS.forEach(function(r,i){if(r.page!==CUR||!r.box)return;var b=r.box;
     var cls=r.sel?(r.sel.s>=.8?'ok':(r.sel.s>=.55?'':'warn')):'warn';
-    h+='<div class="box '+cls+'" data-i="'+i+'" style="left:'+(b.x/PAGES[CUR].cv.width*100)+'%;top:'+(b.y/PAGES[CUR].cv.height*100)+'%;width:'+(b.w/PAGES[CUR].cv.width*100)+'%;height:'+(b.h/PAGES[CUR].cv.height*100)+'%"><span class="n">'+(i+1)+'</span></div>';});
+    h+='<div class="box '+cls+(i===SELB?' hl sel':'')+'" data-i="'+i+'" style="left:'+(b.x/P.cv.width*100)+'%;top:'+(b.y/P.cv.height*100)+'%;width:'+(b.w/P.cv.width*100)+'%;height:'+(b.h/P.cv.height*100)+'%"><span class="n">'+(i+1)+'</span>'
+      +(i===SELB?'<span class="bx-tools"><button type="button" data-a="read" title="이 상자 안 글자 다시 읽기">↻ 다시 읽기</button><button type="button" data-a="del" title="이 줄 지우기 (Delete)">✕ 삭제</button></span><i class="hd" data-h="nw"></i><i class="hd" data-h="ne"></i><i class="hd" data-h="sw"></i><i class="hd" data-h="se"></i>':'')
+      +'</div>';});
   o.innerHTML=h;
+}
+/* od-v4: 번호 상자 고르기 → 끌어 옮기기 · 모서리로 크기 조절 · ↻ 다시 읽기 · ✕ 삭제(Delete 키) */
+var bxDrag=null;
+$('#ovl').addEventListener('pointerdown',function(ev){
+  if(picking)return;var b=ev.target.closest('.box');if(!b)return;
+  if(ev.target.closest('.bx-tools'))return;
+  var i=+b.dataset.i;ev.preventDefault();
+  if(SELB!==i){SELB=i;drawBoxes();hlRow(i,'t');b=document.querySelector('.box[data-i="'+i+'"]');}
+  var hd=ev.target.closest('.hd'),r=ROWS[i],k=1/pxScale();
+  bxDrag={i:i,h:hd?hd.dataset.h:'move',x:ev.clientX,y:ev.clientY,o:Object.assign({},r.box),k:k,moved:false};
+  $('#ovl').setPointerCapture(ev.pointerId);
+});
+$('#ovl').addEventListener('pointermove',function(ev){
+  if(!bxDrag)return;var d=bxDrag,r=ROWS[d.i],P=PAGES[CUR],dx=(ev.clientX-d.x)*d.k,dy=(ev.clientY-d.y)*d.k;
+  if(Math.abs(dx)+Math.abs(dy)>2)d.moved=true;if(!d.moved)return;
+  var o=d.o,x=o.x,y=o.y,w=o.w,h=o.h;
+  if(d.h==='move'){x+=dx;y+=dy;}
+  else{if(d.h.indexOf('w')>=0){x+=dx;w-=dx;}if(d.h.indexOf('e')>=0)w+=dx;if(d.h.indexOf('n')>=0){y+=dy;h-=dy;}if(d.h.indexOf('s')>=0)h+=dy;}
+  if(w<12){if(d.h.indexOf('w')>=0)x-=12-w;w=12;}if(h<8){if(d.h.indexOf('n')>=0)y-=8-h;h=8;}
+  x=Math.max(0,Math.min(P.cv.width-w,x));y=Math.max(0,Math.min(P.cv.height-h,y));
+  r.box={x:x,y:y,w:w,h:h};
+  var el=document.querySelector('.box[data-i="'+d.i+'"]');if(el){el.style.left=(x/P.cv.width*100)+'%';el.style.top=(y/P.cv.height*100)+'%';el.style.width=(w/P.cv.width*100)+'%';el.style.height=(h/P.cv.height*100)+'%';}
+});
+$('#ovl').addEventListener('pointerup',function(ev){
+  if(!bxDrag)return;var d=bxDrag;bxDrag=null;
+  if(d.moved){rereadRow(d.i);} // 옮기거나 크기 바꾸면 그 자리 글자로 다시 읽음
+});
+$('#ovl').addEventListener('click',function(ev){var bt=ev.target.closest('.bx-tools button');if(!bt)return;ev.stopPropagation();
+  if(bt.dataset.a==='del')delRow(SELB);else rereadRow(SELB);});
+document.addEventListener('keydown',function(ev){
+  if(SELB<0||ev.target.closest('input,textarea,[contenteditable="true"]'))return;
+  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();delRow(SELB);}
+  else if(ev.key==='Escape'){SELB=-1;drawBoxes();}
+});
+document.addEventListener('pointerdown',function(ev){if(SELB>=0&&!ev.target.closest('.box')&&!ev.target.closest('#tblWrap')&&!ev.target.closest('#pop')){SELB=-1;drawBoxes();}});
+function delRow(i){if(i<0||!ROWS[i])return;ROWS.splice(i,1);SELB=-1;render();drawBoxes();toast((i+1)+'번 줄 삭제');}
+async function rereadRow(i){
+  var r=ROWS[i],P=PAGES[r&&r.page];if(!r||!P||!r.box)return;
+  await workers();prog(50,(i+1)+'번 다시 읽는 중');
+  var b=r.box,x=Math.round(b.x),y=Math.round(b.y),w=Math.round(b.w),h=Math.round(b.h);
+  if(P.hdr&&await rereadCols(r,P,x,y,w,h)){fixSpec(r);r.pinned=false;matchRow(r);prog(100,(i+1)+'번 다시 읽음');render();drawBoxes();hlRow(i);return;}
+  var cc=cellCanvas(P.cv,x,y,w,h,0);if(!cc){prog(100,'글자 없음');return;}
+  var k=await ocrC(cc,WK,h>70?6:7),e=await ocrC(cc,WE,h>70?6:7);
+  var t=clean(k.t);if(!t){prog(100,'글자 없음');return;}
+  var p=parseLine(t);
+  r.raw=t;r.alt=clean(e.t);r.conf=Math.round(k.c);r.name=p.name;r.spec=p.spec;
+  if(p.qty){r.qty=p.qty;r.qtyWarn='';}if(p.unit)r.unit=p.unit;if(p.note)r.note=p.note;
+  fixSpec(r);r.pinned=false;matchRow(r);prog(100,(i+1)+'번 다시 읽음');render();drawBoxes();hlRow(i);
+}
+/* 표 안 상자: 머리줄 칸 경계로 나눠 칸마다 읽음 (품목·단위·수량·비고 따로) */
+async function rereadCols(r,P,x,y,w,h){
+  var H=P.hdr,segs=[];
+  H.cells.forEach(function(C,ci){var a=Math.max(x,C.x),b=Math.min(x+w,C.x+C.w);if(b-a>Math.min(14,C.w*.5))segs.push({k:H.cols[ci],x:a,w:b-a});});
+  if(!segs.some(function(s){return s.k==='name';}))return false;
+  var o={name:'',spec:'',unit:'',qty:'',note:[]};
+  for(var s of segs){var cc=cellCanvas(P.cv,s.x,y,s.w,h);if(!cc)continue;
+    if(s.k==='name'){var k=await ocrC(cc,WK),e=await ocrC(cc,WE);var ns=splitNameSpec(k.t);o.name=ns.name;o.spec=ns.spec;r.raw=clean(k.t);r.alt=clean(e.t);r.conf=Math.round(k.c);}
+    else if(s.k==='qty'){var q=await ocrC(cellCanvas(P.cv,s.x,y,s.w,h,2,64),WE,7,'0123456789,.');o.qty=parseQty(q.t);}
+    else if(s.k==='unit'){var u=await ocrC(cc,WK,7);o.unit=clean(u.t).replace(/\s/g,'').toUpperCase().replace(/^E[A4Α]$/,'EA');}
+    else if(s.k==='spec'){var sp=await ocrC(cc,WK);o.spec=(o.spec?o.spec+' ':'')+clean(sp.t);}
+    else if(s.k==='note'||s.k==null){if(s.k==null&&s===segs[0])continue;var n=await ocrC(cc,WK);if(clean(n.t))o.note.push(clean(n.t));}
+  }
+  if(!o.name&&!o.spec)return false;
+  r.name=o.name;r.spec=o.spec;r.unit=o.unit||r.unit;if(o.qty){r.qty=o.qty;r.qtyWarn='';}r.note=o.note.join(' / ');
+  return true;
+}
+/* 한 줄 글자 → 품목·규격·단위·수량·비고 (예: "1 정첩보강대(5" C형…) EA 3,000 ● 인정제품용") */
+function parseLine(t){
+  t=String(t||'').replace(/^\s*\d{1,3}\s*[\.\)]?\s+(?=\D)/,'').trim();
+  var unit='',qty='',note='';
+  var m=t.match(/\s(EA|E4|개|SET|세트|BOX|박스|매|본|롤|장|PCS|조)\s*([\d][\d,\.]*)?(?:\s+(.*))?$/i);
+  if(m){unit=m[1].toUpperCase().replace('E4','EA');qty=m[2]?parseQty(m[2]):'';note=clean(m[3]||'');t=t.slice(0,m.index).trim();}
+  if(!qty){var m2=t.match(/\s([\d]{1,3}(?:,\d{3})+|\d{2,6})\s*(EA|개)?(?:\s+([^\d].*))?$/i);if(m2&&m2.index>2){qty=parseQty(m2[1]);if(m2[2])unit=m2[2].toUpperCase();if(m2[3])note=clean(m2[3]);t=t.slice(0,m2.index).trim();}}
+  var ns=splitNameSpec(t);return {name:ns.name,spec:ns.spec,unit:unit,qty:qty,note:note};
 }
 function hlRow(i,scroll){
   document.querySelectorAll('tr.hl').forEach(function(t){t.classList.remove('hl');});
@@ -472,7 +558,7 @@ async function ocrC(cc,w,psm,wl){
   await w.setParameters({tessedit_pageseg_mode:String(psm||(cc.lines>1?6:7)),tessedit_char_whitelist:wl||''});
   var r=await w.recognize(cc.c);return {t:(r.data.text||'').replace(/\n+/g,' ').trim(),c:r.data.confidence||0};
 }
-function clean(s){return String(s||'').replace(/^[\s@●•◦○◎®©·*#|\-_.,]+/,'').replace(/[|_]+$/,'').replace(/\s{2,}/g,' ').trim();}
+function clean(s){return String(s||'').replace(/\s*\|\s*/g,' ').replace(/^[\s@●•◦○◎®©·*#|\]\-_.,]+/,'').replace(/[|_]+$/,'').replace(/\s{2,}/g,' ').trim();}
 var HDR={no:/^(NO|N0|번호|순번|순서)/,name:/품.?[목옥묵몽명]|자재명|제품명|명칭|내역|ITEM|PRODUCT/,spec:/규격|사양|치수|SIZE|사이즈|SPEC/,unit:/단.?[위우]|UNIT/,qty:/수.?[량랑령]|QTY|Q'TY/,note:/비.?[고교]|현장|메모|참고|REMARK|NOTE/,price:/단가|PRICE/,amt:/금액|합계|AMOUNT/};
 function hdrKind(t){t=String(t||'').toUpperCase().replace(/\s+/g,'');for(var k in HDR){if(HDR[k].test(t))return k;}return null;}
 function parseQty(s){s=String(s||'').replace(/[Oo]/g,'0').replace(/[lI|]/g,'1');var m=s.match(/\d[\d,\.]*/);if(!m)return '';var v=m[0].replace(/,/g,'');if(/^\d+\.\d{3}$/.test(v))v=v.replace('.','');return String(+v||'');}
@@ -493,7 +579,7 @@ async function readAll(){
       for(var r=0;r<Math.min(4,G.rows.length)&&!cols;r++){
         var R=G.rows[r];if(R.cells.length<2)continue;var ks=[];
         for(var c=0;c<R.cells.length;c++){var C=R.cells[c];var o=await ocrC(cellCanvas(P.cv,C.x,R.y,C.w,R.h),WK,7);ks.push(hdrKind(o.t));}
-        if(ks.indexOf('name')>=0){cols=ks;hdr=R;start=r+1;window.__cols=ks;}
+        if(ks.indexOf('name')>=0){cols=ks;hdr=R;start=r+1;P.hdr={cells:R.cells,cols:ks};}
       }
       if(!cols){cols=null;start=0;}
       // 머리글 위 = 발주처 정보
@@ -688,12 +774,11 @@ $('#tblWrap').addEventListener('input',function(ev){var t=ev.target;if(!t.classL
 });
 $('#tblWrap').addEventListener('click',function(ev){var t=ev.target,tr=t.closest('tr');if(!tr||tr.dataset.i==null)return;var i=+tr.dataset.i;
   if(t.dataset.c!=null){openPop(i,t);return;}
-  if(t.dataset.d!=null){ROWS.splice(i,1);render();drawBoxes();return;}
+  if(t.dataset.d!=null){delRow(i);return;}
   if(t.classList.contains('mcode')){copyText(t.textContent);toast('품번 복사 '+t.textContent);return;}
-  if(t.classList.contains('no')){hlRow(i,'b');return;}
-  hlRow(i,'b');
+  SELB=ROWS[i].box?i:-1;drawBoxes();hlRow(i,'b');
 });
-$('#ovl').addEventListener('click',function(ev){var b=ev.target.closest('.box');if(!b||picking)return;hlRow(+b.dataset.i,'t');});
+
 
 /* 후보 창 */
 var popRow=-1,popK=-1;
