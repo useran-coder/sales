@@ -38,6 +38,18 @@ header .ver{font-size:11px;color:#94a3b8;font-weight:700}
 .btn:disabled{opacity:.45;cursor:default}
 .cust{display:flex;align-items:center;gap:6px}
 .cust input{height:32px;width:220px;border:1px solid #cbd5e1;border-radius:7px;padding:0 10px}
+#custWrap{position:relative}
+#custWrap input{width:270px;height:36px;border:1.5px solid #cbd5e1;border-radius:9px;padding:0 30px 0 12px;font-weight:700;background:#fff}
+#custWrap input:focus{outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px #dbeafe}
+#custCaret{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:#64748b;font-size:12px;pointer-events:none}
+#custDd{display:none;position:absolute;right:0;top:42px;width:340px;max-height:430px;overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 14px 34px rgba(15,23,42,.18);z-index:60;padding:4px 0}
+#custDd.on{display:block}
+#custDd .ci{display:flex;justify-content:space-between;gap:10px;padding:9px 14px;cursor:pointer;font-weight:700;color:#1e293b}
+#custDd .ci span{color:#64748b;font-weight:400;white-space:nowrap}
+#custDd .ci.k,#custDd .ci:hover{background:#eef2ff}
+#custDd .ci.cur{color:#1d4ed8}
+#custDd .ci mark{background:#fef08a;color:inherit;padding:0}
+#custDd .ce{padding:14px;color:#94a3b8;text-align:center}
 main{flex:1;display:flex;min-height:0}
 #left{width:38%;min-width:320px;display:flex;flex-direction:column;border-right:1px solid var(--line);background:#e9edf2}
 #right{flex:1;display:flex;flex-direction:column;min-width:0;background:#fff}
@@ -150,7 +162,7 @@ td.u{width:52px}
   <h1>주문서 매칭</h1><span class="ver" id="ver"></span>
   <span class="stat" id="dstat">자료 읽는 중</span>
   <span class="sp"></span>
-  <div class="cust"><span style="font-weight:800;color:#334155">발주업체</span><input id="custIn" list="custList" placeholder="업체명 (자동 인식)"><datalist id="custList"></datalist></div>
+  <div class="cust"><span style="font-weight:800;color:#334155">발주업체</span><div id="custWrap"><input id="custIn" autocomplete="off" spellcheck="false" placeholder="업체 검색·선택…"><span id="custCaret">▾</span><div id="custDd"></div></div></div>
   <button class="btn pri" id="openBtn">📂 주문서 열기</button>
   <input type="file" id="fileIn" accept=".pdf,.png,.jpg,.jpeg,.gif,.bmp,.webp,.tif,.tiff,image/*,application/pdf" multiple hidden>
 </header>
@@ -201,7 +213,7 @@ td.u{width:52px}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v5';
+var VER='od-v6';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -216,6 +228,7 @@ var CAT=[];          // 매칭 대상 [{key,code,name,spec,n,last,custs:{c:{n,la
 var CUSTS=[];        // 업체명
 var PACK={};         // 품번 → [수량,단위]
 var AUTH=null;
+var CCNT={};         // 업체 → 출고 건수
 
 async function loadData(){
   var db;
@@ -237,7 +250,7 @@ async function loadData(){
     var key=code?code+'|'+spec:name+'|'+spec;
     var e=map.get(key); if(!e){e={key:key,code:code,name:name,spec:spec,n:0,last:'',custs:{},src:'출고',setPrice:{}};map.set(key,e);}
     e.n++; if((r.d||'')>e.last)e.last=r.d||'';
-    var cu=String(r.cust||'').trim(); if(cu){cs.add(cu);
+    var cu=String(r.cust||'').trim(); if(cu){cs.add(cu);CCNT[cu]=(CCNT[cu]||0)+1;
       var c=e.custs[cu]||(e.custs[cu]={n:0,last:'',price:0,pd:''}); c.n++;
       if((r.d||'')>=c.last)c.last=r.d||'';
       if(r.qty>0&&r.supply>0&&(r.d||'')>=c.pd){c.pd=r.d||'';c.price=r.supply/r.qty;}
@@ -258,7 +271,8 @@ async function loadData(){
   CAT=Array.from(map.values()).filter(function(e){return e.name&&e.name!=='(미상)';});
   CAT.forEach(prepCat);
   CUSTS=Array.from(cs).sort(function(a,b){return a.localeCompare(b,'ko');});
-  $('#custList').innerHTML=CUSTS.map(function(c){return '<option value="'+esc(c)+'">';}).join('');
+  CUSTS.sort(function(a,b){return (CCNT[b]||0)-(CCNT[a]||0)||a.localeCompare(b,'ko');});
+  $('#custIn').placeholder='업체 검색·선택… ('+fmt(CUSTS.length)+'곳)';
   $('#dstat').innerHTML='매칭 품목 <b>'+fmt(CAT.length)+'</b> · 출고 <b>'+fmt(nrec)+'</b>줄 · 단가표 <b>'+fmt(nset)+'</b>개 · '+esc(AUTH.name||AUTH.id||'');
   if(!nrec) $('#dstat').innerHTML+=' · <a href="/sales/" style="color:#dc2626;font-weight:800">출고 자료 없음 → 매출분석도구 한 번 열기</a>';
   return true;
@@ -859,6 +873,28 @@ $('#csvBtn').onclick=function(){if(!ROWS.length)return toast('표가 비어 있�
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='주문매칭_'+(cust||'업체')+'_'+(INFO.date||new Date().toISOString().slice(0,10))+'.csv';a.click();};
 $('#addBtn').onclick=function(){ROWS.push({page:null,name:'',spec:'',unit:'EA',qty:'',note:'',alt:'',raw:'',cands:[],sel:null});render();var ins=document.querySelectorAll('#tblWrap tr:last-child input[data-f="name"]');if(ins[0])ins[0].focus();};
 $('#rematchBtn').onclick=function(){ROWS.forEach(function(r){r.pinned=false;matchRow(r);});render();drawBoxes();toast('다시 매칭함');};
+/* 발주업체 드롭다운: 출고 건수 많은 순 · 글자 넣으면 걸러 보기 · 방향키/Enter/Esc */
+var ddK=-1,ddList=[];
+function ddDraw(){
+  var q=$('#custIn').value.trim(),f=q.replace(/\s|\(주\)|㈜|주식회사/g,''),cur=PAGES[CUR]&&PAGES[CUR].cust;
+  var all=$('#custDd').dataset.all==='1';
+  ddList=CUSTS.filter(function(c){return all||!f||c.replace(/\s|\(주\)|㈜|주식회사/g,'').indexOf(f)>=0;}).slice(0,300);
+  ddK=ddList.length?0:-1;
+  $('#custDd').innerHTML=ddList.length?ddList.map(function(c,i){var nm=esc(c);if(!all&&f){var j=c.indexOf(f);if(j>=0)nm=esc(c.slice(0,j))+'<mark>'+esc(f)+'</mark>'+esc(c.slice(j+f.length));}
+    return '<div class="ci'+(i===0?' k':'')+(c===cur?' cur':'')+'" data-c="'+esc(c)+'">'+nm+'<span>'+fmt(CCNT[c]||0)+'건</span></div>';}).join(''):'<div class="ce">맞는 업체 없음</div>';
+}
+function ddOpen(all){$('#custDd').dataset.all=all?'1':'';ddDraw();$('#custDd').classList.add('on');}
+function ddClose(){$('#custDd').classList.remove('on');}
+function ddPick(c){var i=$('#custIn');i.value=c;ddClose();i.blur();i.dispatchEvent(new Event('change'));}
+$('#custIn').addEventListener('focus',function(){this.select();ddOpen(true);});
+$('#custIn').addEventListener('click',function(){if(!$('#custDd').classList.contains('on'))ddOpen(true);});
+$('#custIn').addEventListener('input',function(){ddOpen(false);});
+$('#custIn').addEventListener('keydown',function(ev){var its=$('#custDd').querySelectorAll('.ci');
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();if(!$('#custDd').classList.contains('on'))ddOpen(true);ddK=Math.max(0,Math.min(its.length-1,ddK+(ev.key==='ArrowDown'?1:-1)));its.forEach(function(x,i){x.classList.toggle('k',i===ddK);});if(its[ddK])its[ddK].scrollIntoView({block:'nearest'});}
+  else if(ev.key==='Enter'){ev.preventDefault();if(ddList[ddK])ddPick(ddList[ddK]);else{ddClose();this.blur();}}
+  else if(ev.key==='Escape'){ddClose();this.blur();}});
+$('#custDd').addEventListener('mousedown',function(ev){ev.preventDefault();var it=ev.target.closest('.ci');if(it)ddPick(it.dataset.c);});
+document.addEventListener('mousedown',function(ev){if(!ev.target.closest('#custWrap'))ddClose();});
 $('#custIn').addEventListener('change',function(){var v=this.value.trim(),P=PAGES[CUR];if(P)P.cust=v;ROWS.forEach(function(r){if(!P||r.page===CUR||r.page==null)matchRow(r);});render();drawBoxes();toast((PAGES.length>1?(CUR+1)+'번째 그림 ':'')+'발주업체 → '+(v||'없음'));});
 
 /* ───────── 파일 넣기 ───────── */
