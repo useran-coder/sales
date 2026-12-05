@@ -53,7 +53,11 @@ main{flex:1;display:flex;min-height:0}
 #stage.picking{cursor:crosshair}
 #drop{position:absolute;inset:18px;border:2.5px dashed #94a3b8;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#475569;text-align:center;background:rgba(255,255,255,.6)}
 #drop .big{font-size:17px;font-weight:800;color:var(--navy)}
-#drop.over{border-color:var(--blue);background:#eff6ff}
+#drop.over,#drop.focus{border-color:var(--blue);background:#eff6ff}
+#pasteBox{position:absolute;inset:0;border-radius:14px;outline:none;color:transparent;caret-color:transparent;cursor:default;overflow:hidden;z-index:0}
+#drop>*:not(#pasteBox){position:relative;z-index:1}
+#drop .big,#drop>div:not(#pasteBox){pointer-events:none}
+#drop button{pointer-events:auto}
 #info{padding:8px 14px;border-bottom:1px solid var(--line);display:flex;gap:6px 18px;flex-wrap:wrap;font-size:12px;color:var(--sub)}
 #info b{color:#0f172a}
 #prog{padding:6px 14px;display:none;align-items:center;gap:10px;border-bottom:1px solid var(--line);background:#f8fafc}
@@ -133,7 +137,7 @@ td.u{width:52px}
       <button class="btn" id="zOut">－</button><span id="zLbl" style="min-width:42px;text-align:center;font-weight:700"></span><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">맞춤</button>
     </div>
     <div id="view">
-      <div id="drop"><div class="big">주문서 파일을 여기에 끌어 놓기</div><div>PDF · 이미지(PNG·JPG·TIF) · 캡처 붙여넣기(Ctrl+V)</div><button class="btn pri" onclick="document.getElementById('fileIn').click()">파일 고르기</button></div>
+      <div id="drop"><div class="big">주문서 파일을 여기에 끌어 놓기 · 붙여넣기</div><div>PDF · 이미지(PNG·JPG·TIF) · 캡처 그림<br>이 칸 클릭 후 Ctrl+V 또는 오른쪽 클릭 «붙여넣기»</div><div style="display:flex;gap:8px"><button class="btn pri" onclick="document.getElementById('fileIn').click()">파일 고르기</button><button class="btn" id="pasteBtn">📋 붙여넣기</button></div><div id="pasteBox" contenteditable="true" spellcheck="false" aria-label="붙여넣기 칸"></div></div>
       <div id="stage" style="display:none"><canvas id="cv"></canvas><div id="ovl"></div><div id="sel"></div></div>
     </div>
   </section>
@@ -169,7 +173,7 @@ td.u{width:52px}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v1';
+var VER='od-v2';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -737,7 +741,34 @@ $('#fileIn').onchange=function(){openFiles(this.files);this.value='';};
 ['dragenter','dragover'].forEach(function(t){document.addEventListener(t,function(ev){ev.preventDefault();$('#drop').classList.add('over');});});
 ['dragleave','drop'].forEach(function(t){document.addEventListener(t,function(ev){ev.preventDefault();$('#drop').classList.remove('over');});});
 document.addEventListener('drop',function(ev){if(ev.dataTransfer&&ev.dataTransfer.files.length)openFiles(ev.dataTransfer.files);});
-document.addEventListener('paste',function(ev){if(ev.target.closest&&ev.target.closest('input'))return;var fs=[];Array.from((ev.clipboardData||{}).items||[]).forEach(function(it){if(it.kind==='file'){var f=it.getAsFile();if(f)fs.push(f);}});if(fs.length){ev.preventDefault();openFiles(fs);}});
+/* 붙여넣기: 어디서든 Ctrl+V(입력칸 제외) · 왼쪽 칸 오른쪽 클릭 «붙여넣기» · 📋 버튼(클립보드 읽기) */
+function clipFiles(cd){var fs=[];if(!cd)return fs;
+  Array.from(cd.files||[]).forEach(function(f){fs.push(f);});
+  if(!fs.length)Array.from(cd.items||[]).forEach(function(it){if(it.kind==='file'){var f=it.getAsFile();if(f)fs.push(f);}});
+  return fs;}
+async function htmlImgFiles(html){ // 웹·메일에서 복사한 그림(<img src>) 
+  var m=String(html||'').match(/<img[^>]+src=["']([^"']+)["']/i);if(!m)return [];
+  try{var r=await fetch(m[1]);var b=await r.blob();if(!/^image\//.test(b.type))return [];return [new File([b],'붙여넣은 그림.'+(b.type.split('/')[1]||'png'),{type:b.type})];}catch(e){return [];}}
+document.addEventListener('paste',async function(ev){
+  var tg=ev.target,inBox=tg&&tg.id==='pasteBox';
+  if(!inBox&&tg.closest&&tg.closest('input,textarea,[contenteditable="true"]'))return;
+  var cd=ev.clipboardData,fs=clipFiles(cd);
+  ev.preventDefault();
+  if(!fs.length&&cd)fs=await htmlImgFiles(cd.getData('text/html'));
+  if(fs.length){openFiles(fs);}else toast('붙여넣을 그림·파일 없음 (캡처하거나 그림을 복사한 뒤 다시)');
+  if(inBox)tg.innerHTML='';
+});
+$('#pasteBox').addEventListener('beforeinput',function(ev){if(ev.inputType!=='insertFromPaste')ev.preventDefault();});
+$('#pasteBox').addEventListener('drop',function(ev){ev.preventDefault();});
+$('#pasteBox').addEventListener('focus',function(){$('#drop').classList.add('focus');});
+$('#pasteBox').addEventListener('blur',function(){$('#drop').classList.remove('focus');});
+$('#pasteBtn').addEventListener('click',async function(){
+  try{var items=await navigator.clipboard.read(),fs=[];
+    for(var it of items){var ty=it.types.find(function(x){return /^image\//.test(x);});if(ty){var b=await it.getType(ty);fs.push(new File([b],'붙여넣은 그림.'+(ty.split('/')[1]||'png'),{type:ty}));}}
+    if(fs.length)openFiles(fs);else toast('클립보드에 그림 없음 (캡처·그림 복사 후 다시)');
+  }catch(e){$('#pasteBox').focus();toast('Ctrl+V 누르기 (브라우저가 클립보드 바로 읽기 막음)');}
+});
+setTimeout(function(){try{if($('#drop').style.display!=='none'&&!document.activeElement.closest('input'))$('#pasteBox').focus();}catch(e){}},300);
 $('#pgBtns').addEventListener('click',function(ev){var b=ev.target.closest('button');if(b){showPage(+b.dataset.p);}});
 $('#zIn').onclick=function(){ZOOM=(ZOOM||pxScale())*1.2;fitZoom();};
 $('#zOut').onclick=function(){ZOOM=(ZOOM||pxScale())/1.2;fitZoom();};
