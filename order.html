@@ -107,7 +107,9 @@ main{flex:1;display:flex;min-height:0}
 table{border-collapse:collapse;width:100%;min-width:940px;table-layout:fixed}
 td{overflow:hidden}
 .mname,.mspec{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-th,td{border-bottom:1px solid #eef2f6;padding:6px 7px;text-align:left;vertical-align:middle}
+th,td{border-bottom:1px solid #eef2f6;padding:6px 7px;text-align:left;vertical-align:middle;font-size:12px}
+td input.e,td .cbtn{font-size:12px}
+.mname,.mcode{font-size:12px}
 th{position:sticky;top:0;background:#e9eef5;color:#334155;font-weight:800;font-size:12px;z-index:2;white-space:nowrap}
 th.grpL{border-right:2px solid #cbd5e1}
 td.grpL{border-right:2px solid #cbd5e1}
@@ -213,7 +215,7 @@ td.u{width:52px}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v6';
+var VER='od-v7';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -475,7 +477,7 @@ async function rereadRow(i){
   if(P.hdr&&await rereadCols(r,P,x,y,w,h)){fixSpec(r);r.pinned=false;matchRow(r);prog(100,(i+1)+'번 다시 읽음');render();drawBoxes();hlRow(i);return;}
   var cc=cellCanvas(P.cv,x,y,w,h,0);if(!cc){prog(100,'글자 없음');return;}
   var k=await ocrC(cc,WK,h>70?6:7),e=await ocrC(cc,WE,h>70?6:7);
-  var t=clean(k.t);if(!t){prog(100,'글자 없음');return;}
+  var t=fixText(clean(k.t));if(!t){prog(100,'글자 없음');return;}
   var p=parseLine(t);
   r.raw=t;r.alt=clean(e.t);r.conf=Math.round(k.c);r.name=p.name;r.spec=p.spec;
   if(p.qty){r.qty=p.qty;r.qtyWarn='';}if(p.unit)r.unit=p.unit;if(p.note)r.note=p.note;
@@ -488,11 +490,11 @@ async function rereadCols(r,P,x,y,w,h){
   if(!segs.some(function(s){return s.k==='name';}))return false;
   var o={name:'',spec:'',unit:'',qty:'',note:[]};
   for(var s of segs){var cc=cellCanvas(P.cv,s.x,y,s.w,h);if(!cc)continue;
-    if(s.k==='name'){var k=await ocrC(cc,WK),e=await ocrC(cc,WE);var ns=splitNameSpec(k.t);o.name=ns.name;o.spec=ns.spec;r.raw=clean(k.t);r.alt=clean(e.t);r.conf=Math.round(k.c);}
-    else if(s.k==='qty'){var q=await ocrC(cellCanvas(P.cv,s.x,y,s.w,h,2,64),WE,7,'0123456789,.');o.qty=parseQty(q.t);}
+    if(s.k==='name'){var rt=await readText(P,s.x,y,s.w,h);var ns=splitNameSpec(rt.t);o.name=ns.name;o.spec=ns.spec;r.raw=rt.raw;r.alt=rt.alt;r.conf=Math.round(rt.c);}
+    else if(s.k==='qty'){var rq=await readQty(P,s.x,y,s.w,h);o.qty=rq.q;if(rq.label)o.note.unshift(rq.label);}
     else if(s.k==='unit'){var u=await ocrC(cc,WK,7);o.unit=clean(u.t).replace(/\s/g,'').toUpperCase().replace(/^E[A4Α]$/,'EA');}
-    else if(s.k==='spec'){var sp=await ocrC(cc,WK);o.spec=(o.spec?o.spec+' ':'')+clean(sp.t);}
-    else if(s.k==='note'||s.k==null){if(s.k==null&&s===segs[0])continue;var n=await ocrC(cc,WK);if(clean(n.t))o.note.push(clean(n.t));}
+    else if(s.k==='spec'){var sp=await readText(P,s.x,y,s.w,h);o.spec=(o.spec?o.spec+' ':'')+sp.t;}
+    else if(s.k==='note'||s.k==null){if(s.k==null&&s===segs[0])continue;var n=await readText(P,s.x,y,s.w,h);if(n.t)o.note.push(n.t);}
   }
   if(!o.name&&!o.spec)return false;
   r.name=o.name;r.spec=o.spec;r.unit=o.unit||r.unit;if(o.qty){r.qty=o.qty;r.qtyWarn='';}r.note=o.note.join(' / ');
@@ -540,8 +542,8 @@ function findGrid(cv){
   for(var i=0;i<g.length;i++)B[i]=g[i]<th?1:0;
   // 가로선: 한 줄에서 끊김 3px 이하로 이어진 가장 긴 검은 줄
   var hl=[];
-  for(var y=0;y<H;y++){var run=0,gap=0,best=0,bs=0,s0=0;for(var x=0;x<W;x++){if(B[y*W+x]){if(!run)s0=x;run+=gap+1;gap=0;}else if(run){gap++;if(gap>12){if(run>best){best=run;bs=s0;}run=0;gap=0;}}}if(run>best){best=run;bs=s0;}
-    if(best>W*.3)hl.push({y:y,x0:bs,x1:bs+best});}
+  for(var y=0;y<H;y++){var run=0,gap=0,best=0,bs=0,s0=0;for(var x=0;x<W;x++){if(B[y*W+x]){if(!run)s0=x;run+=gap+1;gap=0;}else if(run){gap++;if(gap>24){if(run>best){best=run;bs=s0;}run=0;gap=0;}}}if(run>best){best=run;bs=s0;}
+    if(best>W*.3){var dk=0;for(var xx2=bs;xx2<bs+best;xx2++)dk+=B[y*W+xx2];if(dk>=best*.45)hl.push({y:y,x0:bs,x1:bs+best});}}
   var L=[];hl.forEach(function(h){var l=L[L.length-1];if(l&&h.y-l.y1<=2){l.y1=h.y;l.x0=Math.min(l.x0,h.x0);l.x1=Math.max(l.x1,h.x1);}else L.push({y0:h.y,y1:h.y,x0:h.x0,x1:h.x1});});
   L.forEach(function(l){l.y=(l.y0+l.y1)/2;});
   if(L.length<3)return null;
@@ -567,7 +569,9 @@ function findGrid(cv){
   }
   // 세로선 일부가 흐린 줄: 다른 줄들에서 자주 보인 세로선(40% 이상)을 칸 3개 이상인 줄에 같이 적용
   var cnt=[];rows.forEach(function(r){r.xs.slice(1,-1).forEach(function(x){var c=cnt.find(function(c){return Math.abs(c.x-x)<=4;});if(c)c.n++;else cnt.push({x:x,n:1});});});
-  var GX=cnt.filter(function(c){return c.n>=Math.max(2,rows.length*.4);}).map(function(c){return c.x;});
+  var multi=rows.filter(function(r){return r.cells.length>=3;}),hr=multi[0];
+  var GX=cnt.filter(function(c){return c.n>=Math.max(2,multi.length*.3);}).map(function(c){return c.x;});
+  if(hr)hr.xs.slice(1,-1).forEach(function(x){if(!GX.some(function(g){return Math.abs(g-x)<=6;}))GX.push(x);}); // 머리줄 세로선은 항상 기준
   rows.forEach(function(r){if(r.cells.length<3)return;var xs=r.xs.slice();
     GX.forEach(function(x){if(x>xs[0]+8&&x<xs[xs.length-1]-8&&!xs.some(function(v){return Math.abs(v-x)<=6;}))xs.push(x);});
     xs.sort(function(a,b){return a-b;});var cells=[];for(var q=0;q<xs.length-1;q++){if(xs[q+1]-xs[q]>8)cells.push({x:Math.round(xs[q]),w:Math.round(xs[q+1]-xs[q])});}r.cells=cells;});
@@ -575,7 +579,7 @@ function findGrid(cv){
 }
 function ink(G,x,y,w,h){var n=0,t=0;for(var yy=y;yy<y+h;yy++)for(var xx=x;xx<x+w;xx++){t++;n+=G.B[yy*G.W+xx];}return t?n/t:0;}
 /* 칸 잘라 크게 → 캔버스 (칸 테두리 남은 선 지우고 글자만 크게) */
-function cellCanvas(cv,x,y,w,h,pad,TH){
+function cellCanvas(cv,x,y,w,h,pad,TH,BIN){
   pad=pad==null?2:pad;x+=pad;y+=pad;w-=2*pad;h-=2*pad;if(w<4||h<4)return null;
   var src=cv.getContext('2d',{willReadFrequently:true}).getImageData(x,y,w,h),d=src.data,n=w*h,D=new Uint8Array(n);
   for(var i=0,j=0;i<n;i++,j+=4)D[i]=(d[j]+d[j+1]+d[j+2]<3*150)?1:0;
@@ -597,6 +601,12 @@ function cellCanvas(cv,x,y,w,h,pad,TH){
   var c=document.createElement('canvas');c.width=Math.round(iw*sc)+30;c.height=Math.round(ih*sc)+30;
   var cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.imageSmoothingQuality='high';
   cx.drawImage(t,0,0,iw,ih,15,15,iw*sc,ih*sc);
+  if(BIN){ // 크게 늘린 뒤 흑백(오츠) — 흐린 팩스 글자 또렷하게
+    var id=cx.getImageData(0,0,c.width,c.height),dd=id.data,n2=c.width*c.height,gg=new Uint8Array(n2);
+    for(var q=0,j2=0;q<n2;q++,j2+=4)gg[q]=(dd[j2]+dd[j2+1]+dd[j2+2])/3;
+    var th2=otsu(gg);for(q=0,j2=0;q<n2;q++,j2+=4){var v2=gg[q]<th2?0:255;dd[j2]=dd[j2+1]=dd[j2+2]=v2;}
+    cx.putImageData(id,0,0);
+  }
   if(window.__dbg)window.__dbg.push(c.toDataURL());
   return {c:c,lines:ih>60?2:1};
 }
@@ -605,8 +615,61 @@ async function ocrC(cc,w,psm,wl){
   await w.setParameters({tessedit_pageseg_mode:String(psm||(cc.lines>1?6:7)),tessedit_char_whitelist:wl||''});
   var r=await w.recognize(cc.c);return {t:(r.data.text||'').replace(/\n+/g,' ').trim(),c:r.data.confidence||0};
 }
+/* ═══ od-v7 전문가 판독: 여러 크기·흑백으로 여러 번 읽고 → 품목 사전으로 점수·교정 → 가장 그럴듯한 글 ═══ */
+var VOC=null,VOCL=null,LAT=null;
+var VOC_EXTRA='인정제품용 인정제품 상부 하부 핀 좌 우 상 하 현장 현장명 수원 발주 방화문 정첩 경첩 보강대 보강 스프링 힌지 도어록 이너프레임 상하보강 후렘 프레임 스텐 국산 외산 무타 타공 도장 도금 사용문용 고정문용 피스 볼트 너트 센터 좌측 우측 양개 편개 철판 절곡 레이저 가공 포장 세트 개 매 장 롤 박스'.split(' ');
+function jamo(s){var o=[];for(var i=0;i<s.length;i++){var c=s.charCodeAt(i)-0xAC00;if(c>=0&&c<11172){o.push('c'+Math.floor(c/588),'v'+Math.floor(c%588/28));var f=c%28;if(f)o.push('f'+f);}else o.push(s[i]);}return o;}
+function jdist(a,b){var n=a.length,m=b.length;if(!n)return m;if(!m)return n;var p=new Array(m+1),q=new Array(m+1);for(var j=0;j<=m;j++)p[j]=j;for(var i=1;i<=n;i++){q[0]=i;for(j=1;j<=m;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));var tt=p;p=q;q=tt;}return p[m];}
+function buildVoc(){
+  var h={},lt={};
+  CAT.forEach(function(e){(String(e.name+' '+e.spec).match(/[가-힣]{2,}/g)||[]).forEach(function(w){h[w]=(h[w]||0)+1;});(String(e.name+' '+e.spec).toUpperCase().match(/[A-Z]{2,}/g)||[]).forEach(function(w){lt[w]=1;});});
+  VOC_EXTRA.forEach(function(w){if(w.length>=1)h[w]=(h[w]||0)+5;});
+  VOC=h;VOCL=Object.keys(h).filter(function(w){return w.length>=3;}).sort(function(a,b){return b.length-a.length;}).map(function(w){return {w:w,j:jamo(w)};});
+  LAT=lt;['EA','SET','BOX','KG','MM','STS','EGI','DLR','NC','NM','TBC','DDLR'].forEach(function(w){LAT[w]=1;});
+}
+/* 한글 낱말 교정: 사전에 없으면 같은 길이 사전 낱말과 자모 1~2개 차이면 바꿈 (스프렁→스프링, 점컴구→점검구) */
+function fixWord(w){
+  if(!VOC)buildVoc();if(VOC[w]||w.length<2)return w;
+  var out=w,used=new Array(w.length).fill(0);
+  for(var k=0;k<VOCL.length;k++){var v=VOCL[k],L=v.w.length;if(L>w.length)continue;
+    for(var s=0;s+L<=w.length;s++){var seg=w.substr(s,L);if(used.slice(s,s+L).some(Boolean))continue;
+      var d=seg===v.w?0:jdist(jamo(seg),v.j);if(d<=(L>=5?2:1)){out=out.substr(0,s)+v.w+out.substr(s+L);for(var z=s;z<s+L;z++)used[z]=1;}}
+    if(used.every(Boolean))break;}
+  out=out.replace(/([가-힣]{2,})(룡|롱|흉|응|웅)$/,'$1용');
+  return out;
+}
+function fixText(s){return String(s||'').replace(/[가-힣]{2,}/g,fixWord);}
+function judge(t,c){ // 읽은 글 점수 = 자신감 + 사전 낱말 비율 − 깨진 영문
+  if(!VOC)buildVoc();var hw=String(t).match(/[가-힣]{2,}/g)||[],hit=0;
+  hw.forEach(function(w){if(VOC[w]||fixWord(w)!==w)hit++;});
+  var lw=String(t).toUpperCase().match(/\b[A-Z]{3,}\b/g)||[],bad=lw.filter(function(w){return !LAT[w]&&!/[0-9]/.test(w);}).length;
+  var sym=(String(t).match(/[§©®™¥$%&@#^~=<>{}\\]/g)||[]).length;
+  return c+(hw.length?30*hit/hw.length:0)-14*bad-8*sym+(hw.length?4:0);
+}
+async function readText(P,x,y,w,h,opt){
+  opt=opt||{};var V=[[56,0],[56,1],[40,1],[72,0],[72,1],[40,0]],best=null,all=[];
+  for(var i=0;i<V.length;i++){
+    var cc=cellCanvas(P.cv,x,y,w,h,opt.pad,V[i][0],V[i][1]);if(!cc)break;
+    var r=await ocrC(cc,WK,opt.psm),s=judge(r.t,r.c);all.push({t:r.t,c:r.c,s:s});
+    if(!best||s>best.s)best={t:r.t,c:r.c,s:s,cc:cc};
+    if(i>=1&&best.s>=118)break; // 충분히 확실하면 그만
+  }
+  if(!best)return {t:'',c:0,alt:''};
+  var e=await ocrC(best.cc,WE,opt.psm);
+  return {t:fixText(clean(best.t)),c:best.c,alt:clean(e.t),raw:clean(best.t),tries:all.length};
+}
+/* 수량 칸: 여러 번 읽어 숫자 다수결, «좌: 7» 처럼 앞 글자는 비고로 */
+async function readQty(P,x,y,w,h){
+  var votes={},label='',V=[[64,0,WE,'0123456789,.'],[48,1,WE,'0123456789,.'],[56,0,WK,''],[56,1,WK,'']],reads=[];
+  for(var i=0;i<V.length;i++){var cc=cellCanvas(P.cv,x,y,w,h,2,V[i][0],V[i][1]);if(!cc)break;var r=await ocrC(cc,V[i][2],7,V[i][3]);reads.push(r.t);
+    var q=parseQty(String(r.t).replace(/^[^\d]*?[:：]\s*/,''));if(q){votes[q]=(votes[q]||0)+(r.c||1);}
+    var m=String(r.t).match(/(좌|우|상|하|좌측|우측)\s*[:：]?/);if(m&&!label)label=m[1];
+    if(i===1&&Object.keys(votes).length===1&&!/[가-힣A-Za-z]/.test(reads[0]+reads[1])&&!/[:：]/.test(reads.join('')))break;}
+  var ks=Object.keys(votes).sort(function(a,b){return votes[b]-votes[a];});
+  return {q:ks[0]||'',label:label,warn:ks.length>1?ks.join(' / '):''};
+}
 function clean(s){return String(s||'').replace(/\s*\|\s*/g,' ').replace(/^[\s@●•◦○◎®©·*#|\]\-_.,]+/,'').replace(/[|_]+$/,'').replace(/\s{2,}/g,' ').trim();}
-var HDR={no:/^(NO|N0|번호|순번|순서)/,name:/품.?[목옥묵몽명]|자재명|제품명|명칭|내역|ITEM|PRODUCT/,spec:/규격|사양|치수|SIZE|사이즈|SPEC/,unit:/단.?[위우]|UNIT/,qty:/수.?[량랑령]|QTY|Q'TY/,note:/비.?[고교]|현장|메모|참고|REMARK|NOTE/,price:/단가|PRICE/,amt:/금액|합계|AMOUNT/};
+var HDR={no:/^(NO|N0|N\.?O|번호|순번|순서)/,name:/품.?[목옥묵몽명묻]|[픔풍품].?목|자재명|제품명|명칭|내역|ITEM|PRODUCT/,spec:/규격|사양|치수|SIZE|사이즈|SPEC/,unit:/단.?[위우]|UNIT/,qty:/수.?[량랑령]|QTY|Q'TY/,note:/비.?[고교]|현장|메모|참고|REMARK|NOTE/,price:/단가|PRICE/,amt:/금액|합계|AMOUNT/};
 function hdrKind(t){t=String(t||'').toUpperCase().replace(/\s+/g,'');for(var k in HDR){if(HDR[k].test(t))return k;}return null;}
 function parseQty(s){s=String(s||'').replace(/[Oo]/g,'0').replace(/[lI|]/g,'1');var m=s.match(/\d[\d,\.]*/);if(!m)return '';var v=m[0].replace(/,/g,'');if(/^\d+\.\d{3}$/.test(v))v=v.replace('.','');return String(+v||'');}
 function splitNameSpec(t){t=clean(t);var i=t.search(/[\(\[]/);if(i>0){var sp=t.slice(i).replace(/^[\(\[]\s*/,'').replace(/[\)\]]\s*$/,'');var op=(sp.match(/\(/g)||[]).length,cl=(sp.match(/\)/g)||[]).length;if(cl>op)sp=sp.replace(/\)\s*/,' ');return {name:t.slice(0,i).trim(),spec:sp.replace(/\s{2,}/g,' ').trim()};}
@@ -625,7 +688,13 @@ async function readAll(list){
       // 머리줄 찾기 (앞 4줄 안)
       for(var r=0;r<Math.min(4,G.rows.length)&&!cols;r++){
         var R=G.rows[r];if(R.cells.length<2)continue;var ks=[];
-        for(var c=0;c<R.cells.length;c++){var C=R.cells[c];var o=await ocrC(cellCanvas(P.cv,C.x,R.y,C.w,R.h),WK,7);ks.push(hdrKind(o.t));}
+        var htx=[];
+        for(var c=0;c<R.cells.length;c++){var C=R.cells[c];var o=await readText(P,C.x,R.y,C.w,R.h,{psm:7});htx.push(o.t);ks.push(hdrKind(o.t));}
+        if(ks.indexOf('name')<0&&r===0&&R.cells.length>=3&&!htx.some(function(s){return /\d{3,}/.test(s);})&&htx.filter(function(s){return /[가-힣]/.test(s);}).length>=2){
+          // 머리글을 못 읽었지만 첫 줄 모양이 머리줄 → 가장 넓은 칸 = 품목, 맨 앞 좁은 칸 = 번호, 나머지는 내용으로 판단
+          var wi=0;R.cells.forEach(function(C,i){if(C.w>R.cells[wi].w)wi=i;});ks=ks.map(function(k,i){return i===wi?'name':(k==='name'?null:k);});
+          if(wi>0&&R.cells[0].w<(G.rows[0].cells.reduce(function(a,C){return a+C.w;},0))*.12&&!ks[0])ks[0]='no';
+        }
         if(ks.indexOf('name')>=0){cols=ks;hdr=R;start=r+1;P.hdr={cells:R.cells,cols:ks};}
       }
       if(!cols){cols=null;start=0;}
@@ -634,8 +703,13 @@ async function readAll(list){
       var body=G.rows.slice(start),got=[];
       for(var r2=0;r2<body.length;r2++){
         var R2=body[r2];prog(base+span*(.25+.7*r2/body.length),(PAGES.length>1?(pi+1)+'쪽 ':'')+'품목 읽는 중 '+(r2+1)+'/'+body.length);
+        var medH=medRowH(body);window.__medH=medH;
+        if(P.hdr&&(R2.h>medH*1.8||R2.cells.length<2)){ // 큰 칸(그림·점선으로 나뉜 줄) → 안에서 글줄 찾아 읽음
+          var tall=await readTallRow(P,R2,G);if(tall.length){tall.forEach(function(x){x.page=P;got.push(x);});continue;}
+          if(R2.cells.length>=2)continue;
+        }
         if(R2.cells.length<2){ // 합친 칸(메모·발송지) → 참고 글
-          if(ink(G,R2.cells[0].x+4,R2.y+3,Math.max(1,R2.cells[0].w-8),Math.max(1,R2.h-6))>.004){var mo=await ocrC(cellCanvas(P.cv,R2.cells[0].x,R2.y,R2.cells[0].w,R2.h),WK,6);var mt=clean(mo.t);if(mt){INFO.memo=(INFO.memo?INFO.memo+' / ':'')+mt;findCust(mt);}}
+          if(ink(G,R2.cells[0].x+4,R2.y+3,Math.max(1,R2.cells[0].w-8),Math.max(1,R2.h-6))>.004){var mo=await ocrC(cellCanvas(P.cv,R2.cells[0].x,R2.y,R2.cells[0].w,R2.h),WK,6);var mt=fixText(clean(mo.t));if(mt&&mo.c>=55&&/[가-힣]{2,}|\d{3,}/.test(mt)){INFO.memo=(INFO.memo?INFO.memo+' / ':'')+mt;findCust(mt);}}
           continue;}
         var row=await readRow(P,G,R2,cols,hdr);if(!row)continue;
         row.page=P;got.push(row);
@@ -656,6 +730,40 @@ async function readAll(list){
   prog(100,'완료 · '+ROWS.length+'줄');
   render();drawBoxes();drawPgBtns();
 }
+function medRowH(rows){var hs=rows.filter(function(r){return r.cells.length>=2;}).map(function(r){return r.h;}).sort(function(a,b){return a-b;});return hs.length?hs[Math.floor(hs.length/2)]:40;}
+/* 큰 칸 안의 글줄: 품목 칸에서 글줄 위치를 찾고, 같은 높이의 단위·수량·비고 칸을 따로 읽음 */
+async function readTallRow(P,R,G){
+  var H=P.hdr,ni=H.cols.indexOf('name');if(ni<0)return [];
+  var NC=H.cells[ni],x=NC.x+3,w=NC.w-6,y=R.y+2,h=R.h-4;
+  // 품목 칸 가로 투영 → 글줄(낮은 띠)만 고름, 그림(높은 띠)은 건너뜀
+  var cnt=[],B=G.B,W=G.W;for(var yy=y;yy<y+h;yy++){var n=0;for(var xx=x+3;xx<x+w-3;xx++)n+=B[yy*W+xx];cnt.push(n);}
+  var bands=[],cur=null,gap=0;
+  for(var i0=0;i0<cnt.length;i0++){if(cnt[i0]>2){if(!cur)cur={a:i0,b:i0};cur.b=i0;gap=0;}else if(cur){gap++;if(gap>3){bands.push(cur);cur=null;gap=0;}}}
+  if(cur)bands.push(cur);
+  var lim=Math.max(30,(window.__medH||40)*1.1);
+  var M=bands.filter(function(b){var hh=b.b-b.a+1;return hh>=7&&hh<=lim;}).map(function(b){return {y0:y+b.a,y1:y+b.b+1};});
+  var out=[];
+  for(var i=0;i<M.length;i++){
+    var ly=Math.max(R.y,Math.round(M[i].y0-6)),lh=Math.min(R.y+R.h,Math.round(M[i].y1+6))-ly;if(lh<10)continue;
+    if(ink(G,NC.x+4,ly,NC.w-8,lh)>.22)continue;
+    var rt=await readText(P,NC.x,ly,NC.w,lh);if(!/[가-힣]{2,}/.test(rt.t)||judge(rt.t,rt.c)<60)continue;
+    var ns=splitNameSpec(rt.t),row={name:ns.name,spec:ns.spec,unit:'',qty:'',note:'',alt:rt.alt,raw:rt.raw,conf:Math.round(rt.c),
+      box:{x:H.cells[0].x,y:ly,w:H.cells[H.cells.length-1].x+H.cells[H.cells.length-1].w-H.cells[0].x,h:lh}},notes=[];
+    for(var ci=0;ci<H.cells.length;ci++){var k=H.cols[ci],C=H.cells[ci];if(ci===ni||k==='no')continue;
+      if(ink(G,C.x+4,ly+2,Math.max(1,C.w-8),Math.max(1,lh-4))<.004)continue;
+      if(k==='qty'){var rq=await readQty(P,C.x,ly,C.w,lh);row.qty=rq.q;row.qtyWarn=rq.warn;if(rq.label)notes.unshift(rq.label);}
+      else if(k==='unit'){var u=await ocrC(cellCanvas(P.cv,C.x,ly,C.w,lh),WK,7);row.unit=clean(u.t).replace(/\s/g,'').toUpperCase().replace(/^E[A4Α]$/,'EA');}
+      else if(k==='spec'){var sp=await readText(P,C.x,ly,C.w,lh);row.spec=(row.spec?row.spec+' ':'')+sp.t;}
+      else if(k==='note'||k==null){var nt=await readText(P,C.x,ly,C.w,lh);if(nt.t)notes.push(nt.t);}
+    }
+    row.note=notes.join(' / ');if(!row.unit&&row.qty)row.unit='EA';fixSpec(row);
+    if(/주\s*소|연락처|발송지|TEL|전화|FAX|팩스|담당|도착지|배송지|[가-힣]+(시|군|구|읍|면)\s+[가-힣]+(로|길)|\d{2,4}-\d{3,4}-\d{4}/.test(rt.t))continue; // 주소·연락처 글줄
+    if(/:/.test(rt.t)&&!row.qty)continue;
+    if(!row.qty&&judge(rt.t,rt.c)<105)continue;
+    out.push(row);
+  }
+  return out;
+}
 async function readRow(P,G,R,cols,hdr){
   var cells=R.cells;if(!cells.length)return null;
   // 칸 → 머리줄 칸 번호 (x 가운데로 짝짓기)
@@ -665,19 +773,17 @@ async function readRow(P,G,R,cols,hdr){
   if(ni<0){ni=0;cells.forEach(function(C,i){if(C.w>cells[ni].w)ni=i;});}
   var NC=cells[ni];
   if(ink(G,NC.x+4,R.y+3,Math.max(1,NC.w-8),Math.max(1,R.h-6))<.004)return null; // 빈 줄
-  var cc=cellCanvas(P.cv,NC.x,R.y,NC.w,R.h);
-  var k=await ocrC(cc,WK),e=await ocrC(cc,WE);
-  if(k.c<80){ // 자신 없으면 크기 바꿔 다시 읽고 더 확실한 것
-    for(var th of [64,34]){var c2=cellCanvas(P.cv,NC.x,R.y,NC.w,R.h,2,th),k2=await ocrC(c2,WK);if(k2.c>k.c+3){k=k2;var e2=await ocrC(c2,WE);if(e2.c>e.c)e=e2;}if(k.c>=80)break;}
-  }
-  var row={name:'',spec:'',unit:'',qty:'',note:'',alt:clean(e.t),raw:clean(k.t),conf:Math.round(k.c),cells:{},
+  if(ink(G,NC.x+4,R.y+3,Math.max(1,NC.w-8),Math.max(1,R.h-6))>.22)return null; // 그림 칸
+  var rt=await readText(P,NC.x,R.y,NC.w,R.h),k={t:rt.t,c:rt.c};
+  if(rt.c<45&&!/[가-힣]{2,}/.test(rt.t))return null; // 글자 아님(그림·얼룩)
+  var row={name:'',spec:'',unit:'',qty:'',note:'',alt:rt.alt,raw:rt.raw,conf:Math.round(k.c),cells:{},
     box:{x:cells[0].x,y:R.y,w:cells[cells.length-1].x+cells[cells.length-1].w-cells[0].x,h:R.h}};
   var ns=splitNameSpec(k.t);row.name=ns.name;row.spec=ns.spec;
-  if(/^[\s\d\W]*$/.test(row.name)&&!row.spec)return null;
+  if(!/[가-힣A-Za-z]/.test(row.name+row.spec))return null;
   // 나머지 칸 글자 (칸 종류는 fillCols 에서 정함)
   for(var i=0;i<cells.length;i++){if(i===ni)continue;var C=cells[i],key=idx[i]>=0?'h'+idx[i]:'p'+i;
     if(ink(G,C.x+4,R.y+3,Math.max(1,C.w-8),Math.max(1,R.h-6))<.004){row.cells[key]={t:'',C:C,y:R.y,h:R.h};continue;}
-    var o=await ocrC(cellCanvas(P.cv,C.x,R.y,C.w,R.h),WK,7);row.cells[key]={t:clean(o.t),C:C,y:R.y,h:R.h,left:i<ni};}
+    var o=await ocrC(cellCanvas(P.cv,C.x,R.y,C.w,R.h),WK,7);row.cells[key]={t:fixText(clean(o.t)),C:C,y:R.y,h:R.h,left:i<ni};}
   return row;
 }
 /* 한글로 읽은 규격이 깨졌고 영문 읽기에 형번(DLR-NC40 등)이 있으면 영문 쪽 규격을 씀 */
@@ -685,7 +791,7 @@ function fixSpec(r){var a=r.alt||'';if(!a)return;var m=a.match(/[\(\[]?\s*[A-Z]{
   var s=r.spec||'',bad=!/[A-Z]{2,}/.test(s)||/[~#ㄱ-ㅎ]/.test(s);if(!bad)return;r.specRaw=s;r.spec=m[0].replace(/^[\(\[]\s*/,'').replace(/[\)\]]\s*$/,'').trim();}
 var UNIT_RE=/^(EA|E4|EΑ|개|SET|세트|M|KG|BOX|박스|매|본|롤|ROLL|장|PCS|조)$/i;
 async function fillCols(P,rows,cols){
-  if(!rows.length)return;
+  rows=rows.filter(function(r){return r.cells;});if(!rows.length)return;
   var keys={};rows.forEach(function(r){Object.keys(r.cells).forEach(function(k){keys[k]=keys[k]||[];keys[k].push(r.cells[k]);});});
   var kind={};
   Object.keys(keys).forEach(function(k){
@@ -703,10 +809,12 @@ async function fillCols(P,rows,cols){
   var sk=ks.find(function(k){return kind[k]==='spec';});
   var nk=ks.filter(function(k){return kind[k]==='note'||(kind[k]==='text'&&k!==sk);});
   for(var i=0;i<rows.length;i++){var r=rows[i];
-    if(qk&&r.cells[qk]&&r.cells[qk].t){var c=r.cells[qk];var q=await ocrC(cellCanvas(P.cv,c.C.x,c.y,c.C.w,c.h,2,64),WE,7,'0123456789,.'),q2=await ocrC(cellCanvas(P.cv,c.C.x,c.y,c.C.w,c.h,2,40),WE,7,'0123456789,.');var a1=parseQty(q.t),a2=parseQty(q2.t),a3=parseQty(c.t);r.qty=a1||a2||a3;var vs=[a1,a2,a3].filter(Boolean);if(vs.some(function(v){return v!==r.qty;})){r.qtyWarn=vs.filter(function(v,i){return vs.indexOf(v)===i;}).join(' / ');}}
+    if(qk&&r.cells[qk]&&r.cells[qk].t){var c=r.cells[qk];var rq=await readQty(P,c.C.x,c.y,c.C.w,c.h);r.qty=rq.q||parseQty(c.t);r.qtyWarn=rq.warn;if(rq.label)r.qtyLabel=rq.label;}
     if(uk&&r.cells[uk])r.unit=r.cells[uk].t.replace(/\s/g,'').toUpperCase().replace(/^E[A4Α]$/,'EA');
-    if(sk&&r.cells[sk]&&r.cells[sk].t){var sc=r.cells[sk];var se=await ocrC(cellCanvas(P.cv,sc.C.x,sc.y,sc.C.w,sc.h),WE);r.spec=(r.spec?r.spec+' ':'')+sc.t;r.alt=(r.alt?r.alt+' ':'')+clean(se.t);}
-    r.note=nk.map(function(k){return r.cells[k]&&r.cells[k].t;}).filter(Boolean).join(' / ');
+    if(sk&&r.cells[sk]&&r.cells[sk].t){var sc=r.cells[sk];var rs=await readText(P,sc.C.x,sc.y,sc.C.w,sc.h);r.spec=(r.spec?r.spec+' ':'')+(rs.t||sc.t);r.alt=(r.alt?r.alt+' ':'')+rs.alt;}
+    if(sk==null)nk.forEach(function(k){});
+    for(var nki=0;nki<nk.length;nki++){var ck=r.cells[nk[nki]];if(ck&&ck.t){var rn=await readText(P,ck.C.x,ck.y,ck.C.w,ck.h);if(rn.t)ck.t=rn.t;}}
+    r.note=(r.qtyLabel?r.qtyLabel+' ':'')+nk.map(function(k){return r.cells[k]&&r.cells[k].t;}).filter(Boolean).join(' / ');r.note=r.note.trim();
     if(!r.unit&&r.qty)r.unit='EA';
     fixSpec(r);
     delete r.cells;
@@ -717,18 +825,22 @@ async function readLines(P,pi,x,y,w,h,area){
   var c=document.createElement('canvas'),sc=w<1200?Math.min(3,1600/w):1;c.width=Math.round(w*sc);c.height=Math.round(h*sc);
   var cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(P.cv,x,y,w,h,0,0,c.width,c.height);
   await WK.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
-  var r=await WK.recognize(c),n=0;
-  (r.data.lines||[]).forEach(function(L){
-    var t=clean(L.text);if(t.length<3||!/[가-힣A-Za-z]/.test(t))return;
-    if(/발주서|주문서|TEL|FAX|전화|팩스|주소|귀사|아래와|담당|E-?MAIL|합계|TO\s*:|제\s*목/i.test(t))return;
+  var r=await WK.recognize(c),n=0,LS=r.data.lines||[];
+  for(var li=0;li<LS.length;li++){var L=LS[li];
+    var t=clean(L.text);
+    // 글줄마다 다시 여러 크기로 읽어 더 그럴듯하면 바꿈
+    if(t.length>=3&&/[가-힣]/.test(t)&&(L.confidence||0)<75){var bb=L.bbox,ry=await readText(P,Math.max(0,Math.round(x+bb.x0/sc-4)),Math.max(0,Math.round(y+bb.y0/sc-4)),Math.round((bb.x1-bb.x0)/sc+8),Math.round((bb.y1-bb.y0)/sc+8),{psm:7,pad:0});
+      var qa=/\d[\d,]*\s*(EA|개|SET|매|본|BOX|롤|KG)?\s*$/i;if(ry.t&&judge(ry.raw||ry.t,ry.c)>judge(t,L.confidence||0)+5&&!(qa.test(t)&&!qa.test(ry.t)))t=ry.t;}
+    t=fixText(t);if(t.length<3||!/[가-힣A-Za-z]/.test(t))continue;
+    if(/발주서|주문서|TEL|FAX|전화|팩스|주소|귀사|아래와|담당|E-?MAIL|합계|TO\s*:|제\s*목/i.test(t))continue;
     var m=t.match(/(\d[\d,]*)\s*(EA|개|SET|매|본|BOX|롤|M|KG)?\s*$/i),qty='',unit='';
     if(m&&m.index>2){qty=parseQty(m[1]);unit=(m[2]||'').toUpperCase();t=t.slice(0,m.index).trim();}
     t=t.replace(/^\d{1,3}\s*[\.\)]\s*/,'');
-    if(!qty&&!(area&&/[가-힣]{2}/.test(t)))return;
+    if(!qty&&!(area&&/[가-힣]{2}/.test(t)))continue;
     var ns=splitNameSpec(t),b=L.bbox;
     ROWS.push({page:pi,name:ns.name,spec:ns.spec,unit:unit,qty:qty,note:'',alt:'',raw:t,conf:Math.round(L.confidence||0),lineMode:1,
       box:{x:x+b.x0/sc,y:y+b.y0/sc,w:(b.x1-b.x0)/sc,h:(b.y1-b.y0)/sc}});n++;
-  });
+  }
   return n;
 }
 /* PDF 글자 층 그대로 */
@@ -797,7 +909,7 @@ function render(){
   if(ROWS.length){var ok=ROWS.filter(function(r){return r.sel&&r.sel.s>=.8;}).length,mid=ROWS.filter(function(r){return r.sel&&r.sel.s>=.55&&r.sel.s<.8;}).length;info.push('품목 <b>'+ROWS.length+'</b>줄 · 확실 <b style="color:#16a34a">'+ok+'</b> · 확인 필요 <b style="color:#d97706">'+(ROWS.length-ok)+'</b>');}
   $('#info').innerHTML=info.map(function(s){return '<span>'+s+'</span>';}).join('');
   if(!ROWS.length){$('#tblWrap').innerHTML='<div class="empty">'+(PAGES.length?'읽은 품목 없음 → «▭ 영역 읽기»로 품목 부분을 끌어서 고르거나 «＋ 줄 추가»':'주문서를 열면 품목을 읽어 단가표·출고 품목과 맞춰 보여줌')+'</div>';return;}
-  var h='<table><colgroup><col style="width:28px"><col style="width:30px"><col style="width:12%"><col style="width:11%"><col style="width:46px"><col style="width:66px"><col style="width:6%"><col style="width:88px"><col style="width:14%"><col><col style="width:74px"><col style="width:46px"><col style="width:86px"></colgroup><thead><tr><th></th><th>#</th><th>주문 품목 (읽은 글자)</th><th>주문 규격</th><th>단위</th><th>수량</th><th class="grpL">비고</th><th>매칭 품번</th><th>품명</th><th>규격</th><th style="text-align:right">단가</th><th>일치</th><th></th></tr></thead><tbody>';
+  var h='<table><colgroup><col style="width:28px"><col style="width:30px"><col style="width:16%"><col style="width:9%"><col style="width:46px"><col style="width:66px"><col style="width:6%"><col style="width:88px"><col style="width:14%"><col><col style="width:74px"><col style="width:46px"><col style="width:86px"></colgroup><thead><tr><th></th><th>#</th><th>주문 품목 (읽은 글자)</th><th>주문 규격</th><th>단위</th><th>수량</th><th class="grpL">비고</th><th>매칭 품번</th><th>품명</th><th>규격</th><th style="text-align:right">단가</th><th>일치</th><th></th></tr></thead><tbody>';
   ROWS.forEach(function(r,i){
     var s=r.sel,e=s&&s.e,rc=custOf(r),pr=priceOf(e,rc);
     h+='<tr data-i="'+i+'"><td style="padding:0;text-align:center"><button class="del" data-d="'+i+'" title="줄 지우기">✕</button></td><td class="no" title="원본 위치 보기">'+(i+1)+'</td>'
