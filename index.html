@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1912';
+<script>window.APP_BUILD='v1913';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -66724,6 +66724,10 @@ html.crmOnlyV1831 body>header,html.crmOnlyV1831 body>.wrap{display:none!importan
 /* v1888 : 금액 원 단위 전체 표시 → 카드 아래 설명 줄이 잘리지 않게 줄바꿈 */
 #crmV1831 .kpi .ft{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45}
 #crmV1831 .kv .s{white-space:normal;line-height:1.45}
+/* v1913 : 상세 창 지역 → 지도 */
+#crmV1831 .bg.rgLink{cursor:pointer;background:#eef2ff;color:#3730a3}
+#crmV1831 .bg.rgLink:hover{background:#c7d2fe}
+#crmV1831 .rgp-l a.rgFoc{background:#fef3c7;box-shadow:inset 3px 0 0 #f59e0b}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -67321,11 +67325,26 @@ function rgMount(m){
       MAPS.mk[i]=mk; });
     if(MAPS.view&&MAPS.view.k===(S.rgK||'')+'|'+(S.rgQ||''))mp.setView(MAPS.view.c,MAPS.view.z); else rgFit();
     if(S.rgQ&&R0.arr.length===1&&MAPS.mk[0])setTimeout(function(){ try{ MAPS.mk[0].openPopup(); }catch(_e){} },250);
+    if(S.rgFocus){ var fc=S.rgFocus; S.rgFocus=null; setTimeout(function(){ rgFocusRun(fc); },250); }
     mp.on('moveend',function(){ MAPS.view={k:(S.rgK||'')+'|'+(S.rgQ||''),c:mp.getCenter(),z:mp.getZoom()}; });
     el2.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('.rgpop [data-c]'); if(a){ e.preventDefault(); openCust(a.getAttribute('data-c'),'ov'); } });
     setTimeout(function(){ try{ mp.invalidateSize(); }catch(_e){} },120);
   });
 }
+/* v1913 : 거래처 상세 창 지역(📍) 누르면 → 지역 분포 지도에서 그 거래처 주소 위치로 이동·말풍선(그 거래처 맨 위·강조) */
+function rgFocus(c){ closeCust(true); S.rgK=''; S.rgQ=''; S.rgSel=null; MAPS.view=null; S.rgFocus=c; go('rg'); }
+function rgFocusRun(c){ var mp=MAPS.map, Lf=W.L; if(!mp||!Lf)return; var m=model(), o=m.list.filter(function(x){ return x.cust===c; })[0]; if(!o)return;
+  var i=-1; (MAPS.arr||[]).some(function(x,j){ if(x.list.some(function(y){ return y.cust===c; })){ i=j; return true; } return false; });
+  if(i>=0){ var x=MAPS.arr[i], mk=MAPS.mk[i]; S.rgSel={t:'sgg',k:x.k}; rgSelUpd();
+    $$('#crMapLs .rgi').forEach(function(e){ e.classList.toggle('on',+e.getAttribute('data-rgi')===i); }); var it=$('#crMapLs .rgi[data-rgi="'+i+'"]'); if(it){ try{ it.scrollIntoView({block:'nearest'}); }catch(_e){} }
+    var x2=Object.assign({},x,{list:[o].concat(x.list.filter(function(y){ return y.cust!==c; }))});
+    mk.setPopupContent(rgPopup(x2)); mk.once('popupclose',function(){ try{ mk.setPopupContent(rgPopup(x)); }catch(_e){} });
+    mp.flyTo(x.p,Math.max(mp.getZoom(),x.ap?9:11),{duration:.6}); setTimeout(function(){ try{ mk.openPopup(); var a=D.querySelector('#crMap .rgpop a[data-c]'); if(a)a.classList.add('rgFoc'); }catch(_e){} },700); return; }
+  /* 올해 매출이 없어 지도 원에 없는 거래처 — 그 자리에 따로 표시 */
+  var g=geoOf(o); if(!g){ toast('주소 없음 · 기본정보 탭에서 주소 입력하면 지도에 나옴'); return; }
+  var one={k:g.k,p:g.p,ap:g.ap,kw:KW[o.sido]||'미입력',n:1,cy:o.cy,pyY:o.pyY,od:o.od,list:[o]};
+  var mk1=Lf.circleMarker(g.p,{radius:9,color:'#dc2626',weight:2,fillColor:'#dc2626',fillOpacity:.35}).addTo(mp).bindPopup(rgPopup(one),{maxWidth:380,minWidth:280});
+  mp.flyTo(g.p,Math.max(mp.getZoom(),g.ap?9:11),{duration:.6}); setTimeout(function(){ try{ mk1.openPopup(); var a=D.querySelector('#crMap .rgpop a[data-c]'); if(a)a.classList.add('rgFoc'); }catch(_e){} },700); }
 function rgFit(){ var mp=MAPS.map; if(!mp)return; try{ mp.invalidateSize(); }catch(_e){} var pts=(MAPS.arr||[]).map(function(x){ return x.p; }); if(!pts.length){ mp.setView([36.35,127.8],7); return; } if(pts.length===1){ mp.setView(pts[0],10); return; } mp.fitBounds(W.L.latLngBounds(pts).pad(0.06)); }
 function rgAct(i,fly){ var mk=MAPS.mk&&MAPS.mk[i], x=MAPS.arr&&MAPS.arr[i]; if(!mk||!x)return;
   S.rgSel={t:'sgg',k:x.k}; rgSelUpd();
@@ -67468,7 +67487,7 @@ function drawDrawer(){
   var dr=$('#crDr'); if(!dr||!S.cust)return; var m=model(), o=m.by[S.cust]&&m.list.filter(function(x){ return x.cust===S.cust; })[0];
   if(!o){ dr.innerHTML='<div class="dr-hd"><div class="dr-t"><h2>'+esc(S.cust)+'</h2><span class="sp"></span><button class="dr-x" data-x>✕</button></div></div><div class="dr-bd empty">매출 자료 없음</div>'; return; }
   var bdS=(function(){ var b=dr.querySelector('.dr-bd'); return b?b.scrollTop:0; })(), same=dr.getAttribute('data-c')===o.cust&&dr.getAttribute('data-t')===S.dtab;
-  var tags='<span class="bg s-'+o.status+'">'+o.status+'</span>'+(o.grade?'<span class="bg cr-'+esc(o.cat)+grCls(o)+'">신용 '+esc(o.grade)+(o.cat?' · '+esc(o.cat):'')+'</span>':'')+o.cls.map(function(x){ return '<span class="bg">'+esc(x)+'</span>'; }).join('')+(o.sido?'<span class="bg">'+esc(o.sido)+'</span>':'')+(o.ex?'<span class="bg">제외업체</span>':'')+(o.quit?'<span class="bg crRed" title="'+(o.quitAuto?'미수관리 신용상태 거래중지 → 자동':esc((o.quitBy.by||'')+' '+(o.quitBy.at?ymd(new Date(o.quitBy.at)):'')))+'">⏹ 거래 종료 · '+esc(o.quit)+'</span>':'');
+  var tags='<span class="bg s-'+o.status+'">'+o.status+'</span>'+(o.grade?'<span class="bg cr-'+esc(o.cat)+grCls(o)+'">신용 '+esc(o.grade)+(o.cat?' · '+esc(o.cat):'')+'</span>':'')+o.cls.map(function(x){ return '<span class="bg">'+esc(x)+'</span>'; }).join('')+(o.sido||o.addr?'<span class="bg rgLink" data-rgfocus="'+esc(o.cust)+'" title="지역 분포 지도에서 이 거래처 주소 보기">📍 '+esc(o.sido||'지도')+'</span>':'')+(o.ex?'<span class="bg">제외업체</span>':'')+(o.quit?'<span class="bg crRed" title="'+(o.quitAuto?'미수관리 신용상태 거래중지 → 자동':esc((o.quitBy.by||'')+' '+(o.quitBy.at?ymd(new Date(o.quitBy.at)):'')))+'">⏹ 거래 종료 · '+esc(o.quit)+'</span>':'');
   var qb=o.quit?'<button class="btn sm" data-qt="off" title="홈 장기 미거래·매출 감소 목록에 다시 표시">↩ 장기 미거래에 다시 표시</button>'
    :(S.qtMenu===o.cust?'<span class="qtm"><span class="muted">사유</span>'+['폐업','거래중지','휴업','기타'].map(function(r){ return '<button class="btn sm" data-qt="set:'+r+'">'+r+'</button>'; }).join('')+'<button class="btn sm" data-qt="x">취소</button></span>'
    :'<button class="btn sm" data-qt="menu" title="폐업·거래중지 등 · 홈 장기 미거래·매출 감소 목록에서 뺌 (목표·매출 집계는 그대로)">⏹ 장기 미거래에서 빼기</button>');
@@ -67565,6 +67584,7 @@ function drawerClick(e){
     else { var r=a.slice(4); oq.crmQ={on:1,r:r,by:me(),at:Date.now()}; persist('고객관리',c+' 거래 종료('+r+') · 장기 미거래에서 뺌'); toast('장기 미거래에서 뺌 · '+r); }
     S.qtMenu=''; drawDrawer(); render._keep=true; render(); return; }
   if(t.closest('[data-ptgo]')){ drGoPt(); return; }
+  var rgf=t.closest('[data-rgfocus]'); if(rgf){ rgFocus(rgf.getAttribute('data-rgfocus')); return; }
   var dt=t.closest('[data-dt]'); if(dt){ S.dtab=dt.getAttribute('data-dt'); drawDrawer(); var b=$('#crDr .dr-bd'); if(b)b.scrollTop=0; return; }
   if(t.closest('[data-padd]')){ var o=ciE(c); o.contacts.push({n:'',pos:'',dept:'',p:'',email:'',m:''}); drawDrawer(); var ins=$$('#crDr tr[data-pr="c"]'); var last=ins[ins.length-1]; if(last){ var i0=last.querySelector('input'); if(i0)i0.focus(); } return; }
   if(t.closest('[data-pdel]')){ var tr=t.closest('tr'), i=+tr.getAttribute('data-pi'), o2=ciE(c), p=o2.contacts[i]||{}; if(p.n&&!confirm((p.n||'')+' 담당자를 지울까요?'))return; o2.contacts.splice(i,1); persist('담당정보',c+' 담당자 삭제'); drawDrawer(); drBody(); return; }
