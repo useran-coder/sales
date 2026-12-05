@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1905';
+<script>window.APP_BUILD='v1906';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -10031,12 +10031,22 @@ function priceTable(){
           +'<div class="sub2" style="line-height:1.3">'+esc(String(b.d||'').slice(2))
           +(mg!=null?(' · 마진 <b style="color:'+(mg>=0?'#15803d':'#dc2626')+'">'+mg.toFixed(0)+'%</b>'):'')+'</div></span>';
       },sortVal:o=>{ const b=_buyWantV1044(o)?_buyOfV1044(o):null; return b?b.p:-1; }};
+    /* v1906 : 매입가 왼쪽에 «포장수량» — 단가표 포장단위(v1901)와 같은 값(pkGetV1901, 수정값 동기화 포함) */
+    const _pkOfV1906=o=>{ try{ return (typeof window.pkGetV1901==='function')?window.pkGetV1901(o.code):null; }catch(_e){ return null; } };
+    const _pkNumV1906=v=>{ const n=+String(v==null?'':v).replace(/,/g,''); return (isFinite(n)&&n>0)?n:0; };
+    const pkqCol={k:'pkqV1906',t:'포장수량',cell:o=>{
+        const k=_pkOfV1906(o); const n=k?_pkNumV1906(k.q):0;
+        if(!n)return '<span class="sub2" title="포장수량 미등록 — 단가표 만들기 «포장단위»에서 입력">-</span>';
+        return '<span class="pkqV1906" title="'+esc('포장수량 '+won(n)+' '+(k.u||'EA')+(k.ed?(' · 수정'+(k.by?' '+k.by:'')):''))+'"><b>'+won(n)+'</b> <span class="sub2">'+esc(k.u||'EA')+'</span></span>';
+      },sortVal:o=>{ const k=_pkOfV1906(o); return k?_pkNumV1906(k.q):-1; }};
     const baseCols=[
+      pkqCol,
       buyCol,
       {k:'max',t:'최고단가',cell:o=>`<span title="${esc(o.maxC||'')}"><b style="color:var(--red)">${won(o.max)}</b>${o.maxC?` <span class="sub2">${esc(o.maxC.length>10?o.maxC.slice(0,9)+'…':o.maxC)}</span>`:''}</span>`,sortVal:o=>o.max},
       {k:'min',t:'최저단가',cell:o=>`<span title="${esc(o.minC||'')}"><b style="color:#2563eb">${won(o.min)}</b>${o.minC?` <span class="sub2">${esc(o.minC.length>10?o.minC.slice(0,9)+'…':o.minC)}</span>`:''}</span>`,sortVal:o=>o.min},
       {k:'mode',t:'평균단가(최빈)',cell:o=>`<b>${won(o.mode)}</b> <span class="sub2">${o.modeCnt}회</span>`,sortVal:o=>o.mode} ];
     const chgCols=[
+      pkqCol,
       buyCol,
       {k:'firstP',t:'기간 첫단가',cell:o=>o.firstP?`<span title="${o.firstD?fmtD(o.firstD):''}">${won(Math.round(o.firstP))}${o.firstD?` <span class="sub2">${fmtD(o.firstD)}</span>`:''}</span>`:'<span class="sub2">-</span>',sortVal:o=>o.firstP},
       {k:'lastP',t:'기간 끝단가',cell:o=>o.lastP?`<span title="${o.lastD?fmtD(o.lastD):''}"><b>${won(Math.round(o.lastP))}</b>${o.lastD?` <span class="sub2">${fmtD(o.lastD)}</span>`:''}</span>`:'<span class="sub2">-</span>',sortVal:o=>o.lastP},
