@@ -160,6 +160,10 @@ td.nomt{color:#cbd5e1}
 #pop .ph{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
 #pop .ph input{flex:1;height:32px;border:1px solid #cbd5e1;border-radius:7px;padding:0 10px}
 #pop .pl{overflow:auto}
+#pop .pdrag{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:#1e3a5f;color:#fff;border-radius:10px 10px 0 0;cursor:move;user-select:none;font-size:12px;font-weight:800}
+#pop .pdrag small{font-weight:400;opacity:.75;font-size:11px}
+#pop.drag{opacity:.92}
+#pop .phd{display:grid;grid-template-columns:118px 1fr 64px 56px;gap:8px;padding:5px 12px;background:#f1f5f9;border-bottom:1px solid var(--line);font-size:11px;font-weight:800;color:#475569}
 #pop .it{display:grid;grid-template-columns:118px 1fr 64px 56px;gap:8px;padding:7px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer;align-items:center}
 #pop .it:hover,#pop .it.k{background:#eff6ff}
 #pop .it.cur{background:#ecfdf5}
@@ -221,7 +225,7 @@ td.nomt{color:#cbd5e1}
     </div>
   </section>
 </main>
-<div id="pop"><div class="ph"><input id="popQ" placeholder="품번·품명·규격 검색"><button class="btn" id="popX">닫기</button></div><div class="q" id="popInfo"></div><div class="pl" id="popL"></div></div>
+<div id="pop"><div class="pdrag" id="popDrag" title="끌어서 옮기기 (두 번 누르면 원래 자리)"><span>⠿ 후보 고르기</span><small>끌어서 옮기기</small></div><div class="ph"><input id="popQ" placeholder="품번·품명·규격 검색"><button class="btn" id="popX">닫기</button></div><div class="q" id="popInfo"></div><div class="phd"><span>품번 · 출고</span><span>품명 · 규격</span><span style="text-align:right">단가</span><span style="text-align:right" title="읽은 글자와 이 품목이 얼마나 같은지 (100점 만점)">일치 점수</span></div><div class="pl" id="popL"></div></div>
 <div id="gate"><img src="ocr/ci.png" alt=""><div class="m" id="gateM">로그인 필요</div><div class="s" id="gateS"></div></div>
 <div id="toast"></div>
 
@@ -233,7 +237,7 @@ td.nomt{color:#cbd5e1}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v11';
+var VER='od-v12';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -1054,7 +1058,7 @@ function render(){
     if(e){h+='<td><span class="mcode" title="눌러서 품번 복사">'+esc(e.code||'-')+'</span>'+(s.l?'<span class="lrn">기억</span>':'')+'</td>'
       +'<td><div class="mname" title="'+esc(e.name)+'">'+esc(e.name)+'</div><div class="msub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(packOf(e)?'포장 '+esc(packOf(e))+' · ':'')+'출고 '+fmt(e.n)+'회'+(e.custs[rc]?' <span class="cub">이 업체 '+e.custs[rc].n+'회</span>':(rc?' · <span style="color:#d97706">이 업체 출고 없음</span>':''))+(e.src==='단가표'&&!e.n?' · 단가표에만 있음':'')+'</div></td><td><div class="mspec" title="'+esc(e.spec)+'">'+esc(e.spec||'-')+'</div></td>'
       +'<td class="pr">'+(pr?fmt(pr.p)+'<small>'+esc(pr.src)+'</small>':'<span style="color:#cbd5e1">-</span>')+'</td>'
-      +'<td><span class="sc '+scCls(s.s)+'">'+Math.round(s.s*100)+'</span></td>';}
+      +'<td><span class="sc '+scCls(s.s)+'" title="일치 점수 '+Math.round(s.s*100)+'점: 읽은 글자와 이 품목이 얼마나 같은지(100점 만점, 이 업체 출고·단가표 있으면 가산)">'+Math.round(s.s*100)+'</span></td>';}
     else h+='<td colspan="5" class="nomt"></td>'; // 비슷한 품목 없음 → 비워 둠(후보·더보기에서 고름)
     h+='<td><button class="cbtn" data-c="'+i+'">후보 '+(r.cands?r.cands.length:0)+' ▾</button></td></tr>';
   });});
@@ -1082,8 +1086,9 @@ var popRow=-1,popK=-1;
 function openPop(i,anchor){
   popRow=i;popAll=false;var r=ROWS[i],p=$('#pop');p.style.display='flex';
   var rc=anchor.getBoundingClientRect(),w=Math.min(640,innerWidth*.96);
-  p.style.left=Math.max(8,Math.min(innerWidth-w-8,rc.right-w))+'px';
-  var top=rc.bottom+6;if(top+innerHeight*.5>innerHeight)top=Math.max(8,rc.top-Math.min(innerHeight*.7,520)-6);p.style.top=top+'px';
+  if(POPPOS){p.style.left=Math.max(0,Math.min(innerWidth-120,POPPOS.x))+'px';p.style.top=Math.max(0,Math.min(innerHeight-60,POPPOS.y))+'px';}
+  else{p.style.left=Math.max(8,Math.min(innerWidth-w-8,rc.right-w))+'px';
+  var top=rc.bottom+6;if(top+innerHeight*.5>innerHeight)top=Math.max(8,rc.top-Math.min(innerHeight*.7,520)-6);p.style.top=top+'px';}
   $('#popQ').value='';$('#popInfo').innerHTML='주문 글자: <b>'+esc((r.name+' '+r.spec).trim())+'</b>'+(r.alt?' · 영문 읽기: '+esc(r.alt):'')+(custOf(r)?' · <span id="popMode"></span>':'')+' · 고르면 이 PC에 기억';
   popList();setTimeout(function(){$('#popQ').focus();},0);
 }
@@ -1097,7 +1102,7 @@ function popList(){
   if(cust){var mk=function(a){return a.e.custs[cust]?0:1;};list=list.map(function(a,i){return [a,i];}).sort(function(x,y){return mk(x[0])-mk(y[0])||x[1]-y[1];}).map(function(x){return x[0];});} // 이 업체 출고 품목 맨 위
   popK=-1;
   $('#popL').innerHTML=list.length?list.map(function(a,k){var e=a.e,pr=priceOf(e,cust),cu=e.custs[cust];
-    return '<div class="it'+(r.sel&&r.sel.e===e?' cur':'')+'" data-k="'+k+'"><div><div class="c">'+esc(e.code||'(품번 없음)')+'</div><div class="s">출고 '+fmt(e.n)+'회'+(cu?' <span class="cub">이 업체 '+cu.n+'회</span>':'')+'</div></div><div><b>'+esc(e.name)+'</b> <span style="color:#475569">'+esc(e.spec)+'</span>'+(packOf(e)?'<div class="s">포장 '+esc(packOf(e))+'</div>':'')+'</div><div style="text-align:right;font-weight:700">'+(pr?fmt(pr.p):'')+'</div><div style="text-align:right"><span class="sc '+scCls(a.s)+'">'+Math.round(a.s*100)+'</span></div></div>';}).join(''):'<div class="empty">'+(cust&&!popAll?esc(cust)+' 출고 품목 중 비슷한 것 없음 · 아래 더보기 또는 위 칸에 검색':'후보 없음 · 위 칸에 품번·품명으로 검색')+'</div>';
+    return '<div class="it'+(r.sel&&r.sel.e===e?' cur':'')+'" data-k="'+k+'"><div><div class="c">'+esc(e.code||'(품번 없음)')+'</div><div class="s">출고 '+fmt(e.n)+'회'+(cu?' <span class="cub">이 업체 '+cu.n+'회</span>':'')+'</div></div><div><b>'+esc(e.name)+'</b> <span style="color:#475569">'+esc(e.spec)+'</span>'+(packOf(e)?'<div class="s">포장 '+esc(packOf(e))+'</div>':'')+'</div><div style="text-align:right;font-weight:700">'+(pr?fmt(pr.p):'')+'</div><div style="text-align:right"><span class="sc '+scCls(a.s)+'" title="일치 점수 '+Math.round(a.s*100)+'점 (100점 만점)">'+Math.round(a.s*100)+'</span></div></div>';}).join(''):'<div class="empty">'+(cust&&!popAll?esc(cust)+' 출고 품목 중 비슷한 것 없음 · 아래 더보기 또는 위 칸에 검색':'후보 없음 · 위 칸에 품번·품명으로 검색')+'</div>';
   if(!popAll&&full>list.length)$('#popL').innerHTML+='<button type="button" class="pmore" id="popMore">더보기 · 이 품목 전체 후보 '+fmt(full)+'개 (모든 업체)</button>';
   else if(popAll&&cust)$('#popL').innerHTML+='<button type="button" class="pmore" id="popLess">'+esc(cust)+' 출고 품목만 보기</button>';
   $('#popL')._list=list;
@@ -1113,6 +1118,14 @@ $('#popQ').addEventListener('keydown',function(ev){var its=document.querySelecto
   else if(ev.key==='Enter'){ev.preventDefault();pickCand(popK<0?0:popK);}
   else if(ev.key==='Escape')closePop();});
 $('#popX').onclick=closePop;
+/* 후보 창 끌어서 옮기기: 옮긴 자리는 다음에 열 때도 그대로(이 PC), 위 막대 두 번 누르면 원래(버튼 옆) 자리 */
+var POPPOS=null;try{POPPOS=JSON.parse(localStorage.getItem('orderPopPosV1')||'null');}catch(e){}
+(function(){var d=null,bar=$('#popDrag'),p=$('#pop');
+  bar.addEventListener('pointerdown',function(ev){if(ev.button)return;ev.preventDefault();var r=p.getBoundingClientRect();d={dx:ev.clientX-r.left,dy:ev.clientY-r.top};bar.setPointerCapture(ev.pointerId);p.classList.add('drag');});
+  bar.addEventListener('pointermove',function(ev){if(!d)return;var x=Math.max(0,Math.min(innerWidth-120,ev.clientX-d.dx)),y=Math.max(0,Math.min(innerHeight-40,ev.clientY-d.dy));p.style.left=x+'px';p.style.top=y+'px';});
+  bar.addEventListener('pointerup',function(){if(!d)return;d=null;p.classList.remove('drag');POPPOS={x:parseFloat(p.style.left),y:parseFloat(p.style.top)};try{localStorage.setItem('orderPopPosV1',JSON.stringify(POPPOS));}catch(e){}});
+  bar.addEventListener('dblclick',function(){POPPOS=null;try{localStorage.removeItem('orderPopPosV1');}catch(e){}toast('후보 창 원래 자리로');if(popRow>=0){var b=document.querySelector('tr[data-i="'+popRow+'"] .cbtn');if(b){var k=popRow;openPop(k,b);}}});
+})();
 document.addEventListener('mousedown',function(ev){if($('#pop').style.display==='flex'&&!ev.target.closest('#pop')&&!ev.target.closest('.cbtn'))closePop();});
 
 /* ───────── 내보내기 ───────── */
