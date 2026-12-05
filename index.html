@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1907';
+<script>window.APP_BUILD='v1908';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -9899,16 +9899,17 @@ window.pphBindV1616=function(){ document.querySelectorAll('#result .pphMoreV1614
 /* v1610 : 거래단가 업체별 — «업체 표시 기준» (품목군 화면 pgmVendorRankBarHtml 과 같은 모양, 행·열 전환·매출 업체순 같은 겹치는 버튼은 뺌) */
 function prDispStV1610(k){ const pp=state.price||(state.price={}); const p=k==='prod'?(pp.pdisp&&typeof pp.pdisp==='object'?pp.pdisp:(pp.pdisp={})):pp; if(p.dispMode!=='share'&&p.dispMode!=='count')p.dispMode='share'; if(!p.dispDefV1613){ p.dispDefV1613=1; p.dispMode='share'; } /* v1613 : 비중 기준을 기본으로(전에 저장된 건수 기준도 한 번 비중으로) */ if(!(+p.dispTopN>=0))p.dispTopN=20; if(!(+p.dispTopPct>0))p.dispTopPct=80; return p; }
 function prDispPickV1610(arr,k){ const st=prDispStV1610(k), ranked=(arr||[]).slice().sort((a,b)=>(b.amt||0)-(a.amt||0)), tot=ranked.reduce((s,o)=>s+Math.max(0,o.amt||0),0); let sel=ranked;
-  if(st.dispMode==='share'&&tot>0){ const pct=Math.max(1,Math.min(100,+st.dispTopPct||80)); let sum=0,cut=ranked.length; for(let i=0;i<ranked.length;i++){ sum+=Math.max(0,ranked[i].amt||0); if(sum/tot*100>=pct){ cut=i+1; break; } } sel=ranked.slice(0,cut); }
+  if(st.dispMode==='share'&&tot>0&&+st.dispTopPct>=100){ sel=ranked; } /* v1908 : 비중 «전체» = 0원·반품 업체까지 모두 */
+  else if(st.dispMode==='share'&&tot>0){ const pct=Math.max(1,Math.min(100,+st.dispTopPct||80)); let sum=0,cut=ranked.length; for(let i=0;i<ranked.length;i++){ sum+=Math.max(0,ranked[i].amt||0); if(sum/tot*100>=pct){ cut=i+1; break; } } sel=ranked.slice(0,cut); }
   else if(st.dispMode==='count'&&+st.dispTopN>0){ sel=ranked.slice(0,Math.max(1,Math.min(5000,Math.round(+st.dispTopN)))); }
   const keys=new Set(sel.map(o=>o.key)), shown=sel.reduce((s,o)=>s+(o.amt||0),0), allAmt=ranked.reduce((s,o)=>s+(o.amt||0),0);
   return {view:(arr||[]).filter(o=>keys.has(o.key)),count:sel.length,totalCount:ranked.length,share:tot?Math.max(0,shown)/tot*100:0,shownAmt:shown,restCount:ranked.length-sel.length,restAmt:allAmt-shown,restShare:tot?Math.max(0,100-Math.max(0,shown)/tot*100):0}; }
-function prDispBarV1610(info,k){ const st=prDispStV1610(k), L=k==='prod'?'품목':'업체', U=k==='prod'?'건':'곳', cm=st.dispMode!=='share', topN=Math.round(+st.dispTopN)||0, topPct=Math.max(1,Math.min(100,+st.dispTopPct||80)), topOpts=[10,20,30,50,100], pctOpts=[90,80,70,60,50];
+function prDispBarV1610(info,k){ const st=prDispStV1610(k), L=k==='prod'?'품목':'업체', U=k==='prod'?'건':'곳', cm=st.dispMode!=='share', topN=Math.round(+st.dispTopN)||0, topPct=Math.max(1,Math.min(100,+st.dispTopPct||80)), topOpts=[10,20,30,50,100], pctOpts=[100,90,80,70,60,50];
   const tx=topN>0&&!topOpts.includes(topN)?`<option value="${topN}" selected>상위 ${topN}</option>`:'', px=pctOpts.includes(topPct)?'':`<option value="${topPct}" selected>상위 ${topPct}%</option>`;
   const rest=info.restCount>0?`<span style="font-size:10.5px;color:#b45309;font-weight:700" title="표시 기준에 들지 못해 표에 나오지 않는 항목">미표시 ${won(info.restCount)}${U} · ${won(Math.round(info.restAmt))}원 · 비중 ${info.restShare.toFixed(1)}%</span>`:`<span style="font-size:10.5px;color:#94a3b8;font-weight:600">미표시 없음 · 전체가 표시됨</span>`;
   return `<div class="wr-rankbar pgm-rankbar prDispV1610${k==='prod'?' prDispProdV1611':''}"><b style="color:#334155">${L} 표시 기준</b><button type="button" id="prDispShrV1610" class="wr-mode-btn ${!cm?'on':'off'}">비중 기준</button><button type="button" id="prDispCntV1610" class="wr-mode-btn ${cm?'on':'off'}">${L}표시 기준</button>`
-    +`<label class="wr-mode-field ${!cm?'on':'off'}">비중 <select id="prDispPctV1610">${pctOpts.map(v=>`<option value="${v}" ${v===topPct?'selected':''}>상위 ${v}%</option>`).join('')}${px}</select><input id="prDispPctCV1610" class="wr-pct-custom" type="number" min="1" max="100" step="1" value="${topPct}" title="매출 누적비중 직접 입력" placeholder="%"></label>`
-    +`<label class="wr-mode-field ${cm?'on':'off'}">건수 <select id="prDispTopNV1610">${topOpts.map(v=>`<option value="${v}" ${v===topN?'selected':''}>상위 ${v}</option>`).join('')}${tx}<option value="0" ${topN===0?'selected':''}>전체</option></select><input id="prDispTopCV1610" class="wr-top-custom" type="number" min="1" max="5000" step="1" value="${topN||''}" title="상위 ${L} 수 직접 입력" placeholder="건수"></label>`
+    +`<label class="wr-mode-field ${!cm?'on':'off'}">비중 <select id="prDispPctV1610">${pctOpts.map(v=>`<option value="${v}" ${v===topPct?'selected':''}>${v===100?'전체보기':'상위 '+v+'%'}</option>`).join('')}${px}</select><input id="prDispPctCV1610" class="wr-pct-custom" type="number" min="1" max="100" step="1" value="${topPct}" title="매출 누적비중 직접 입력" placeholder="%"></label>`
+    +`<label class="wr-mode-field ${cm?'on':'off'}">건수 <select id="prDispTopNV1610">${topOpts.map(v=>`<option value="${v}" ${v===topN?'selected':''}>상위 ${v}</option>`).join('')}${tx}<option value="0" ${topN===0?'selected':''}>전체보기</option></select><input id="prDispTopCV1610" class="wr-top-custom" type="number" min="1" max="5000" step="1" value="${topN||''}" title="상위 ${L} 수 직접 입력" placeholder="건수"></label>`
     +`<span class="wr-rankstat" style="display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.35"><span>표시 ${won(info.count)}${U} / 전체 ${won(info.totalCount)}${U} · 비중 ${info.share.toFixed(1)}%</span>${rest}</span></div>`; }
 function prDispBindV1610(k){ const st=prDispStV1610(k), $q=id=>document.getElementById(id), go=()=>{ try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} state._keepSearchOnce=true; priceTable(); };
   const a=$q('prDispCntV1610'), b=$q('prDispShrV1610'), n=$q('prDispTopNV1610'), nc=$q('prDispTopCV1610'), pc=$q('prDispPctV1610'), pcc=$q('prDispPctCV1610');
@@ -26327,13 +26328,14 @@ function cpSalesRank(){
   if(_cpRankCache&&_cpRankCache.n===CUR.length)return _cpRankCache;
   var ys=(typeof dataYears==='function')?dataYears():[];
   var CY=ys.length?ys[ys.length-1]:(new Date()).getFullYear(), PY=CY-1;
-  var cyT={},pyT={};
+  var cyT={},pyT={},lastD={};
   CUR.forEach(function(r){ var a=(typeof amtOf==='function')?amtOf(r):(r.total||0);
+   try{ if(r.d&&(+r.qty>0||!(+r.qty<0)&&a>0)){ var t=+r.d; if(!(lastD[r.cust]>=t))lastD[r.cust]=t; } }catch(_l){} /* v1908 : 마지막 출고일(반품 줄 제외) */
    if(+r.y===CY)cyT[r.cust]=(cyT[r.cust]||0)+a; else if(+r.y===PY)pyT[r.cust]=(pyT[r.cust]||0)+a; });
   var rcy={},rpy={};
   Object.keys(cyT).sort(function(a,b){return cyT[b]-cyT[a];}).forEach(function(c,i){rcy[c]=i+1;});
   Object.keys(pyT).sort(function(a,b){return pyT[b]-pyT[a];}).forEach(function(c,i){rpy[c]=i+1;});
-  _cpRankCache={n:CUR.length,CY:CY,PY:PY,cyT:cyT,pyT:pyT,rcy:rcy,rpy:rpy,nCy:Object.keys(cyT).length,nPy:Object.keys(pyT).length};
+  _cpRankCache={n:CUR.length,CY:CY,PY:PY,cyT:cyT,pyT:pyT,lastD:lastD,rcy:rcy,rpy:rpy,nCy:Object.keys(cyT).length,nPy:Object.keys(pyT).length};
   return _cpRankCache;
  }catch(_e){ return null; }
 }
@@ -26362,7 +26364,12 @@ function cpSalesRowHTML(cust){
   }else{
    mid='<div class="cp-m"><span class="cp-l">매출·순위</span><span class="cp-v" style="color:#94a3b8">매출자료를 불러오면 표시됩니다</span></div>';
   }
-  return '<div class="cp-row sales"><span class="cp-h2">💰 매출·순위·신용</span>'+mid+gradeChip+statChip+payChip+'</div>';
+  var lastChip='';
+  try{ var lt=R&&R.lastD?R.lastD[cust]:0; if(lt){ var ld=new Date(lt), td=new Date(); td.setHours(0,0,0,0); var l0=new Date(ld); l0.setHours(0,0,0,0);
+    var dd=Math.round((td-l0)/86400000), p2=function(n){return (n<10?'0':'')+n;};
+    var ds=ld.getFullYear()+'.'+p2(ld.getMonth()+1)+'.'+p2(ld.getDate()), ago=dd<=0?'오늘':(dd+'일 전'), lc=dd>90?'#dc2626':dd>30?'#d97706':'#0f766e';
+    lastChip='<span class="cp-g lastShipV1908" style="background:#f8fafc;border:1px solid #e2e8f0;color:#334155" title="이 업체 마지막 출고일(반품 제외)"><span class="r">마지막 출고</span>'+ds+' <small style="color:'+lc+';font-weight:800;margin-left:3px">'+ago+'</small></span>'; } }catch(_lc){}
+  return '<div class="cp-row sales"><span class="cp-h2">💰 매출·순위·신용</span>'+mid+gradeChip+statChip+payChip+lastChip+'</div>';
  }catch(_e){ return ''; }
 }
 
