@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1906';
+<script>window.APP_BUILD='v1907';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -10125,6 +10125,12 @@ function custPriceList(cust, rows, back, itemQ){
     {k:'name',t:'품명',cls:'l',cell:o=>esc(o.name||''),sortVal:o=>o.name},
     {k:'spec',t:'규격',cls:'l',cell:o=>esc(o.spec||'(규격없음)'),sortVal:o=>o.spec},
     {k:'lastPrice',t:'마지막 단가(원)',cell:o=>`<b style="color:var(--navy)">${won(Math.round(o.lastPrice))}</b>`,sortVal:o=>o.lastPrice},
+    /* v1907 : 매입단가 왼쪽 «포장수량» — 제품별 표(v1906)와 같은 값(pkGetV1901) */
+    {k:'pkqV1907',t:'포장수량',cell:o=>{ let k=null; try{ k=(typeof window.pkGetV1901==='function')?window.pkGetV1901(o.code):null; }catch(_e){}
+        const n=k?(+String(k.q==null?'':k.q).replace(/,/g,'')||0):0;
+        if(!(n>0))return '<span class="sub2" title="포장수량 미등록 — 단가표 만들기 «포장단위»에서 입력">-</span>';
+        return '<span class="pkqV1906" title="'+esc('포장수량 '+won(n)+' '+(k.u||'EA')+(k.ed?(' · 수정'+(k.by?' '+k.by:'')):''))+'"><b>'+won(n)+'</b> <span class="sub2">'+esc(k.u||'EA')+'</span></span>'; },
+      sortVal:o=>{ try{ const k=window.pkGetV1901&&window.pkGetV1901(o.code); const n=k?(+String(k.q==null?'':k.q).replace(/,/g,'')||0):0; return n>0?n:-1; }catch(_e){ return -1; } }},
     /* v1456 : 매입단가 = 매입분석 도구 품번별 최근 매입단가(state.prodBuyPrice, 단가표 «매입가»와 같은 값) · 작은 글씨 = 마진율((판매-매입)/판매) */
     {k:'buyP',t:'매입단가',cell:o=>{ const b=buyOfV1456(o); if(!b)return '<span class="sub2">-</span>'; const lp=+o.lastPrice||0, mg=lp>0?(lp-b.p)/lp*100:null;
         return `<span title="${esc(['매입처 '+(b.v||'-'),b.d?'매입일 '+b.d:'',mg!=null?'마진율 '+mg.toFixed(1)+'%':''].filter(Boolean).join(' · '))}"><b style="color:#7c3aed">${won(Math.round(b.p))}</b>${mg!=null?` <span class="sub2" style="color:${mg<0?'#dc2626':mg<10?'#d97706':'#059669'}">${mg.toFixed(1)}%</span>`:''}</span>`; },sortVal:o=>{ const b=buyOfV1456(o); return b?b.p:-1; }},
