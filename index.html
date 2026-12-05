@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1911';
+<script>window.APP_BUILD='v1912';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -61944,6 +61944,76 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest;
 },true);
 /* 렌더 직후 바로 옮겨 목록이 화면 아래에 잠깐 보였다 사라지지 않게 */
 var o=window.setPricingView; if(typeof o==='function'){ var w=function(){ var r=o.apply(this,arguments); sv(); upd(); return r; }; Object.keys(o).forEach(function(k){ try{ w[k]=o[k]; }catch(_e){} }); setPricingView=w; window.setPricingView=w; }
+})();
+</script>
+<style id="v1912-empty-saved-css">
+/* v1912 : 빈 단가표(처음·초기화 직후)일 때만 표 아래 «저장된 단가표» 목록 — 줄을 누르면 불러오기 */
+#emSvV1912{margin:14px 0 6px;background:#fff;border:1px solid #e3e8ef;border-radius:10px;padding:10px 12px}
+#emSvV1912 .hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+#emSvV1912 .hd b{font-size:14px;color:#1e3a5f;font-weight:800}
+#emSvV1912 .hd .cn{font-size:12px;color:#64748b}
+#emSvV1912 .hd input{margin-left:auto;height:30px;box-sizing:border-box;border:1px solid #d5dce5;border-radius:7px;padding:0 10px;font:inherit;font-size:12.5px;width:240px;max-width:100%}
+#emSvV1912 table{width:100%;border-collapse:collapse;font-size:13px}
+#emSvV1912 thead th{background:#eef2f7;color:#334155;font-weight:700;font-size:12px;padding:7px 10px;text-align:left;border-bottom:1px solid #d5dce5;white-space:nowrap}
+#emSvV1912 thead th.c{text-align:center} #emSvV1912 thead th.r,#emSvV1912 td.r{text-align:right}
+#emSvV1912 tbody td{padding:7px 10px;border-bottom:1px solid #eef1f5;color:#334155;white-space:nowrap}
+#emSvV1912 tbody tr{cursor:pointer}
+#emSvV1912 tbody tr:hover td{background:#f4f7fb}
+#emSvV1912 tbody tr:focus{outline:2px solid #3b82f6;outline-offset:-2px}
+#emSvV1912 td.n{color:#94a3b8;text-align:center;width:36px}
+#emSvV1912 td.t{font-weight:700;color:#0f172a;white-space:normal}
+#emSvV1912 td.c{text-align:center}
+#emSvV1912 .cu{font-size:11.5px;font-weight:600;color:#0f766e;background:#ccfbf1;border-radius:999px;padding:1px 8px}
+#emSvV1912 .bd{font-size:12px;font-weight:700;color:#1e3a5f;background:#eef2ff;border:1px solid #c7d2fe;border-radius:999px;padding:1px 9px}
+#emSvV1912 .op{font-size:12px;font-weight:700;color:#1d4ed8}
+#emSvV1912 tbody tr:hover .op{text-decoration:underline}
+#emSvV1912 .none{padding:14px;text-align:center;color:#94a3b8;font-size:12.5px}
+#emSvV1912 table th,#emSvV1912 table td{text-align:left!important}   /* 화면 공통 표 정렬 규칙(가운데)에 밀리지 않게 */
+#emSvV1912 table th.c,#emSvV1912 table td.c,#emSvV1912 table td.n{text-align:center!important}
+#emSvV1912 table th.r,#emSvV1912 table td.r{text-align:right!important}
+#emSvV1912 table{table-layout:auto}
+#emSvV1912 td.t{width:38%}
+</style>
+<script id="v1912-empty-saved">
+/* v1912 : 단가표 만들기 — 처음 아무것도 없을 때·초기화했을 때만 표 아래에 저장된 단가표 목록 표시, 줄을 누르면 그 단가표를 불러옴
+   - «비어 있음» = 제목·업체 없음 + 품명 넣은 줄 없음. 하나라도 넣으면 목록은 사라짐(오른쪽 «저장된 단가표» 창은 그대로)
+   - 불러오기는 오른쪽 창의 «불러오기»와 같은 함수(setLoadSetV1717)
+   - 값이 같으면 화면에 다시 쓰지 않음(v1685 주의 — 표 전체 재배치 방지) */
+(function(){
+function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function isEmpty(){ var d=state&&state.setDraft; if(!d)return true;
+  if(String(d.title||'').trim()||String(d.cust||'').trim())return false;
+  return !(d.items||[]).some(function(it){ return it&&String(it.name||'').trim(); }); }
+function onScreen(){ return state&&state.act==='pricemake'&&state.price&&state.price.mode==='set'&&document.querySelector('#result .setTblV1316'); }
+function rowsHtml(){ var L=state.priceSets||[]; if(!L.length)return '<div class="none">저장된 단가표 없음</div>';
+  return '<table><thead><tr><th class="c">#</th><th>단가표 제목</th><th>업체</th><th class="r">품목수</th><th class="c">기준일</th><th class="r">저장일 · 저장자</th><th class="c"></th></tr></thead><tbody>'
+    +L.map(function(x,i){ var n=(x.items||[]).filter(function(it){ return it&&it.name; }).length, sd=String(x.savedAt||'');
+      return '<tr tabindex="0" data-id="'+esc(x.id)+'" title="눌러서 이 단가표 열기"><td class="n">'+(i+1)+'</td><td class="t">'+esc(x.title||'(제목 없음)')+'</td><td>'+(x.cust?'<span class="cu">'+esc(x.cust)+'</span>':'<span style="color:#cbd5e1">-</span>')+'</td>'
+        +'<td class="r">'+n.toLocaleString('ko-KR')+'품목</td><td class="c">'+(x.baseDate?'<span class="bd">'+esc(x.baseDate)+'</span>':(sd?'<span style="color:#94a3b8">'+esc(sd.slice(0,10))+'</span>':'-'))+'</td>'
+        +'<td class="r" style="color:#64748b;font-size:12px">'+esc(sd)+(x.by?' · '+esc(x.by):'')+'</td><td class="c"><span class="op">열기</span></td></tr>'; }).join('')+'</tbody></table>'; }
+function sig(){ return (state.priceSets||[]).map(function(x){ return x.id+'|'+(x.title||'')+'|'+(x.cust||'')+'|'+(x.baseDate||'')+'|'+(x.savedAt||'')+'|'+((x.items||[]).length); }).join('\n'); }
+function filt(box){ var q=String((box.querySelector('.hd input')||{}).value||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  box.querySelectorAll('tbody tr').forEach(function(tr){ var t=tr.textContent.toLowerCase(); var h=q.length&&!q.every(function(w){ return t.indexOf(w)>=0; }); if((tr.style.display==='none')!==!!h)tr.style.display=h?'none':''; }); }
+function open(id){ var x=(state.priceSets||[]).find(function(s){ return String(s.id)===String(id); }); if(!x)return;
+  try{ if(window.setLoadSetV1717){ window.setLoadSetV1717(x); } }catch(_e){ console.warn('v1912 load',_e); } }
+function run(){ try{
+  var box=document.getElementById('emSvV1912'), tbl=onScreen();
+  if(!tbl||!isEmpty()){ if(box)box.remove(); return; }
+  var g=sig();
+  if(!box){ box=document.createElement('div'); box.id='emSvV1912';
+    box.innerHTML='<div class="hd"><b>저장된 단가표</b><span class="cn"></span><input type="search" placeholder="제목 · 업체 검색"></div><div class="ls"></div>';
+    box.querySelector('.hd input').addEventListener('input',function(){ filt(box); });
+    box.addEventListener('click',function(e){ var tr=e.target.closest&&e.target.closest('tbody tr[data-id]'); if(tr)open(tr.dataset.id); });
+    box.addEventListener('keydown',function(e){ var tr=e.target.closest&&e.target.closest('tbody tr[data-id]'); if(!tr)return;
+      if(e.key==='Enter'){ e.preventDefault(); open(tr.dataset.id); }
+      else if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); var n=tr; do{ n=e.key==='ArrowDown'?n.nextElementSibling:n.previousElementSibling; }while(n&&n.style.display==='none'); if(n)n.focus(); } });
+  }
+  var after=tbl.closest('.tablewrap')||tbl; if(box.previousElementSibling!==after||box.parentNode!==after.parentNode)after.parentNode.insertBefore(box,after.nextSibling);
+  if(box.dataset.sig!==g){ box.dataset.sig=g; box.querySelector('.ls').innerHTML=rowsHtml(); box.querySelector('.cn').textContent=(state.priceSets||[]).length+'개 · 줄을 누르면 열림'; filt(box); }
+}catch(_e){} }
+window.emSvRunV1912=run;
+var o=window.setPricingView; if(typeof o==='function'){ var w=function(){ var r=o.apply(this,arguments); run(); return r; }; Object.keys(o).forEach(function(k){ try{ w[k]=o[k]; }catch(_e){} }); setPricingView=w; window.setPricingView=w; }
+setInterval(run,600);
 })();
 </script>
 <style id="v1473-pm-simple-css">
