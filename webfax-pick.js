@@ -1,4 +1,4 @@
-/* wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
+/* wfp-v4 (날짜 줄 눌러 펼침) · wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
    → 서버에 ~q_<팩스번호> 요청 기록 → Aside 루틴(5분마다)이 그 PC로 받아 주문서 함에 올림.
    그림(파일)은 PC끼리 주고받지 않음. 읽고 고친 내용은 주문서 매칭이 서버로 동기화. */
 (function () {
@@ -129,6 +129,11 @@
     inject();
   }
   document.addEventListener('click', function (ev) {
+    var lb = ev.target.closest && !ev.target.closest('input') && ev.target.closest('#omDd label.r');
+    if (lb) { /* wfp-v4: 날짜 글자(체크칸 말고 줄) 눌러도 팩스 목록 펼침·접기 */
+      var ci = lb.querySelector('input[data-ds]'), dy = ci && ci.dataset.ds, I0 = dy && info(dy);
+      if (dy && /^\d{4}-\d\d-\d\d$/.test(dy) && (!I0 || I0.list.length)) { ev.preventDefault(); ev.stopPropagation(); OPEN[dy] = !OPEN[dy]; inject(); if (OPEN[dy]) refresh(false); return; }
+    }
     var b = ev.target.closest && ev.target.closest('#omDd .wfpB');
     if (b) { ev.preventDefault(); ev.stopPropagation(); var d = b.dataset.wb; OPEN[d] = !OPEN[d]; inject(); if (OPEN[d]) refresh(false); return; }
     var a = ev.target.closest && ev.target.closest('#omDd [data-wfa]');
@@ -219,5 +224,5 @@
     var o = rqGet(), L = local(); if (Object.keys(o).some(function (id) { return !L[o[id].k]; })) load(true).catch(function () {});
   }, 60000);
   window.wfpProg = prog; window.wfpTrack = track;
-  window.WFP_VER = 'wfp-v3';
+  window.WFP_VER = 'wfp-v4';
 })();
