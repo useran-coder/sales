@@ -474,6 +474,7 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
 #omDd .rc.bad{color:#b45309}
 #omDd .rc.bad b{color:#dc2626}
 #omDd .rcm{font-size:11px;color:#dc2626;padding:0 12px 6px 44px;line-height:1.5}
+#omDd .rcm a{color:#1d4ed8;font-weight:700}
 </style>
 </head>
 <body>
@@ -2316,7 +2317,7 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
       l=Math.min(l,pg);d=Math.min(d,pg-l);L+=l;D+=d;if(l+d<pg)miss.push(String(f.t||'').slice(0,5)+' '+(f.from&&f.from!=='-'?f.from:(f.num||'미상'))+' · '+(pg-l-d)+'장');});
     Object.keys(r.live).forEach(function(k){if(!wk[k])X+=nk(r.live[k]);});
     var M=(+r.wf.pg||0)-L-D,h='<div class="rc '+(M>0?'bad':'ok')+'" title="U+웹팩스 확인 '+esc(new Date(+r.wf.chk||+r.wf.at||0).toLocaleString('ko-KR'))+'">웹팩스 '+(r.wf.list||[]).length+'건 '+(+r.wf.pg||0)+'장 = 올림 '+L+(r.ex?'(제외 '+r.ex+')':'')+' + 삭제 '+D+(M>0?' + <b>안 올림 '+M+'</b>':' ✓')+(X?' · 웹팩스에 없음 '+X:'')+'</div>';
-    if(miss.length)h+='<div class="rcm">'+miss.slice(0,8).map(esc).join('<br>')+(miss.length>8?'<br>외 '+(miss.length-8)+'건':'')+'</div>';return h;}
+    if(miss.length){var sd=String(r.wf.day||'').replace(/-/g,'');h+='<div class="rcm">'+miss.slice(0,8).map(esc).join('<br>')+(miss.length>8?'<br>외 '+(miss.length-8)+'건':'')+'<br><a href="https://webfax.uplus.co.kr/fax/received?sd='+sd+'&ed='+sd+'&statId=0&rpp=100" target="_blank" rel="noopener">U+웹팩스에서 받기 ↗</a> <span style="color:#64748b">· 받은 파일을 «＋ 파일»로 올리면 서버에 들어감</span></div>';}return h;}
   function sdk(S,u){var p=S.pages[u],m=p&&p.m||{};var fd=faxDay(m);if(fd)return fd;if(m.fax&&m.inAt)return ymd(m.inAt); /* 팩스는 발주일 대신 도착일로 */if(m.file&&m.file.fk){var f1=null,c={};Object.keys(S.pages).forEach(function(v){var q=S.pages[v].m||{};if(q.file&&q.file.fk===m.file.fk){if(q.file.k===1&&q.date)f1=q.date;if(q.date)c[q.date]=(c[q.date]||0)+1;}});
       if(f1)return fut(f1,m,p);var ks=Object.keys(c).sort(function(a,b){return c[b]-c[a];});if(ks[0])return fut(ks[0],m,p);}return fut(m.date,m,p)||ymd(p&&p.at);}
   function fut(d,m,p){if(!d||d<=ymd()||m.dateMan)return d;try{var a=dateOf(m.txt||'',m.due);if(a.d&&a.d<=ymd())return a.d;}catch(e){}return ymd(p&&p.at)<=ymd()?ymd(p&&p.at):ymd();}
@@ -2415,7 +2416,8 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   document.addEventListener('pointerdown',function(ev){if(!ev.target.closest('#omDw'))$('#omDd').classList.remove('on');});
   $('#omDd').addEventListener('click',function(ev){var g=ev.target.closest('[data-og]');if(!g)return;ev.preventDefault();OPG[g.dataset.og]=!OPG[g.dataset.og];ddDraw();});
   $('#omDd').addEventListener('change',function(ev){var c=ev.target.closest('input[data-ds]');if(!c)return;var w=WANT(),ds=c.dataset.ds.split(','),t=ymd();delete w.__all;
-    if(c.checked){ds.forEach(function(k){w[k]=1;});setWant(w);REV=0;toast((ds.length>1?ds.length+'일':dTxt(ds[0]))+' 주문서 받는 중…');sync();}
+    if(c.checked){ds.forEach(function(k){w[k]=1;});setWant(w);REV=0;var sn=0;try{Object.keys((LASTS&&LASTS.pages)||{}).forEach(function(u){if(!isMeta(u)&&ds.indexOf(sdk(LASTS,u))>=0)sn++;});}catch(e){}
+      toast(sn?(ds.length>1?ds.length+'일':dTxt(ds[0]))+' 주문서 '+sn+'장 받는 중…':(ds.length>1?ds.length+'일':dTxt(ds[0]))+' · 서버에 올린 주문서 없음 → U+웹팩스에서 받아 «＋ 파일»로 올려야 함');sync();}
     else{ds.forEach(function(k){if(k!==t)delete w[k];});setWant(w);var S=LASTS,n=0;for(var i=PAGES.length-1;i>=0;i--){var u=PAGES[i].uid;if(u&&S.pages[u]){var k=sdk(S,u);if(k!==t&&ds.indexOf(k)>=0){stash(i);delete LASTH[u];n++;}}}
       if(PAGES.length){showPage(Math.min(CUR,PAGES.length-1));}else{var ob=busy;busy=true;try{clearAll(true);}finally{busy=ob;}}toast((ds.length>1?ds.length+'일 ':dTxt(ds[0])+' ')+n+'장 이 PC 화면에서 뺌');}
     ddDraw();});
