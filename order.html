@@ -483,6 +483,7 @@ body.selm #thumbs .oc .ck{display:flex;position:absolute;left:5px;top:5px;width:
 body.selm #thumbs .oc.sel .ck{background:#dc2626;border-color:#dc2626}body.selm #thumbs .oc.sel .ck:after{content:'✓'}
 body.selm #thumbs .oc.sel{outline:2px solid #dc2626;outline-offset:-2px;background:#fef2f2}
 body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
+#omDd input[data-ds]{visibility:hidden}#omDd .f{display:none}#omDd .rc a{color:#1d4ed8;font-weight:700}
 #omDd .rc{font-size:11px;color:#475569;padding:0 12px 5px 34px;margin-top:-3px}
 #omDd .rc.ok{color:#15803d}
 #omDd .rc.bad{color:#b45309}
@@ -579,7 +580,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v54';
+var VER='od-v55';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -806,10 +807,16 @@ async function openFiles(files){
       }
     }catch(e){console.error(e);toast((f.name||'파일')+' 열기 실패: '+(e.message||e));}
     var fp=pages.slice(p0);if(fp.length>1){var fid=++FILEN;fp.forEach(function(pp,k){pp.file={id:fid,name:f.name||'파일',k:k+1,n:fp.length};});}
+    /* 쪽 번호표 = 파일 내용 지문(SHA-256) + 쪽 → 어느 PC에서 받아도 같은 팩스면 같은 번호 → 다른 PC에서 고친 내용 바로 적용 */
+    try{if(fp.length&&window.crypto&&crypto.subtle){var hb=await crypto.subtle.digest('SHA-256',await f.arrayBuffer()),hx=Array.from(new Uint8Array(hb)).slice(0,10).map(function(b){return ('0'+b.toString(16)).slice(-2);}).join('');fp.forEach(function(pp,k){pp.uid='h'+hx+'_'+(k+1);});}}catch(e){console.warn('지문 실패',e);}
   }
   if(!pages.length){prog(-1);return;}
+  var dup=0;pages=pages.filter(function(pp){if(pp.uid&&PAGES.some(function(Q){return Q.uid===pp.uid;})){dup++;return false;}return true;});if(dup)toast('이미 열린 쪽 '+dup+'장은 건너뜀');if(!pages.length){prog(-1);return;}
+  pages.forEach(function(pp){if(!pp.inAt)pp.inAt=Date.now();});
   var first=PAGES.length;PAGES=PAGES.concat(pages);drawPgBtns();showPage(first);
-  READQ=READQ.then(function(){return readAll(pages);}).catch(function(e){console.error(e);});
+  try{if(window.omPrefill){prog(8,'다른 PC 기록 찾는 중');await window.omPrefill(pages);}}catch(e){console.warn('기록 적용 실패',e);}
+  var toRead=pages.filter(function(P){return !P.done;});
+  READQ=READQ.then(function(){return toRead.length?readAll(toRead):null;}).catch(function(e){console.error(e);});
   await READQ;
 }
 
@@ -2348,24 +2355,24 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     ROWS=ROWS.map(function(r,j){return [r,j];}).sort(function(x,y){return (x[0].page-y[0].page)||(x[1]-y[1]);}).map(function(x){return x[0];});}
   function applyMeta(P,m){['name','text','cust','custBy','date','dateMan','inAt','fax','due','memo','txt','keys','hdr','ex','hand','qeText','qeMode'].forEach(function(k){P[k]=m[k];});P.fin=!!m.fin;P.done=1;
     P.qeGrid=(m.qeGrid||[]).map(function(x){var o={};for(var k in x)if(k!=='ek')o[k]=x[k];o.e=x.ek?(CAT.find(function(e){return e.key===x.ek;})||null):null;return o;});
-    if(m.file){var fk=m.file.fk,id=fk?FKMAP[fk]:null;if(!id){id=++FILEN;if(fk)FKMAP[fk]=id;}P.file={id:id,name:m.file.name,k:m.file.k,n:m.file.n,fk:fk};}else P.file=null;}
+    if(P.cv&&!P.remote&&P.file&&P.file.id){if(m.file&&m.file.fk)P.file.fk=m.file.fk;}else if(m.file){var fk=m.file.fk,id=fk?FKMAP[fk]:null;if(!id){id=++FILEN;if(fk)FKMAP[fk]=id;}P.file={id:id,name:m.file.name,k:m.file.k,n:m.file.n,fk:fk};}else if(!(P.cv&&!P.remote))P.file=null;}
   function idxUid(u){for(var i=0;i<PAGES.length;i++)if(PAGES[i].uid===u)return i;return -1;}
   function ymd(t){var d=t?new Date(+t):new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
   var WK='orderSyncDatesV1',LASTS=null;function WANT(){var w={};try{w=JSON.parse(localStorage.getItem(WK)||'{}')||{};}catch(e){}if(w.__all)return w;w[ymd()]=1;return w;}
   function setWant(w){try{localStorage.setItem(WK,JSON.stringify(w));}catch(e){}}
-  function faxDay(m){/* 팩스 파일명 «NN_MMDD_HHMMSS_보낸곳» → U+웹팩스 도착일 */var n=(m&&((m.file&&m.file.name)||m.name))||'',x=/(?:^|_)(\d\d)(\d\d)_(\d{6})(?=[_.\s]|$)/.exec(n);if(!x||+x[1]<1||+x[1]>12||+x[2]<1||+x[2]>31)return '';var y=new Date().getFullYear(),d=y+'-'+x[1]+'-'+x[2];if(d>ymd())d=(y-1)+'-'+x[1]+'-'+x[2];return d;}
-  function fxKey(m){var n=(m&&((m.file&&m.file.name)||m.name))||'',x=/(?:^|_)(\d{4})_(\d{6})(?=[_.\s]|$)/.exec(n);return x?x[1]+'_'+x[2]:'';}
+  function faxDay(m){/* 팩스 파일명 «NN_MMDD_HHMMSS_보낸곳» → U+웹팩스 도착일 */var n=(m&&((m.file&&m.file.name)||m.name))||'',x=/(?:^|_)(\d\d)(\d\d)_(\d{6})(?=[_.\s]|$)/.exec(n)||/_(\d\d)(\d\d)(\d{4})(?=\.tiff?(?:\s|$))/i.exec(n);if(!x||+x[1]<1||+x[1]>12||+x[2]<1||+x[2]>31)return '';var y=new Date().getFullYear(),d=y+'-'+x[1]+'-'+x[2];if(d>ymd())d=(y-1)+'-'+x[1]+'-'+x[2];return d;}
+  function fxKey(m){var n=(m&&((m.file&&m.file.name)||m.name))||'',x=/(?:^|_)(\d{4})_(\d{6})(?=[_.\s]|$)/.exec(n);if(x)return x[1]+'_'+x[2];var y=/_(\d{4})(\d{4})(?=\.tiff?(?:\s|$))/i.exec(n);return y?y[1]+'_'+y[2]:'';} /* 대조는 앞 9글자(MMDD_HHMM)로 */
   function isMeta(u){return String(u).charAt(0)==='~';} /* ~w_날짜 = U+웹팩스 목록 · ~d_uid = 지운 팩스 기록 (주문서 아님) */
   function recon(S){var R={},P=S.pages||{};function g(d){return R[d]||(R[d]={wf:null,live:{},gone:{},ex:0});}
     Object.keys(P).forEach(function(u){var p=P[u],m=p&&p.m||{};
       if(u.indexOf('~w_')===0){if(m.wf&&m.day)g(m.day).wf=m;return;}
-      if(u.indexOf('~d_')===0){if(m.ghost&&m.day){var r=g(m.day),k=m.key||u;(r.gone[k]=r.gone[k]||{})[m.k||1]=1;}return;}
-      if(isMeta(u))return;var d=faxDay(m);if(!d)return;var r2=g(d),k2=fxKey(m)||u;(r2.live[k2]=r2.live[k2]||{})[(m.file&&m.file.k)||1]=1;if(m.ex)r2.ex++;});
+      if(u.indexOf('~d_')===0){if(m.ghost&&m.day){var r=g(m.day),k=String(m.key||'').slice(0,9)||u;(r.gone[k]=r.gone[k]||{})[m.k||1]=1;}return;}
+      if(isMeta(u))return;var d=faxDay(m);if(!d)return;var r2=g(d),k2=fxKey(m).slice(0,9)||u;(r2.live[k2]=r2.live[k2]||{})[(m.file&&m.file.k)||1]=1;if(m.ex)r2.ex++;});
     return R;}
   function rcHtml(r){if(!r)return '';var nk=function(o){return o?Object.keys(o).length:0;};var L=0,D=0,X=0,miss=[],wk={};
     if(!r.wf){Object.keys(r.live).forEach(function(k){L+=nk(r.live[k]);});Object.keys(r.gone).forEach(function(k){D+=Object.keys(r.gone[k]).filter(function(x){return !(r.live[k]&&r.live[k][x]);}).length;});
       return '<div class="rc">웹팩스 확인 전 · 올림 '+L+'장'+(D?' · 삭제 '+D+'장':'')+'</div>';}
-    (r.wf.list||[]).forEach(function(f){wk[f.key]=1;var lv=r.live[f.key]||{},gn=r.gone[f.key]||{},l=nk(lv),d=Object.keys(gn).filter(function(x){return !lv[x];}).length,pg=+f.pg||0;
+    (r.wf.list||[]).forEach(function(f){var fk9=String(f.key).slice(0,9);wk[fk9]=1;var lv=r.live[fk9]||{},gn=r.gone[fk9]||{},l=nk(lv),d=Object.keys(gn).filter(function(x){return !lv[x];}).length,pg=+f.pg||0;
       l=Math.min(l,pg);d=Math.min(d,pg-l);L+=l;D+=d;if(l+d<pg)miss.push(String(f.t||'').slice(0,5)+' '+(f.from&&f.from!=='-'?f.from:(f.num||'미상'))+' · '+(pg-l-d)+'장');});
     Object.keys(r.live).forEach(function(k){if(!wk[k])X+=nk(r.live[k]);});
     var M=(+r.wf.pg||0)-L-D,h='<div class="rc '+(M>0?'bad':'ok')+'" title="U+웹팩스 확인 '+esc(new Date(+r.wf.chk||+r.wf.at||0).toLocaleString('ko-KR'))+'">웹팩스 '+(r.wf.list||[]).length+'건 '+(+r.wf.pg||0)+'장 = 올림 '+L+(r.ex?'(제외 '+r.ex+')':'')+' + 삭제 '+D+(M>0?' + <b>안 올림 '+M+'</b>':' ✓')+(X?' · 웹팩스에 없음 '+X:'')+'</div>';
@@ -2379,10 +2386,11 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   function rmLocal(i){ROWS=ROWS.filter(function(r){return r.page!==i;});ROWS.forEach(function(r){if(r.page>i)r.page--;});PAGES.splice(i,1);if(CUR>=PAGES.length)CUR=Math.max(0,PAGES.length-1);else if(CUR>i)CUR--;}
   async function pull(){var d=await call({action:'omGet',since:REV},60000);if(d.same){REV=d.rev;return false;}
     var S=d.st||{},ch=false,need=[];REV=d.rev;LASTS=S;
+    LEG=legOf(S);PAGES.forEach(function(P){var nu=P.uid&&LEG[P.uid];if(nu&&idxUid(nu)<0){if(LASTH[P.uid]!=null){LASTH[nu]=LASTH[P.uid];delete LASTH[P.uid];}P.uid=nu;}}); /* 옛 번호표 → 지문 번호표 */
     Object.keys(S.del||{}).forEach(function(u){var i=idxUid(u);if(i>=0&&(+PAGES[i].at||0)<=+S.del[u]){rmLocal(i);delete LASTH[u];ch=true;}});if(window.odCache)odCache.del(Object.keys(S.del||{}));
     SIMG={};Object.keys(S.img||{}).forEach(function(u){SIMG[u]=1;});
     Object.keys(S.pages||{}).forEach(function(u){if(isMeta(u))return;var p=S.pages[u],i=idxUid(u),h=hashOf({m:p.m,rows:p.rows});
-      if(i<0){if(DELQ.indexOf(u)<0&&wanted(S,u))need.push(u);return;}
+      if(i<0)return; /* od-v55: 다른 PC 그림은 안 받음 (각 PC가 팩스를 직접 받아 올림 → 내용만 동기화) */
       var P=PAGES[i];if((+p.at||0)>(+P.at||0)&&LASTH[u]!==h){applyMeta(P,p.m);applyRows(i,p.rows);P.at=+p.at;LASTH[u]=hashOf(rec(P,i));ch=true;}
       else if(LASTH[u]==null&&h===hashOf(rec(P,i)))LASTH[u]=h;});
     if(FIRST){FIRST=false; /* 열 때 한 번: 이 PC에 남아 있던 다른 PC 주문서 중 고른 날짜 아닌 것은 화면에서 빼고 그림만 보관 */
@@ -2403,12 +2411,12 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   async function push(){var pg={},imgs={},ni=0,any=false;
     PAGES.forEach(function(P,i){var u=uidOf(P);if(!P.fin&&!P.remote)return; /* 읽는 중인 쪽은 끝난 뒤 */
       var r=rec(P,i),h=hashOf(r);if(LASTH[u]!==h){if(!(+P.at)||LASTH[u]!=null)P.at=Date.now();r.at=+P.at;pg[u]=r;any=true;}
-      if(!SIMG[u]&&ni<3&&P.cv){imgs[u]=jpg(P.cv);ni++;any=true;if(!pg[u]){r.at=+P.at||Date.now();P.at=r.at;pg[u]=r;}}});
+});
     var del=DELQ.slice(),gq=Object.keys(GHQ);gq.forEach(function(u){pg[u]=GHQ[u];});if(del.length||gq.length)any=true;if(!any)return false;
     var d=await call({action:'omPush',pages:pg,imgs:imgs,del:del},180000);
     Object.keys(pg).forEach(function(u){var i=idxUid(u);if(i>=0)LASTH[u]=hashOf(rec(PAGES[i],i));});
     (d.have||[]).forEach(function(u){SIMG[u]=1;});DELQ=DELQ.filter(function(u){return del.indexOf(u)<0;});gq.forEach(function(u){delete GHQ[u];});
-    return Object.keys(imgs).length>0||PAGES.some(function(P){return !SIMG[P.uid]&&(P.fin||P.remote);});}
+    return false;}
   async function sync(){if(busy){again=true;return;}busy=true;
     try{if(!await cfg()){st('off','동기화 꺼짐','매출분석도구 로그인·서버 설정이 이 PC에 없음');busy=false;return;}
       st('run','동기화 중…');await pull();var more=true,k=0,upN=PAGES.filter(function(P){return P.cv&&!SIMG[P.uid]&&(P.fin||P.remote);}).length;
@@ -2444,13 +2452,17 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   function dTxt(d){if(!/^\d{4}-\d\d-\d\d$/.test(d))return d;var w='일월화수목금토'[new Date(d+'T00:00:00').getDay()];return d.slice(2).replace(/-/g,'.')+' ('+w+')';}
   var OPG={};
   function wkMon(d){var x=new Date(d+'T00:00:00'),w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);return ymd(x.getTime());}
-  function stTxt(x,on){if(!x.n)return '<span class="z">없음</span>';if(x.h>=x.n)return '<span class="ok">✓ 불러옴 '+x.n+'장</span>';if(x.h>0)return '<span class="pt">'+(on?'받는 중 ':'일부 ')+x.h+'/'+x.n+'장</span>';return '<span class="no">'+(on?'받는 중 0/':'안 불러옴 ')+x.n+'장</span>';}
+  function stTxt(x,on){if(!x.n)return '<span class="z">기록 없음</span>';if(x.h>=x.n)return '<span class="ok">✓ 이 PC '+x.n+'장</span>';return '<span class="no">이 PC '+x.h+'/'+x.n+'장</span>';}
+  var LEG={};function legOf(S){var o={};Object.keys((S&&S.pages)||{}).forEach(function(u){var m=S.pages[u]&&S.pages[u].m;if(m&&m.oldUid)o[m.oldUid]=u;});return o;}
+  window.omPrefill=async function(pages){if(!ON)return 0;var b0=busy,w0=0;while(busy&&w0<60){await new Promise(function(r){setTimeout(r,500);});w0++;}busy=true;var n=0;
+    try{REV=0;await pull();pages.forEach(function(P){var u=P.uid;if(u&&LASTS&&LASTS.pages&&LASTS.pages[u]&&LASTH[u]!=null){P.done=1;P.fin=1;n++;}});}catch(e){console.warn(e);}finally{busy=false;}
+    if(n){try{render();drawBoxes();drawPgBtns();}catch(e){}toast('다른 PC에서 읽고 고친 내용 '+n+'장 바로 적용 (다시 안 읽음)');}return n;};
   function ddDraw(){var dd=$('#omDd');if(!LASTS){dd.innerHTML='<div class="e">동기화 먼저 · 잠시 뒤 다시</div>';return;}var S=LASTS,w=WANT(),m={},t=ymd();
-    Object.keys(S.pages||{}).forEach(function(u){if(isMeta(u))return;var k=sdk(S,u),x=m[k]||(m[k]={n:0,h:0});x.n++;if(idxUid(u)>=0)x.h++;});
+    var LG=legOf(S);Object.keys(S.pages||{}).forEach(function(u){if(isMeta(u)||LG[u])return;var k=sdk(S,u),x=m[k]||(m[k]={n:0,h:0});x.n++;if(idxUid(u)>=0)x.h++;});
     var RC=recon(S);Object.keys(RC).forEach(function(k){if(RC[k].wf&&!m[k])m[k]={n:0,h:0};});
     if(!m[t])m[t]={n:0,h:0};var ks=Object.keys(m).sort().reverse(),tot=0,hv=0;ks.forEach(function(k){tot+=m[k].n;hv+=m[k].h;});
     var isOn=function(k){var x=m[k];return !!(w.__all||w[k]||(x.n&&x.h>=x.n));};
-    var row=function(k,sub){var x=m[k],on=isOn(k);return '<label class="r'+(sub?' sub':'')+(on?' on':'')+'"><input type="checkbox" data-ds="'+esc(k)+'"'+(on?' checked':'')+(k===t&&!w.__all?' disabled':'')+'> <b>'+dTxt(k)+'</b>'+(k===t?' <i>오늘</i>':'')+stTxt(x,on)+'</label>'+rcHtml(RC[k]);};
+    var row=function(k,sub){var x=m[k],on=isOn(k);return '<label class="r'+(sub?' sub':'')+(on?' on':'')+'"><input type="checkbox" data-ds="'+esc(k)+'"'+(on?' checked':'')+(k===t&&!w.__all?' disabled':'')+'> <b>'+dTxt(k)+'</b>'+(k===t?' <i>오늘</i>':'')+stTxt(x,on)+'</label>'+(x.n>x.h?'<div class="rc"><a href="https://webfax.uplus.co.kr/fax/received?sd='+k.replace(/-/g,'')+'&ed='+k.replace(/-/g,'')+'&statId=0&rpp=100" target="_blank" rel="noopener">이 PC에 없는 '+(x.n-x.h)+'장 → U+웹팩스에서 받기 ↗</a></div>':'')+rcHtml(RC[k]);};
     /* 묶기: 날짜 10개 넘으면 이번 주는 날짜별, 이번 달 지난 주는 주 단위, 지난 달부터는 월 단위 */
     var G=[];if(ks.length<=10)ks.forEach(function(k){G.push({d:[k]});});
     else{var cw=wkMon(t),gm={},wl=(function(){var x=new Date(cw+'T00:00:00');x.setDate(x.getDate()-28);return ymd(x.getTime());})();/* 이번 주 = 날짜별, 지난 4주 = 주별, 그 전 = 월별 */ks.forEach(function(k){var key,lb;if(!/^\d{4}-\d\d-\d\d$/.test(k)){key='x';lb='날짜 모름';}else if(k>=cw){G.push({d:[k]});return;}
@@ -2458,11 +2470,11 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
         else{key='m'+k.slice(0,7);lb='🗓 '+k.slice(0,4)+'년 '+(+k.slice(5,7))+'월';}
         var g=gm[key];if(!g){g=gm[key]={key:key,lb:lb,d:[]};G.push(g);}g.d.push(k);});}
     var h=(INOFF?'<div class="fx">📠 팩스 자동 등록 꺼짐 · 서버 ordermatch.gs om-v2 설치 필요</div>':(INST?'<div class="fx">📠 «주문서 팩스» 폴더 '+(INBUSY?'등록 중 · ':'')+'대기 <b>'+INST.n+'</b>개'+(INST.url?' · <a href="'+esc(INST.url)+'" target="_blank" rel="noopener">폴더 열기</a>':'')+'</div>':''))
-      +'<div class="h">다른 PC 주문서 · 날짜별 (팩스=도착일) <small>이 PC '+hv+' / 전체 '+tot+'장</small></div>';
+      +'<div class="h">주문서 기록 · 날짜별 (팩스=도착일) <small>이 PC '+hv+' / 전체 '+tot+'장</small></div>';
     G.forEach(function(g){if(!g.key){h+=row(g.d[0]);return;}var x={n:0,h:0};g.d.forEach(function(k){x.n+=m[k].n;x.h+=m[k].h;});var all=g.d.every(isOn),some=g.d.some(isOn),op=!!OPG[g.key];
       h+='<div class="gr'+(all?' on':'')+'"><input type="checkbox" data-ds="'+esc(g.d.join(','))+'"'+(all?' checked':'')+(some&&!all?' data-ind="1"':'')+'><b class="gl" data-og="'+g.key+'">'+(op?'▾':'▸')+' '+g.lb+' <small>· 날짜 '+g.d.length+'개</small></b>'+stTxt(x,all)+'</div>';
       if(op)g.d.forEach(function(k){h+=row(k,1);});});
-    dd.innerHTML=h+'<div class="f"><button type="button" data-all="1">'+(w.__all?'오늘만 받기':'전체 받기 ('+tot+'장 · 느림)')+'</button></div><div class="s">체크 = 이 PC로 불러오기 · 체크 풀면 이 PC 화면에서만 뺌(서버·다른 PC 그대로) · 묶음 이름 누르면 날짜 펼침</div>';
+    dd.innerHTML=h+'<div class="f"><button type="button" data-all="1">'+(w.__all?'오늘만 받기':'전체 받기 ('+tot+'장 · 느림)')+'</button></div><div class="s">그림은 PC끼리 주고받지 않음 · 팩스는 PC마다 U+웹팩스에서 받아 «＋ 파일»로 올리기 → 다른 PC에서 먼저 읽고 고친 내용(품목·규격·업체·날짜·제외)이 바로 적용됨 · 묶음 이름 누르면 날짜 펼침</div>';
     dd.querySelectorAll('input[data-ind]').forEach(function(c){c.indeterminate=true;});}
   $('#omDb').addEventListener('click',function(ev){ev.stopPropagation();var dd=$('#omDd');var on=!dd.classList.contains('on');dd.classList.toggle('on',on);if(on)ddDraw();});
   document.addEventListener('pointerdown',function(ev){if(!ev.target.closest('#omDw'))$('#omDd').classList.remove('on');});
