@@ -2286,7 +2286,8 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   function ymd(t){var d=t?new Date(+t):new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
   var WK='orderSyncDatesV1',LASTS=null;function WANT(){var w={};try{w=JSON.parse(localStorage.getItem(WK)||'{}')||{};}catch(e){}if(w.__all)return w;w[ymd()]=1;return w;}
   function setWant(w){try{localStorage.setItem(WK,JSON.stringify(w));}catch(e){}}
-  function sdk(S,u){var p=S.pages[u],m=p&&p.m||{};if(m.file&&m.file.fk){var f1=null,c={};Object.keys(S.pages).forEach(function(v){var q=S.pages[v].m||{};if(q.file&&q.file.fk===m.file.fk){if(q.file.k===1&&q.date)f1=q.date;if(q.date)c[q.date]=(c[q.date]||0)+1;}});
+  function faxDay(m){/* 팩스 파일명 «NN_MMDD_HHMMSS_보낸곳» → U+웹팩스 도착일 */var n=(m&&((m.file&&m.file.name)||m.name))||'',x=/(?:^|_)(\d\d)(\d\d)_(\d{6})(?=[_.\s]|$)/.exec(n);if(!x||+x[1]<1||+x[1]>12||+x[2]<1||+x[2]>31)return '';var y=new Date().getFullYear(),d=y+'-'+x[1]+'-'+x[2];if(d>ymd())d=(y-1)+'-'+x[1]+'-'+x[2];return d;}
+  function sdk(S,u){var p=S.pages[u],m=p&&p.m||{};var fd=faxDay(m);if(fd)return fd;if(m.fax&&m.inAt)return ymd(m.inAt); /* 팩스는 발주일 대신 도착일로 */if(m.file&&m.file.fk){var f1=null,c={};Object.keys(S.pages).forEach(function(v){var q=S.pages[v].m||{};if(q.file&&q.file.fk===m.file.fk){if(q.file.k===1&&q.date)f1=q.date;if(q.date)c[q.date]=(c[q.date]||0)+1;}});
       if(f1)return fut(f1,m,p);var ks=Object.keys(c).sort(function(a,b){return c[b]-c[a];});if(ks[0])return fut(ks[0],m,p);}return fut(m.date,m,p)||ymd(p&&p.at);}
   function fut(d,m,p){if(!d||d<=ymd()||m.dateMan)return d;try{var a=dateOf(m.txt||'',m.due);if(a.d&&a.d<=ymd())return a.d;}catch(e){}return ymd(p&&p.at)<=ymd()?ymd(p&&p.at):ymd();}
   function wanted(S,u){var w=WANT(),m=(S.pages[u]||{}).m||{};return !!(w.__all||w[sdk(S,u)]||(m.inAt&&ymd(m.inAt)===ymd()));} /* 오늘 들어온 주문서(팩스 자동 등록 포함)는 발주일 상관없이 받음 */
@@ -2359,7 +2360,7 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
         else{key='m'+k.slice(0,7);lb='🗓 '+k.slice(0,4)+'년 '+(+k.slice(5,7))+'월';}
         var g=gm[key];if(!g){g=gm[key]={key:key,lb:lb,d:[]};G.push(g);}g.d.push(k);});}
     var h=(INOFF?'<div class="fx">📠 팩스 자동 등록 꺼짐 · 서버 ordermatch.gs om-v2 설치 필요</div>':(INST?'<div class="fx">📠 «주문서 팩스» 폴더 '+(INBUSY?'등록 중 · ':'')+'대기 <b>'+INST.n+'</b>개'+(INST.url?' · <a href="'+esc(INST.url)+'" target="_blank" rel="noopener">폴더 열기</a>':'')+'</div>':''))
-      +'<div class="h">다른 PC 주문서 · 발주일별 <small>이 PC '+hv+' / 전체 '+tot+'장</small></div>';
+      +'<div class="h">다른 PC 주문서 · 날짜별 (팩스=도착일) <small>이 PC '+hv+' / 전체 '+tot+'장</small></div>';
     G.forEach(function(g){if(!g.key){h+=row(g.d[0]);return;}var x={n:0,h:0};g.d.forEach(function(k){x.n+=m[k].n;x.h+=m[k].h;});var all=g.d.every(isOn),some=g.d.some(isOn),op=!!OPG[g.key];
       h+='<div class="gr'+(all?' on':'')+'"><input type="checkbox" data-ds="'+esc(g.d.join(','))+'"'+(all?' checked':'')+(some&&!all?' data-ind="1"':'')+'><b class="gl" data-og="'+g.key+'">'+(op?'▾':'▸')+' '+g.lb+' <small>· 날짜 '+g.d.length+'개</small></b>'+stTxt(x,all)+'</div>';
       if(op)g.d.forEach(function(k){h+=row(k,1);});});
