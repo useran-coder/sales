@@ -1387,9 +1387,14 @@ async function readRow(P,G,R,cols,hdr){
   var NC=cells[ni];
   if(ink(G,NC.x+4,R.y+3,Math.max(1,NC.w-8),Math.max(1,R.h-6))<.004)return null; // 빈 줄
   if(ink(G,NC.x+4,R.y+3,Math.max(1,NC.w-8),Math.max(1,R.h-6))>.22)return null; // 그림 칸
-  var rt=await readText(P,NC.x,R.y,NC.w,R.h);
+  var rt=await readText(P,NC.x,R.y,NC.w,R.h),UN=false,U0=ni;
+  if(PRECISE&&ni>0){ /* 다시 읽기: 품명이 앞 칸(번호·빈 칸)까지 걸쳐 쓰인 팩스 → 칸을 합쳐 통째로 읽어 비교 */
+    while(U0>0&&(!cols||!hdr||idx[U0-1]<0||!cols[idx[U0-1]]||cols[idx[U0-1]]==='no')&&ink(G,cells[U0-1].x+4,R.y+3,Math.max(1,cells[U0-1].w-8),Math.max(1,R.h-6))>.004)U0--;
+    if(U0<ni){var UX=cells[U0].x,ru=await readText(P,UX,R.y,NC.x+NC.w-UX,R.h,{pad:-2,psm:6}),hg=function(s){return (String(s).match(/[가-힣]/g)||[]).length;};
+      if(ru.t&&(judge(ru.t,ru.c)>judge(rt.t,rt.c)||hg(ru.t)>hg(rt.t)+1)){rt=ru;UN=true;}}}
+  if(PRECISE&&rt.t)rt.t=String(rt.t).replace(/(\(\s*\d{2})[17Il|](?=\s*피)/g,'$1T');
   var BD=txtBands(G,NC.x+4,R.y+2,NC.w-8,R.h-4);
-  if(BD.length>=2&&BD.length<=3){ // 작은 글자 두세 줄 칸 → 줄마다 한 줄로 읽어 이음(한 번에 읽으면 둘째 줄 빠지거나 깨짐)
+  if(!UN&&BD.length>=2&&BD.length<=3){ // 작은 글자 두세 줄 칸 → 줄마다 한 줄로 읽어 이음(한 번에 읽으면 둘째 줄 빠지거나 깨짐)
     var parts=[rt.t],ps=rt.c,pr=[rt.raw],pa=[rt.alt];for(var bi=1;bi<BD.length;bi++){ /* 첫 줄은 칸 통째 읽기(가장 정확), 둘째 줄부터 따로 읽어 붙임 */var b=BD[bi],yy0=Math.max(R.y,b.y0-3),hh0=Math.min(R.y+R.h,b.y1+3)-yy0;var q=await readText(P,NC.x,yy0,NC.w,hh0,{psm:7});if(q.t&&rt.t.replace(/\s/g,'').indexOf(q.t.replace(/\s/g,''))<0){parts.push(q.t);pr.push(q.raw);pa.push(q.alt);ps+=q.c;}}
     if(parts.length>=2){var jn=function(a){return a.map(function(y,i){return i?String(y).replace(/^[ㅁOoㅇ0-9]+(?=[\/\s,)]|$)/,function(m){return /\d/.test(m)?m.replace(/[ㅁOoㅇ]/g,'0'):m;}):y;}).reduce(function(x,y){return /\d$/.test(x)&&/^\d/.test(y)?x+y:x+' '+y;});};rt={t:jn(parts),c:ps/parts.length,raw:jn(pr),alt:jn(pa)};}}
   var k={t:rt.t,c:rt.c};
@@ -1401,9 +1406,9 @@ async function readRow(P,G,R,cols,hdr){
   if(/^(총\s*)?[합소]\s*계$|^총\s*계$|^TOTAL$/i.test(String(row.name+row.spec).replace(/[\s:：]/g,'')))return null; // 합계 줄
   if(NOTITEM.test(String(row.name+' '+row.spec+' '+(rt.raw||'')))||/^(품\s*목\s*명?|품\s*명|규\s*격|수\s*량|단\s*위|단\s*가|비\s*고|순\s*번)$/.test(String(row.name).replace(/\s/g,'')))return null; // 업체정보·결재·머리글 줄
   // 나머지 칸 글자 (칸 종류는 fillCols 에서 정함)
-  for(var i=0;i<cells.length;i++){if(i===ni)continue;var C=cells[i],key=idx[i]>=0?'h'+idx[i]:'p'+i;
+  for(var i=0;i<cells.length;i++){if(i===ni||(UN&&i>=U0&&i<ni))continue;var C=cells[i],key=idx[i]>=0?'h'+idx[i]:'p'+i;
     if(ink(G,C.x+4,R.y+3,Math.max(1,C.w-8),Math.max(1,R.h-6))<.004){row.cells[key]={t:'',C:C,y:R.y,h:R.h};continue;}
-    var o=await ocrC(cellCanvas(P.cv,C.x,R.y,C.w,R.h),WK,7);row.cells[key]={t:fixText(clean(o.t)),C:C,y:R.y,h:R.h,left:i<ni};}
+    var o=PRECISE?await readText(P,C.x,R.y,C.w,R.h,{psm:7}):await ocrC(cellCanvas(P.cv,C.x,R.y,C.w,R.h),WK,7);row.cells[key]={t:fixText(clean(o.t)),C:C,y:R.y,h:R.h,left:i<ni};}
   return row;
 }
 /* 한글로 읽은 규격이 깨졌고 영문 읽기에 형번(DLR-NC40 등)이 있으면 영문 쪽 규격을 씀 */
