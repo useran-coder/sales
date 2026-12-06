@@ -1,4 +1,4 @@
-/* wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
+/* wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
    → 서버에 ~q_<팩스번호> 요청 기록 → Aside 루틴(5분마다)이 그 PC로 받아 주문서 함에 올림.
    그림(파일)은 PC끼리 주고받지 않음. 읽고 고친 내용은 주문서 매칭이 서버로 동기화. */
 (function () {
@@ -122,6 +122,7 @@
     try {
       await srv({ action: 'omPush', pages: pg, imgs: {}, del: [] }, 120000);
       Object.keys(pg).forEach(function (u) { S[u] = pg[u]; });
+      track(pg);
       PICK[day] = {}; MSG[day] = n + '건 요청됨 · Aside가 5분 안에 받아 주문서 함에 올림';
       if (typeof window.toast === 'function') window.toast('📠 팩스 ' + n + '건 불러오기 요청 · 5분 안에 들어옴');
     } catch (e) { MSG[day] = '요청 실패: ' + (e.message || e); }
@@ -158,5 +159,65 @@
     if (pend) refresh(true);
   }, 30000);
   window.wfpRefresh = function () { return refresh(true); };
-  window.WFP_VER = 'wfp-v1';
+
+  /* ── 불러오기 진행 막대: 이 PC 에서 요청한 팩스가 들어오고(Aside) 다 읽힐 때까지 동기화 칩 오른쪽에 막대·% ── */
+  var RK = 'wfpReqV1', DONE_AT = 0;
+  function rqGet() { try { return JSON.parse(localStorage.getItem(RK) || '{}') || {}; } catch (e) { return {}; } }
+  function rqSet(o) { try { localStorage.setItem(RK, JSON.stringify(o)); } catch (e) {} }
+  function track(pg) { var o = rqGet(), now = Date.now(); Object.keys(pg).forEach(function (u) { var m = pg[u].m; o[m.id] = { k: String(m.key || '').slice(0, 9), pg: +m.pg || 1, at: now, who: m.from || m.num || '' }; }); rqSet(o); DONE_AT = 0; prog(); }
+  function local() { var o = {}; (window.PAGES || []).forEach(function (p) { var k = k9((p.file && p.file.name) || p.name); if (!k) return; var x = o[k] || (o[k] = { n: 0, f: 0 }); x.n++; if (p.fin) x.f++; }); return o; }
+  function css2() {
+    if (document.getElementById('wfpCss2')) return; var s = document.createElement('style'); s.id = 'wfpCss2';
+    s.textContent = '#wfpProg{display:none;align-items:center;gap:6px;margin-left:6px;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 10px;background:#e0f2fe;color:#075985;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}' +
+      '#wfpProg.on{display:inline-flex}#wfpProg .bar{display:inline-block;width:90px;height:7px;border-radius:4px;background:#bae6fd;overflow:hidden}#wfpProg .bar b{display:block;height:100%;background:#0284c7;transition:width .4s}' +
+      '#wfpProg.ok{background:#dcfce7;color:#166534}#wfpProg.ok .bar{background:#bbf7d0}#wfpProg.ok .bar b{background:#16a34a}' +
+      '#wfpProg.late{background:#fef3c7;color:#92400e}#wfpProg.late .bar{background:#fde68a}#wfpProg.late .bar b{background:#d97706}' +
+      '#wfpProg.bad{background:#fee2e2;color:#b91c1c}#wfpProg .x{color:inherit;opacity:.6;font-weight:800;padding-left:2px}#wfpProg .x:hover{opacity:1}';
+    document.head.appendChild(s);
+  }
+  function chip() {
+    var c = document.getElementById('wfpProg'); if (c) return c;
+    var st = document.getElementById('omSt'); if (!st) return null; css2();
+    c = document.createElement('span'); c.id = 'wfpProg'; st.after(c);
+    c.addEventListener('click', function (ev) {
+      if (ev.target.closest('.x')) { ev.stopPropagation(); rqSet({}); DONE_AT = 0; prog(); return; }
+      var b = document.getElementById('omDb'); if (b) b.click();
+    });
+    return c;
+  }
+  function prog() {
+    var c = chip(); if (!c) return; var o = rqGet(), ids = Object.keys(o), now = Date.now();
+    var L0 = local();
+    if (S) Object.keys(S).forEach(function (u) { /* 앞서 요청해 두고 아직 안 온 것도 막대에 넣음 */
+      var m = u.indexOf('~q_') === 0 && S[u] && S[u].m; if (!m || m.st !== 'req' || m.pc !== PCID || o[m.id] || L0[String(m.key || '').slice(0, 9)] || now - (+m.at || 0) > 6 * 3600000) return;
+      o[m.id] = { k: String(m.key || '').slice(0, 9), pg: +m.pg || 1, at: +m.at || now, who: m.from || m.num || '' }; rqSet(o); });
+    ids.forEach(function (id) { if (now - o[id].at > 6 * 3600000) delete o[id]; }); ids = Object.keys(o);
+    if (!ids.length) { c.className = ''; c.innerHTML = ''; return; }
+    var L = local(), tot = 0, got = 0, red = 0, inN = 0, fail = 0, old = 0;
+    ids.forEach(function (id) {
+      var q = o[id], x = L[q.k] || { n: 0, f: 0 }, pg = q.pg || 1, sq = S && S['~q_' + id], sm = sq && sq.m || {};
+      tot += pg; got += Math.min(pg, x.n); red += Math.min(pg, x.f); if (x.n) inN++;
+      if (!x.n && sm.st === 'fail') fail++;
+      if (!x.n && now - q.at > 12 * 60000) old++;
+    });
+    /* 들어옴 = 50%, 다 읽음 = 100% (장 수 기준) */
+    var pc = tot ? Math.round((got * 0.5 + red * 0.5) / tot * 100) : 0, all = red >= tot && tot > 0;
+    var lbl, cls = '';
+    if (all) { cls = 'ok'; lbl = '✓ 불러오기 완료 ' + ids.length + '건 ' + tot + '장'; pc = 100; if (!DONE_AT) DONE_AT = now; }
+    else if (fail) { cls = 'bad'; lbl = '⚠ 실패 ' + fail + '건 · 받는 중 ' + inN + '/' + ids.length + '건'; }
+    else if (got >= tot) lbl = '📖 읽는 중 ' + red + '/' + tot + '장';
+    else if (old) { cls = 'late'; lbl = '⏳ ' + old + '건 아직 안 옴 · Aside 확인 · ' + got + '/' + tot + '장'; }
+    else lbl = '📠 불러오는 중 ' + inN + '/' + ids.length + '건 · ' + got + '/' + tot + '장';
+    c.className = 'on ' + cls;
+    c.title = '요청한 팩스: 들어옴 ' + got + '/' + tot + '장 · 읽기 끝 ' + red + '/' + tot + '장 (Aside 5분마다 받음) · 누르면 날짜별 불러오기 · ✕ 닫기';
+    c.innerHTML = lbl + ' <i class="bar"><b style="width:' + pc + '%"></b></i> ' + pc + '% <span class="x" title="닫기">✕</span>';
+    if (all && now - DONE_AT > 60000) { rqSet({}); DONE_AT = 0; c.className = ''; c.innerHTML = ''; }
+  }
+  setInterval(prog, 1500);
+  setTimeout(function () { load(false).then(prog).catch(function () {}); }, 8000); /* 열 때 한 번: 앞서 요청한 팩스 상태 */
+  setInterval(function () { /* 요청 대기 중이면 1분마다 서버 상태(실패 여부) 새로 */
+    var o = rqGet(), L = local(); if (Object.keys(o).some(function (id) { return !L[o[id].k]; })) load(true).catch(function () {});
+  }, 60000);
+  window.wfpProg = prog; window.wfpTrack = track;
+  window.WFP_VER = 'wfp-v3';
 })();
