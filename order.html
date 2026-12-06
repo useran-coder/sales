@@ -524,7 +524,7 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v33';
+var VER='od-v34';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -2118,12 +2118,12 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
       +'<div style="font-size:30px;line-height:1">🔄</div>'
       +'<div style="margin-top:12px;font-size:17px;font-weight:800;color:#0f172a">새 버전 있음</div>'
       +'<div style="margin-top:6px;font-size:13px;color:#64748b"><b style="color:#1d4ed8">'+ver+'</b> · 지금 화면 '+HERE+'</div>'
-      +(n?'<div style="margin-top:6px;font-size:12px;color:#b45309;font-weight:700">새로고침하면 열린 주문서 '+n+'장 다시 붙여넣어야 함<br>표 복사·엑셀 먼저 해두기</div>':'<div style="margin-top:4px;font-size:12px;color:#94a3b8">새로고침하면 바로 적용</div>')
+      +(n?'<div style="margin-top:6px;font-size:12px;color:#166534;font-weight:700">열린 주문서 '+n+'장은 이 PC에 보관됨 · 새로고침 뒤 그대로 열림</div>':'<div style="margin-top:4px;font-size:12px;color:#94a3b8">새로고침하면 바로 적용</div>')
       +'<div style="display:flex;gap:8px;margin-top:18px">'
       +'<button type="button" data-k="later" style="flex:1;font:inherit;font-size:13px;font-weight:700;border:1px solid #cbd5e1;border-radius:9px;padding:9px 0;background:#fff;color:#475569;cursor:pointer">나중에</button>'
       +'<button type="button" data-k="go" style="flex:1;font:inherit;font-size:13px;font-weight:800;border:0;border-radius:9px;padding:9px 0;background:#1e3a5f;color:#fff;cursor:pointer">새로고침</button>'
       +'</div></div>';
-    b.querySelector('[data-k="go"]').onclick=function(){location.reload();};
+    b.querySelector('[data-k="go"]').onclick=function(){var go=function(){location.reload();};try{window.odSaveNow?window.odSaveNow().then(go,go):go();}catch(e){go();}};
     b.querySelector('[data-k="later"]').onclick=function(){b.style.display='none';};
     setTimeout(function(){var g=b.querySelector('[data-k="go"]');if(g)g.focus();},0);}
   window.odVerCard=card;
@@ -2139,6 +2139,56 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(check,1500);});}
 })();
 </script>
+<script id="od-persist">/* 불러온 주문서 이 PC 보관: «모두 삭제»·✕ 하기 전까지 새로고침·다시 열어도 그대로 (IndexedDB orderReaderV1: kv=상태 JSON, img=쪽 그림 PNG) */
+(function(){var DBN='orderReaderV1',dbp=null,T=0,busy=false,again=false,ready=false;
+  function db(){return dbp||(dbp=new Promise(function(res,rej){var r=indexedDB.open(DBN,1);r.onupgradeneeded=function(){var d=r.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('img'))d.createObjectStore('img');};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};}));}
+  function rq(st,mode,fn){return db().then(function(d){return new Promise(function(res,rej){var tx=d.transaction(st,mode),o=tx.objectStore(st),q=fn(o);tx.oncomplete=function(){res(q&&q.result);};tx.onerror=function(){rej(tx.error);};});});}
+  function blobOf(cv){return new Promise(function(res){cv.toBlob(function(b){res(b);},'image/png');});}
+  var SKIPR={cands:1,all:1,sel:1,qv:1,hs:1};
+  function snap(){return {v:1,at:Date.now(),CUR:CUR,VIEW:VIEW,FILEN:FILEN,
+    pages:PAGES.map(function(P){if(!P.uid)P.uid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+      return {uid:P.uid,name:P.name,file:P.file||null,text:P.text||null,cust:P.cust||'',custBy:P.custBy||'',date:P.date||'',due:P.due||'',memo:P.memo||'',txt:P.txt||'',keys:P.keys||null,hdr:P.hdr||null,fin:!!P.fin,ex:P.ex?1:0,hand:P.hand||0,qeText:P.qeText||'',qeMode:P.qeMode||'',
+        qeGrid:(P.qeGrid||[]).map(function(x){var o={};for(var k in x){if(k==='e')continue;o[k]=x[k];}o.ek=x.e?x.e.key:'';return o;})};}),
+    rows:ROWS.map(function(r){var o={};for(var k in r){if(SKIPR[k])continue;var v=r[k];if(typeof v==='function')continue;o[k]=v;}if(r.sel&&r.sel.e){o.selK=r.sel.e.key;o.selS=r.sel.s;o.selL=r.sel.l||0;}return o;})};}
+  async function saveNow(){if(!ready)return;if(busy){again=true;return;}busy=true;
+    try{var S=snap(),uids=S.pages.map(function(p){return p.uid;});
+      var have=await rq('img','readonly',function(o){return o.getAllKeys();})||[];
+      for(var i=0;i<PAGES.length;i++){var P=PAGES[i];if(have.indexOf(P.uid)<0&&P.cv){var b=await blobOf(P.cv);if(b)await rq('img','readwrite',function(o){return o.put(b,P.uid);});}}
+      var gone=have.filter(function(k){return uids.indexOf(k)<0;});if(gone.length)await rq('img','readwrite',function(o){gone.forEach(function(k){o.delete(k);});return null;});
+      await rq('kv','readwrite',function(o){return o.put(S,'state');});
+    }catch(e){console.warn('주문서 보관 실패',e);}
+    busy=false;if(again){again=false;saveNow();}}
+  function later(){if(!ready)return;clearTimeout(T);T=setTimeout(saveNow,900);}
+  window.odSaveNow=saveNow;
+  ['render','drawPgBtns','delPage','clearAll','exPage'].forEach(function(n){var f=window[n];if(typeof f!=='function')return;window[n]=function(){var r=f.apply(this,arguments);later();return r;};});
+  document.addEventListener('visibilitychange',function(){if(document.hidden&&ready){clearTimeout(T);saveNow();}});
+  async function restore(){var S=null;try{S=await rq('kv','readonly',function(o){return o.get('state');});}catch(e){}
+    if(!S||!S.pages||!S.pages.length||PAGES.length){ready=true;if(PAGES.length)later();return;}
+    prog(5,'이전 주문서 '+S.pages.length+'장 불러오는 중');
+    var pages=[];
+    for(var i=0;i<S.pages.length;i++){var q=S.pages[i],b=null;try{b=await rq('img','readonly',function(o){return o.get(q.uid);});}catch(e){}
+      if(!b){pages.push(null);continue;}
+      var bm=await createImageBitmap(b),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;c.getContext('2d').drawImage(bm,0,0);
+      var P={cv:c};for(var k in q){if(k==='qeGrid')continue;P[k]=q[k];}
+      P.qeGrid=(q.qeGrid||[]).map(function(x){var o={};for(var k in x)if(k!=='ek')o[k]=x[k];o.e=x.ek?(CAT.find(function(e){return e.key===x.ek;})||null):null;return o;});
+      P.done=P.fin?1:0;pages.push(P);}
+    var map=[],NP=[];pages.forEach(function(P,i){map[i]=P?NP.length:-1;if(P)NP.push(P);});
+    if(!NP.length){ready=true;prog(-1);return;}
+    PAGES=NP;FILEN=Math.max(FILEN||0,S.FILEN||0);
+    var byKey=new Map();CAT.forEach(function(e){byKey.set(e.key,e);});
+    ROWS=[];(S.rows||[]).forEach(function(o){var pg=o.page!=null?map[o.page]:null;if(o.page!=null&&(pg==null||pg<0))return;var r={};for(var k in o){if(k==='selK'||k==='selS'||k==='selL')continue;r[k]=o[k];}r.page=o.page!=null?pg:null;r.cands=[];r.sel=null;
+      var e=o.selK?byKey.get(o.selK):null;if(e&&r.pinned)r.sel={e:e,s:o.selS||1,l:o.selL||0};
+      matchRow(r);
+      if(e&&(!r.sel||r.sel.e!==e)){var f=(r.all||[]).find(function(a){return a.e===e;});r.sel=f||{e:e,s:o.selS||1,l:o.selL||0};}
+      if(r.sel&&r.cands.indexOf(r.sel)<0&&!r.cands.some(function(a){return a.e===r.sel.e;}))r.cands.unshift(r.sel);
+      ROWS.push(r);});
+    VIEW=S.VIEW==='all'?'all':'one';try{setView(VIEW);}catch(e){}
+    var cu=Math.min(Math.max(0,S.CUR||0),PAGES.length-1);ready=true;showPage(cu);render();drawBoxes();drawPgBtns();prog(-1);
+    toast('이전 주문서 '+PAGES.length+'장 불러옴 · «모두 삭제» 전까지 이 PC 보관');
+    var un=PAGES.filter(function(P){return !P.fin;});if(un.length){READQ=READQ.then(function(){return readAll(un);}).catch(function(e){console.error(e);});}
+    if(pages.some(function(P){return !P;}))later();}
+  var n=0,iv=setInterval(function(){n++;var gateOn=$('#gate')&&$('#gate').style.display==='flex';if((typeof CAT!=='undefined'&&CAT.length)||gateOn||n>120){clearInterval(iv);if(gateOn){ready=false;return;}restore().catch(function(e){console.error(e);ready=true;});}},250);
+})();</script>
 <script id="od-hb-align">/* 왼쪽 위 3선 메뉴 버튼 = CI 세로 중심에 맞춤 */
 (function(){function al(){var b=document.querySelector('.dbfm-btn'),c=document.querySelector('header img.ci');if(!b||!c)return;var r=c.getBoundingClientRect();if(!r.height)return;var t=Math.max(2,Math.round(r.top+r.height/2-b.offsetHeight/2));if(b.style.top!==t+'px')b.style.setProperty('top',t+'px','important');}
   al();window.addEventListener('load',al);window.addEventListener('resize',al);var n=0,iv=setInterval(function(){al();if(++n>20)clearInterval(iv);},250);var ci=document.querySelector('header img.ci');if(ci)ci.addEventListener('load',al);})();</script>
