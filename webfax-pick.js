@@ -56,7 +56,7 @@
   function css() {
     if (document.getElementById('wfpCss')) return;
     var s = document.createElement('style'); s.id = 'wfpCss';
-    s.textContent = '#omDd .wfpB{display:flex;align-items:center;gap:6px;padding:0 12px 6px 34px;font-size:11.5px;color:#1d4ed8;font-weight:700;cursor:pointer;user-select:none}' +
+    s.textContent = '#omDd .wfpB{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;margin-left:4px;font-size:11.5px;color:#1d4ed8;font-weight:700;cursor:pointer;user-select:none}' +
       '#omDd .wfpB{border-radius:6px;transition:color .12s,background .12s}#omDd .wfpB:hover{text-decoration:none;color:#c2410c;background:#fff7ed}#omDd .wfpB:hover small{color:#c2410c}#omDd .wfpB small{color:#64748b;font-weight:600}' +
       '#omDd .wfpL{margin:0 10px 8px 28px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;padding:4px 0}' +
       '#omDd .wfpI{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:11.5px;cursor:pointer}#omDd .wfpI:hover{background:#eef2ff}' +
@@ -103,11 +103,13 @@
         var lab = c.closest('label'), I = info(day);
         var cnt = I ? I.list.length : null; if (I && !cnt) return;
         var miss = I ? I.list.filter(function (x) { return x.st.miss; }).length : 0;
-        var b = document.createElement('div'); b.className = 'wfpB'; b.dataset.wb = day;
+        var b = document.createElement('span'); b.className = 'wfpB'; b.dataset.wb = day;
         b.innerHTML = (OPEN[day] ? '▾' : '▸') + ' 📠 팩스 목록' + (cnt != null ? ' <small>' + cnt + '건' + (miss ? ' · 안 올림 ' + miss : '') + '</small>' : '');
         var at = lab; while (at.nextElementSibling && /\brc[m]?\b/.test(at.nextElementSibling.className)) at = at.nextElementSibling;
-        at.after(b);
-        if (OPEN[day]) { var t = document.createElement('div'); t.innerHTML = listHtml(day); b.after(t.firstChild); }
+        /* wfp-v5: «팩스 목록 N건»은 날짜 글자 오른쪽(줄 안), 펼친 목록은 날짜 묶음 아래 */
+        var db = lab.querySelector('b'), ai = db; while (ai && ai.nextElementSibling && ai.nextElementSibling.tagName === 'I') ai = ai.nextElementSibling;
+        if (ai) ai.after(b); else at.after(b);
+        if (OPEN[day]) { var t = document.createElement('div'); t.innerHTML = listHtml(day); at.after(t.firstChild); }
       });
     } finally { setTimeout(function () { MUTE = false; }, 0); }
   }
