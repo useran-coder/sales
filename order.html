@@ -580,7 +580,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v66';
+var VER='od-v67';
 /* 출고현황 제품번호 매칭 프로그램이 비고에 붙인 개별번호(내부보강 B1234 · 레이저 D1234 · S00012) 지우고 보여 줌 */
 /* od-v60: 내부보강(상하보강·이너프레임) 규격 = 단가표 규격화 표기 «규격 [길이] 옵션» (매출분석 v1920 stdFmtV1920 과 같은 규칙)
    - 규격 = 품목 규격 첫 «)»까지 · [길이] = 주문에서 확인된 길이(r.len 또는 비고 [2000]), 없으면 [길이]
@@ -625,7 +625,11 @@ async function loadData(){
   var db;
   try{db=await idbOpen();}catch(e){gate('자료를 열 수 없음','브라우저 저장소를 열지 못함 ('+esc(e&&e.message||e)+')');return false;}
   AUTH=await idbGet(db,'auth_v1');
+  /* od-v67 (홈 스레드, 사용자 «오늘 주문서 누르면 로그인 필요 안 나오게»): 토큰이 끝났으면
+     ① 매출분석도구 «자동 로그인»(IDB auth_auto_v1) 저장값으로 조용히 다시 로그인 → ② 없거나 실패면 이 화면에서 바로 로그인 */
+  if(!(AUTH&&AUTH.token&&AUTH.exp&&Date.now()<AUTH.exp)){ gate('로그인 확인 중','잠시만'); var re=await auSilent(db); if(re){ AUTH=re; $('#gate').style.display='none'; } }
   if(!(AUTH&&AUTH.token&&AUTH.exp&&Date.now()<AUTH.exp)){
+    if(await auForm(db)) return loadData();
     gate('로그인 필요','매출분석도구에서 먼저 로그인 후 다시 열기<br><br><a class="btn pri" style="display:inline-flex;align-items:center;text-decoration:none" href="/sales/">매출분석도구 열기</a> &nbsp; <a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="javascript:location.reload()">다시 확인</a>');
     return false;
   }
@@ -671,6 +675,33 @@ async function loadData(){
   return true;
 }
 function gate(m,s){$('#gate').style.display='flex';$('#gateM').textContent=m;$('#gateS').innerHTML=s;}
+/* od-v67 로그인 돕기: 매출분석도구와 같은 서버·같은 저장 모양(auth_v1 {token,id,name,role,exp,urlOverride}) */
+function idbPut(db,k,v){return new Promise(function(res){try{var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=function(){res(true);};tx.onerror=function(){res(false);};}catch(e){res(false);}});}
+function auUnmaskOd(s){try{var t=decodeURIComponent(escape(atob(String(s||''))));var k='dbps@2026#au',o='';for(var i=0;i<t.length;i++)o+=String.fromCharCode(t.charCodeAt(i)^k.charCodeAt(i%k.length));return o;}catch(e){return '';}}
+function auMaskOd(s){try{s=String(s||'');var k='dbps@2026#au',o='';for(var i=0;i<s.length;i++)o+=String.fromCharCode(s.charCodeAt(i)^k.charCodeAt(i%k.length));return btoa(unescape(encodeURIComponent(o)));}catch(e){return '';}}
+async function auSrv(db,prev){var url='',key='';try{url=localStorage.getItem('dpt_auth_url')||'';key=localStorage.getItem('dpt_auth_key')||localStorage.getItem('dpt_sync_key')||'';}catch(e){}
+  if(!url&&prev&&prev.urlOverride)url=prev.urlOverride;
+  if(!url||!key){var S=await idbGet(db,'settings')||{},g=S.gsync||{};url=url||String(g.url||'').trim();key=key||String(g.key||'').trim();}
+  return url&&key?{url:url.trim(),key:key.trim()}:null;}
+async function auLoginOd(db,id,pw){var prev=AUTH||{},c=await auSrv(db,prev);if(!c)throw new Error('서버 주소 없음 — 매출분석도구에서 한 번 로그인 필요');
+  var ctl=window.AbortController?new AbortController():null,tm=ctl?setTimeout(function(){ctl.abort();},25000):null;
+  var r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'auLogin',id:id,pw:pw,key:c.key}),signal:ctl?ctl.signal:undefined});if(tm)clearTimeout(tm);
+  var d=await r.json();if(!d||!d.token||!d.user)throw new Error((d&&(d.error||d.msg))||'로그인 실패');
+  if(d.skey){try{localStorage.setItem('dpt_auth_key',d.skey);}catch(e){}}
+  var a={token:d.token,id:d.user.id,name:d.user.name,role:d.user.role,exp:d.exp,urlOverride:prev.urlOverride||''};await idbPut(db,'auth_v1',a);return a;}
+async function auSilent(db){try{var v=await idbGet(db,'auth_auto_v1');if(!v||!v.id)return null;var pw=auUnmaskOd(v.p);if(!pw)return null;return await auLoginOd(db,v.id,pw);}catch(e){console.warn('자동 로그인',e);return null;}}
+function auForm(db){return new Promise(function(res){
+  gate('로그인','매출분석도구와 같은 아이디·비밀번호<br><form id="odLg" style="display:flex;flex-direction:column;gap:8px;width:260px;margin:10px auto 0">'+
+    '<input id="odLgI" placeholder="아이디" autocomplete="username" style="height:36px;border:1px solid #cbd5e1;border-radius:8px;padding:0 10px;font:inherit">'+
+    '<input id="odLgP" type="password" placeholder="비밀번호" autocomplete="current-password" style="height:36px;border:1px solid #cbd5e1;border-radius:8px;padding:0 10px;font:inherit">'+
+    '<label style="font-size:12.5px;display:flex;align-items:center;gap:6px;justify-content:center"><input type="checkbox" id="odLgA" checked> 이 PC 자동 로그인 (매출분석도구도 같이)</label>'+
+    '<button class="btn pri" type="submit" style="justify-content:center;height:36px">로그인</button><div id="odLgM" style="color:#dc2626;font-size:12.5px;min-height:16px"></div></form>'+
+    '<a href="/sales/" style="font-size:12px;color:#64748b">매출분석도구 열기</a>');
+  var f=$('#odLg');if(!f)return res(false);var I=$('#odLgI');if(AUTH&&AUTH.id)I.value=AUTH.id;(I.value?$('#odLgP'):I).focus();
+  f.addEventListener('submit',async function(ev){ev.preventDefault();var id=I.value.trim(),pw=$('#odLgP').value,M=$('#odLgM');if(!id||!pw){M.textContent='아이디·비밀번호 넣기';return;}
+    M.style.color='#64748b';M.textContent='확인 중…';
+    try{AUTH=await auLoginOd(db,id,pw);if($('#odLgA').checked)await idbPut(db,'auth_auto_v1',{id:id,p:auMaskOd(pw)});$('#gate').style.display='none';res(true);}
+    catch(e){M.style.color='#dc2626';M.textContent=String(e&&e.message||e).slice(0,120);}});});}
 
 /* ───────── 글자 정리·비교 ───────── */
 var SYN=[[/정첩|겅첩|경철|켱첩/g,'경첩'],[/후레임|후램|프래임|후래임|훼임/g,'프레임'],[/도어락|도아록|도어룩|도이록/g,'도어록'],[/보강데|보깅/g,'보강'],[/힌찌/g,'힌지'],[/스트라이커|스트라이크|스트라익/g,'스트라이크'],[/벤딩|밴드/g,'밴딩'],[/스텐레스|스테인레스|스테인리스|서스|SUS/g,'스텐'],[/브라켓트|브래킷|브라킷/g,'브라켓'],[/[″“”＂]/g,'"'],[/[‘’`´]/g,"'"],[/[×ⅹ＊*]/g,'X'],[/㎜|M\/M|MM(?![A-Z])/g,'']];
