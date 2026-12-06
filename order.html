@@ -409,7 +409,7 @@ tr.grp b.gd.late{color:#dc2626}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v22';
+var VER='od-v23';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -1761,6 +1761,43 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   }
   window.dbfMenu={open:open,close:close};
   if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+</script>
+<script id="od-new-version">
+/* 새 버전 알림 (매출분석 v1128·v1176 과 같은 카드): 20초 뒤·5분마다·창 돌아올 때 서버 order.html 의 VER 비교
+   열린 주문서가 없고 1분 넘게 손대지 않았으면 바로 새로고침, 아니면 가운데 카드(나중에 | 새로고침) — 새로고침하면 붙여넣은 주문서는 사라짐 */
+(function(){
+  var HERE=String(typeof VER!=='undefined'?VER:''),busy=false,shownFor='',lastInput=Date.now();
+  ['pointerdown','keydown','input','wheel'].forEach(function(ev){document.addEventListener(ev,function(){lastInput=Date.now();},{capture:true,passive:true});});
+  function bn(v){return +(String(v).match(/(\d+)\s*$/)||[0,0])[1];}
+  function onPages(){try{return location.protocol==='https:'&&/\.github\.io$/i.test(location.hostname);}catch(e){return false;}}
+  function card(ver){var b=document.getElementById('odNewVer');
+    if(!b){b=document.createElement('div');b.id='odNewVer';b.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.28);display:flex;align-items:center;justify-content:center;padding:16px';document.body.appendChild(b);}
+    var n=(typeof PAGES!=='undefined'&&PAGES.length)||0;
+    b.style.display='flex';
+    b.innerHTML='<div style="background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(15,23,42,.25);width:310px;max-width:100%;padding:26px 24px 20px;text-align:center;font-family:inherit">'
+      +'<div style="font-size:30px;line-height:1">🔄</div>'
+      +'<div style="margin-top:12px;font-size:17px;font-weight:800;color:#0f172a">새 버전 있음</div>'
+      +'<div style="margin-top:6px;font-size:13px;color:#64748b"><b style="color:#1d4ed8">'+ver+'</b> · 지금 화면 '+HERE+'</div>'
+      +(n?'<div style="margin-top:6px;font-size:12px;color:#b45309;font-weight:700">새로고침하면 열린 주문서 '+n+'장 다시 붙여넣어야 함<br>표 복사·엑셀 먼저 해두기</div>':'<div style="margin-top:4px;font-size:12px;color:#94a3b8">새로고침하면 바로 적용</div>')
+      +'<div style="display:flex;gap:8px;margin-top:18px">'
+      +'<button type="button" data-k="later" style="flex:1;font:inherit;font-size:13px;font-weight:700;border:1px solid #cbd5e1;border-radius:9px;padding:9px 0;background:#fff;color:#475569;cursor:pointer">나중에</button>'
+      +'<button type="button" data-k="go" style="flex:1;font:inherit;font-size:13px;font-weight:800;border:0;border-radius:9px;padding:9px 0;background:#1e3a5f;color:#fff;cursor:pointer">새로고침</button>'
+      +'</div></div>';
+    b.querySelector('[data-k="go"]').onclick=function(){location.reload();};
+    b.querySelector('[data-k="later"]').onclick=function(){b.style.display='none';};
+    setTimeout(function(){var g=b.querySelector('[data-k="go"]');if(g)g.focus();},0);}
+  window.odVerCard=card;
+  function check(){if(!onPages()||busy)return;busy=true;
+    fetch(location.origin+location.pathname+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){
+      var m=t&&t.match(/var VER='([^']+)'/),there=m?m[1]:'';
+      if(!there||bn(there)<=bn(HERE))return;
+      var open=(typeof PAGES!=='undefined'&&PAGES.length)||0,idle=Date.now()-lastInput>60000;
+      if(!open&&idle){location.reload();return;}
+      if(shownFor!==there){shownFor=there;card(there);}
+    }).catch(function(){}).then(function(){busy=false;});}
+  if(onPages()){setTimeout(check,20000);setInterval(check,5*60*1000);
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(check,1500);});}
 })();
 </script>
 </body>
