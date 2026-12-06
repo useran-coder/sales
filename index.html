@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1924';
+<script>window.APP_BUILD='v1925';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -68323,7 +68323,9 @@ function goalPct(g,m){ var r=goalVal(g,m); if(g.lower&&r.v>0)return Math.max(0,M
 function fmtU(v,u){ if(u==='원')return eok(v); if(u==='%')return Math.round(v)+'%'; return cm(v)+(u?' '+u:''); }
 function goalsHeld(){ return all('goal').filter(function(g){ return +g.y===+S.y&&g.hold; }).sort(function(a,b){ return n0(a.ord)-n0(b.ord); }); }
 function goalsY(){ return all('goal').filter(function(g){ return +g.y===+S.y&&!g.hold; }).sort(function(a,b){ return n0(a.ord)-n0(b.ord)||String(a.t).localeCompare(String(b.t)); }); }
-function tasksY(){ var gs={}; goalsY().forEach(function(g){ gs[g.id]=1; }); return all('task').filter(function(t){ return gs[t.gid]||(!t.gid&&(String(t.s||'').slice(0,4)===String(S.y)||String(t.e||'').slice(0,4)===String(S.y))); }); }
+function inYr(t,Y){ var a=String(t.s||t.e||'').slice(0,10), b=String(t.e||t.s||'').slice(0,10); if(!a)return false; if(b<a){ var x=a; a=b; b=x; } return a<=Y+'-12-31'&&b>=Y+'-01-01'; }
+function goalsX(){ var Y=+S.y, tAll=all('task'); return all('goal').filter(function(g){ return +g.y!==Y&&!g.hold&&tAll.some(function(t){ return t.gid===g.id&&inYr(t,Y); }); }).sort(function(a,b){ return n0(a.y)-n0(b.y)||n0(a.ord)-n0(b.ord); }); }
+function tasksY(){ var gs={}, gx={}; goalsY().forEach(function(g){ gs[g.id]=1; }); goalsX().forEach(function(g){ gx[g.id]=1; }); return all('task').filter(function(t){ return gs[t.gid]||(gx[t.gid]&&inYr(t,S.y))||((!t.gid||!get(t.gid))&&inYr(t,S.y)); }); }
 function devAll(){ return all('dev'); }
 function late(o){ if(o.k==='dev'){ if(+o.stage>=5||o.hold)return false; } else if(o.st==='done'||o.st==='hold')return false; var n=dDays(o.e); return n!=null&&n<0; }
 
@@ -68463,8 +68465,8 @@ function vDash(m){
    +kpi('남은 달 필요 매출',eok(need,2)+'<small>/월</small>',remM>0?('남은 '+remM+'개월 · 전년 동기 '+(yoy==null?'–':'<span class="'+(yoy>=0?'up':'dn')+'">'+pcs(yoy)+'</span>')):'연간 마감')+'</div>';
   h+='<div class="card mb"><h3>월별 목표 대비 실적 <small>'+S.y+'년 · 막대 위 % = 달성률</small><span class="sp"></span><a data-go="perf">상세 표 ›</a></h3>'+chartMonthly(m)+'</div>';
   /* 추진목표·개발품 파이프라인 */
-  var gs=goalsY();
-  var gh=gs.length?gs.slice(0,8).map(function(g,i){ var r=goalVal(g,m), p=goalPct(g,m); return '<div class="li" data-goal="'+g.id+'"><span class="pq" style="background:#111827">'+(i+1)+'</span><span class="x"><b>'+esc(g.t)+'</b> <span class="mu" style="font-size:11.5px">'+esc(g.cat||'')+'</span></span><span class="mu num" style="font-size:12px">'+esc(fmtU(r.v,r.u))+' / '+esc(fmtU(r.t,r.u))+'</span><span style="width:130px">'+prog(p*100,p>=1?'#059669':p>=m.el*.9?'#2563eb':'#ef4444')+'</span></div>'; }).join('')
+  var gs=goalsY(), gxD=goalsX();
+  var gh=gs.length||gxD.length?gs.slice(0,8).map(function(g,i){ var r=goalVal(g,m), p=goalPct(g,m); return '<div class="li" data-goal="'+g.id+'"><span class="pq" style="background:#111827">'+(i+1)+'</span><span class="x"><b>'+esc(g.t)+'</b> <span class="mu" style="font-size:11.5px">'+esc(g.cat||'')+'</span></span><span class="mu num" style="font-size:12px">'+esc(fmtU(r.v,r.u))+' / '+esc(fmtU(r.t,r.u))+'</span><span style="width:130px">'+prog(p*100,p>=1?'#059669':p>=m.el*.9?'#2563eb':'#ef4444')+'</span></div>'; }).join('')+gxD.map(function(g){ var n=all('task').filter(function(t){ return t.gid===g.id&&inYr(t,S.y); }).length; return '<div class="li" data-goal="'+g.id+'"><span class="pq" style="background:#64748b">↪</span><span class="x"><b>'+esc(g.t)+'</b> <span class="mu" style="font-size:11.5px">'+g.y+'년 목표 · '+S.y+'년 과제 '+n+'건</span></span></div>'; }).join('')
     :'<div class="empty">'+S.y+'년 추진목표 없음<br><button type="button" class="btn sm" style="margin-top:8px" data-go="goal">목표 등록하기</button></div>';
   var dv=devAll(), cnt=STG.map(function(){ return 0; }), am=STG.map(function(){ return 0; }), hold=0;
   dv.forEach(function(d){ if(d.hold){ hold++; return; } var s=Math.max(0,Math.min(5,+d.stage||0)); cnt[s]++; am[s]+=n0(d.amt); });
@@ -68546,7 +68548,8 @@ function vGoal(m){
   var gH=goalsHeld(); if(gH.length||S.gh)h+='<button type="button" class="hbtn'+(S.gh?' on':'')+'" data-act="ghold" title="'+(S.gh?'보류 목표 닫기':'보류 목표 보기')+' ('+gH.length+'개)" aria-label="보류 목표"><i></i><i></i>'+(gH.length?'<b class="num">'+gH.length+'</b>':'')+'</button>';
   h+='<span class="sp"></span><input type="search" placeholder="목표·과제 검색" data-q="tq" value="'+esc(S.tq)+'"></div>';
   if(S.gh)return h+heldList(m,gH);
-  if(!gs.length)return h+'<div class="card"><div class="empty">'+S.y+'년 추진목표 없음<br><span style="font-size:12px">매출·신규 개척·개발품 등 핵심 목표를 등록하고, 아래에 실행 과제를 붙여 관리'+(+S.y===2027?' · 2027 사업계획 main point 를 불러와 시작 가능':'')+'</span></div></div>';
+  var gx=goalsX();
+  if(!gs.length&&!gx.length)return h+'<div class="card"><div class="empty">'+S.y+'년 추진목표 없음<br><span style="font-size:12px">매출·신규 개척·개발품 등 핵심 목표를 등록하고, 아래에 실행 과제를 붙여 관리'+(+S.y===2027?' · 2027 사업계획 main point 를 불러와 시작 가능':'')+'</span></div></div>';
   var q=String(S.tq||'').trim().toLowerCase();
   var tAll=all('task');
   /* 요약 */
@@ -68558,6 +68561,7 @@ function vGoal(m){
     +kpi('지연','<span class="'+(lt?'dn':'')+'">'+lt+'</span><small>건</small>','마감일 지남·미완료')
     +kpi('완료율',pc(tasksY().length?tc.done/tasksY().length:0,0),'보류 '+tc.hold,tasksY().length?tc.done/tasksY().length:0,null,'#059669')+'</div>';
   gs.forEach(function(g,i){ h+=goalCard(g,i,m,q,tAll,false); });
+  if(gx.length){ var tY=tAll.filter(function(t){ return inYr(t,S.y); }); h+='<div class="note" style="margin:14px 0 8px">↪ 다른 연도 추진목표 중 '+S.y+'년에 기간이 걸친 과제 · 목표 달성률은 해당 연도에서 확인</div>'; gx.forEach(function(g,i){ h+=goalCard(g,i,m,q,tY,false,g.y); }); }
   var orphan=tAll.filter(function(t){ return !t.gid||!get(t.gid); }).filter(function(t){ return !q||String(t.t).toLowerCase().indexOf(q)>=0; });
   if(orphan.length)h+='<div class="goal"><div class="gh"><div class="gno" style="background:#94a3b8">·</div><div class="gt"><b>목표 미지정 과제</b><span>추진목표에 연결 안 된 과제</span></div></div><div class="gtasks">'+orphan.map(taskRow).join('')+'</div></div>';
   return h;
@@ -68566,15 +68570,15 @@ function heldList(m,gH){ var tAll=all('task'), q=String(S.tq||'').trim().toLower
   var h='<div class="note" style="margin:0 0 10px">⏸ 보류한 추진목표 '+gH.length+'개 · 종합 현황·간트·일정표·칸반에서 빠짐 · 목표 누르고 «▶ 보류 해제» 하면 다시 진행 목록으로</div>';
   if(!gH.length)return h+'<div class="card"><div class="empty">보류한 목표 없음</div></div>';
   gH.forEach(function(g,i){ h+=goalCard(g,i,m,q,tAll,true); }); return h; }
-function goalCard(g,i,m,q,tAll,held){ var h='';
+function goalCard(g,i,m,q,tAll,held,xy){ var h='';
     var ts=tAll.filter(function(t){ return t.gid===g.id; }).sort(function(a,b){ return String(a.e||'9').localeCompare(String(b.e||'9')); });
     if(q&&String(g.t+' '+(g.kpi||'')+' '+(g.owner||'')).toLowerCase().indexOf(q)<0){ ts=ts.filter(function(t){ return String(t.t+' '+(t.owner||'')).toLowerCase().indexOf(q)>=0; }); if(!ts.length)return ''; }
     var r=goalVal(g,m), p=goalPct(g,m), col=p>=1?'#059669':(p>=m.el*.9?'#2563eb':'#ef4444');
     var dn=ts.filter(function(t){ return t.st==='done'; }).length;
-    h+='<div class="goal'+(held?' held':'')+'"><div class="gh" data-edit="'+g.id+'"><div class="gno">'+(held?'⏸':(i+1))+'</div><div class="gt"><b>'+esc(g.t)+'</b><span>'+[g.cat,g.kpi?('지표 : '+g.kpi):'',g.owner?('책임 : '+g.owner):'',g.due?('기한 '+g.due):''].filter(Boolean).map(esc).join(' · ')+'</span></div>'
+    h+='<div class="goal'+(held?' held':'')+'"><div class="gh" data-edit="'+g.id+'"><div class="gno"'+(xy?' style="background:#64748b"':'')+'>'+(held?'⏸':xy?'↪':(i+1))+'</div><div class="gt"><b>'+esc(g.t)+'</b><span>'+[g.cat,g.kpi?('지표 : '+g.kpi):'',g.owner?('책임 : '+g.owner):'',g.due?('기한 '+g.due):''].filter(Boolean).map(esc).join(' · ')+'</span></div>'
       +(held?'<span class="bd wn">보류'+(g.holdAt?' '+esc(g.holdAt):'')+'</span><button type="button" class="btn sm" data-unhold="'+g.id+'">▶ 보류 해제</button>':'')+'<span class="bd">과제 '+dn+'/'+ts.length+'</span>'
-      +'<div class="gk"><div class="kv"><span>'+(g.auto==='sales'?'누계 매출':g.auto==='newcust'?'신규 거래처':g.auto==='dev'?'양산 전환':g.auto==='task'?'과제 진척':'현재')+' <b class="num">'+esc(fmtU(r.v,r.u))+'</b></span><span>목표 <b class="num">'+esc(fmtU(r.t,r.u))+'</b></span></div>'+prog(p*100,col)+'</div></div>'
-      +'<div class="gtasks">'+ts.map(taskRow).join('')+'<button type="button" class="addln" data-new="task" data-gid="'+g.id+'">＋ 과제 추가</button>'
+      +(xy?'<span class="bd ac">'+xy+'년 목표</span><button type="button" class="btn sm" data-goy="'+xy+'">'+xy+'년 보기 ›</button></div>':'<div class="gk"><div class="kv"><span>'+(g.auto==='sales'?'누계 매출':g.auto==='newcust'?'신규 거래처':g.auto==='dev'?'양산 전환':g.auto==='task'?'과제 진척':'현재')+' <b class="num">'+esc(fmtU(r.v,r.u))+'</b></span><span>목표 <b class="num">'+esc(fmtU(r.t,r.u))+'</b></span></div>'+prog(p*100,col)+'</div></div>')
+      +'<div class="gtasks">'+ts.map(taskRow).join('')+(xy?'':'<button type="button" class="addln" data-new="task" data-gid="'+g.id+'">＋ 과제 추가</button>')
       +(g.memo?'<div class="note" style="white-space:pre-wrap">📝 '+esc(g.memo)+'</div>':'')+'</div></div>';
   return h;
 }
@@ -68640,7 +68644,8 @@ var GZ={m:{dw:3.2,lab:'1년'},q:{dw:9,lab:'분기'},w:{dw:22,lab:'월'}};
 function ganItems(){
   var g=[], gs=goalsY(), tAll=all('task'), dv=devAll();
   if(S.gn!=='dev'){ gs.forEach(function(G){ var ts=tAll.filter(function(t){ return t.gid===G.id; }).sort(function(a,b){ return String(a.s||a.e||'9').localeCompare(String(b.s||b.e||'9')); }); g.push({grp:1,t:'🎯 '+G.t,id:G.id,n:ts.length}); ts.forEach(function(t){ g.push({o:t}); }); });
-    var or=tAll.filter(function(t){ return (!t.gid||!get(t.gid))&&(String(t.s||t.e||'').slice(0,4)===String(S.y)); }); if(or.length){ g.push({grp:1,t:'목표 미지정 과제',n:or.length}); or.forEach(function(t){ g.push({o:t}); }); } }
+    goalsX().forEach(function(G){ var ts=tAll.filter(function(t){ return t.gid===G.id&&inYr(t,S.y); }).sort(function(a,b){ return String(a.s||a.e||'9').localeCompare(String(b.s||b.e||'9')); }); g.push({grp:1,t:'↪ '+G.t+' ('+G.y+'년 목표)',id:G.id,n:ts.length}); ts.forEach(function(t){ g.push({o:t}); }); });
+    var or=tAll.filter(function(t){ return (!t.gid||!get(t.gid))&&inYr(t,S.y); }); if(or.length){ g.push({grp:1,t:'목표 미지정 과제',n:or.length}); or.forEach(function(t){ g.push({o:t}); }); } }
   if(S.gn!=='task'){ var dl=dv.slice().sort(function(a,b){ return (n0(a.pri)||2)-(n0(b.pri)||2)||String(a.s||'9').localeCompare(String(b.s||'9')); }); if(dl.length){ g.push({grp:1,t:'🧪 개발품',n:dl.length}); dl.forEach(function(d){ g.push({o:d}); }); } }
   return g;
 }
@@ -68747,7 +68752,8 @@ function edit(o,isNew){
     if(!isNew){ var ts=all('task').filter(function(t){ return t.gid===o.id; }); h+='<div class="log"><h4>연결 과제 '+ts.length+'건</h4>'+ts.map(function(t){ return '<div class="lr"><span class="d">'+tstOf(t.st)[1]+'</span><span class="x">'+esc(t.t)+'</span><span class="by">'+esc(t.owner||'')+' '+esc(t.e||'')+'</span></div>'; }).join('')+'<div class="la"><button type="button" class="btn sm" data-new="task" data-gid="'+o.id+'">＋ 과제 추가</button></div></div>'; }
     openMd(isNew?'추진목표 추가':'추진목표',h,o,isNew); return; }
   if(o.k==='task'){
-    var gs=goalsY().map(function(g){ return [g.id,g.t]; });
+    var gsL=goalsY().concat(goalsX()), cg=get(o.gid); if(cg&&!gsL.some(function(g){ return g.id===cg.id; }))gsL.push(cg);
+    var gs=gsL.map(function(g){ return [g.id,(+g.y!==+S.y?'['+g.y+'] ':'')+g.t]; });
     h='<div class="fm">'+fIn('t','과제명 *',o.t,'w3')+fSel('pri','우선순위',[[1,'상'],[2,'중'],[3,'하']],o.pri||2,'')
       +fSel('gid','추진목표',gs,o.gid,'w2','(목표 미지정)')+fSel('st','상태',TST.map(function(x){ return [x[0],x[1]]; }),o.st||'todo','')+fIn('owner','담당',o.owner,'','text','','bzPpl')
       +fIn('s','시작일',o.s,'','date')+fIn('e','마감일',o.e,'','date')+'<label class="w2">진척 <b class="num" id="bzPv">'+Math.round(n0(o.p))+'%</b><input data-f="p" type="range" min="0" max="100" step="5" value="'+Math.round(n0(o.p))+'"></label>'
@@ -68791,6 +68797,7 @@ function mSave(){ var o=readForm(); if(!o)return; if(!o.t){ toast('이름을 입
 function onClick(e){
   var t=e.target, a;
   if((a=t.closest('[data-tab]'))){ go(a.getAttribute('data-tab')); return; }
+  if((a=t.closest('[data-goy]'))){ e.stopPropagation(); S.y=+a.getAttribute('data-goy'); S.calY=0; keepUi(); M=null; render(); return; }
   if((a=t.closest('[data-yr]'))){ S.y=+S.y+(+a.getAttribute('data-yr')); S.calY=0; keepUi(); M=null; render(); return; }
   if((a=t.closest('[data-act]'))){ var ac=a.getAttribute('data-act');
     if(ac==='pull'){ pull(true); return; }
