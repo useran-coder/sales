@@ -1,0 +1,161 @@
+/* wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
+   → 서버에 ~q_<팩스번호> 요청 기록 → Aside 루틴(5분마다)이 그 PC로 받아 주문서 함에 올림.
+   그림(파일)은 PC끼리 주고받지 않음. 읽고 고친 내용은 주문서 매칭이 서버로 동기화. */
+(function () {
+  'use strict';
+  var PCID = (function () { try { return localStorage.getItem('orderPcIdV1') || ''; } catch (e) { return ''; } })();
+  var S = null, SAT = 0, LOADING = null, OPEN = {}, PICK = {}, MSG = {};
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function k9(n) { var x = /(?:^|_)(\d{4})_(\d{6})(?=[_.\s]|$)/.exec(String(n || '')); return x ? (x[1] + '_' + x[2]).slice(0, 9) : ''; }
+  function cfg() {
+    var url = '', key = '';
+    try { url = localStorage.getItem('dpt_auth_url') || ''; key = localStorage.getItem('dpt_auth_key') || localStorage.getItem('dpt_sync_key') || ''; } catch (e) {}
+    var tok = window.AUTH && window.AUTH.token;
+    return url && key && tok ? { url: url.trim(), key: key.trim(), token: tok } : null;
+  }
+  async function srv(p, ms) {
+    var c = cfg(); if (!c) throw new Error('서버 설정 없음 (매출분석도구 로그인 필요)');
+    p.key = c.key; p.token = c.token;
+    var ctl = new AbortController(), tm = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, ms || 90000), r;
+    try { r = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p), signal: ctl.signal }); }
+    finally { clearTimeout(tm); }
+    var d = JSON.parse(await r.text()); if (d && (d.error || d.ok === false)) throw new Error(d.error || '서버 오류'); return d;
+  }
+  async function load(force) {
+    if (!force && S && Date.now() - SAT < 60000) return S;
+    if (LOADING) return LOADING;
+    LOADING = (async function () { try { var d = await srv({ action: 'omGet', since: 0 }, 60000); S = (d.st && d.st.pages) || {}; SAT = Date.now(); return S; } finally { LOADING = null; } })();
+    return LOADING;
+  }
+  function here() { var o = {}; (window.PAGES || []).forEach(function (p) { var k = k9((p.file && p.file.name) || p.name); if (k) o[k] = (o[k] || 0) + 1; }); return o; }
+  function info(day) {
+    if (!S) return null;
+    var w = S['~w_' + day.replace(/-/g, '')], L = (w && w.m && w.m.list) || [];
+    if (!L.length) return { list: [] };
+    var sv = {}, dl = {}, H = here();
+    Object.keys(S).forEach(function (u) {
+      var m = (S[u] && S[u].m) || {};
+      if (u.indexOf('~d_') === 0) { var kd = String(m.key || '').slice(0, 9); if (kd) dl[kd] = 1; return; }
+      if (u.charAt(0) === '~') return;
+      var k = k9((m.file && m.file.name) || m.name); if (k) sv[k] = (sv[k] || 0) + 1;
+    });
+    return {
+      list: L.map(function (f) {
+        var k = String(f.key || '').slice(0, 9), q = f.id && S['~q_' + f.id], qm = q && q.m || null, st;
+        if (H[k]) st = { c: 'ok', t: '✓ 이 PC ' + H[k] + '장', dis: 1 };
+        else if (qm && qm.st === 'req') st = { c: 'rq', t: '⏳ 요청됨' + (qm.pc && qm.pc !== PCID ? ' (다른 PC)' : ''), dis: 1 };
+        else if (qm && qm.st === 'fail') st = { c: 'bad', t: '⚠ 실패' + (qm.err ? ': ' + qm.err : '') };
+        else if (sv[k]) st = { c: 'sv', t: '내용 있음 · 그림 없음' };
+        else if (dl[k]) st = { c: 'z', t: '지움' };
+        else st = { c: 'bad', t: '안 올림', miss: 1 };
+        return { f: f, st: st };
+      })
+    };
+  }
+  function css() {
+    if (document.getElementById('wfpCss')) return;
+    var s = document.createElement('style'); s.id = 'wfpCss';
+    s.textContent = '#omDd .wfpB{display:flex;align-items:center;gap:6px;padding:0 12px 6px 34px;font-size:11.5px;color:#1d4ed8;font-weight:700;cursor:pointer;user-select:none}' +
+      '#omDd .wfpB:hover{text-decoration:underline}#omDd .wfpB small{color:#64748b;font-weight:600}' +
+      '#omDd .wfpL{margin:0 10px 8px 28px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;padding:4px 0}' +
+      '#omDd .wfpI{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:11.5px;cursor:pointer}#omDd .wfpI:hover{background:#eef2ff}' +
+      '#omDd .wfpI input{margin:0;visibility:visible}#omDd .wfpI .t{color:#475569;font-variant-numeric:tabular-nums}#omDd .wfpI .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#0f172a}' +
+      '#omDd .wfpI .p{color:#64748b}#omDd .wfpI.dis{opacity:.6;cursor:default}' +
+      '#omDd .wfpS{font-size:10.5px;white-space:nowrap;border-radius:5px;padding:0 5px}#omDd .wfpS.ok{color:#15803d;background:#dcfce7}#omDd .wfpS.rq{color:#1d4ed8;background:#dbeafe}' +
+      '#omDd .wfpS.bad{color:#b91c1c;background:#fee2e2}#omDd .wfpS.sv{color:#92400e;background:#fef3c7}#omDd .wfpS.z{color:#64748b;background:#e2e8f0}' +
+      '#omDd .wfpA{display:flex;gap:6px;align-items:center;padding:6px 8px 4px;border-top:1px solid #e2e8f0;margin-top:2px}' +
+      '#omDd .wfpA button{font:inherit;font-size:11.5px;font-weight:700;border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:3px 8px;cursor:pointer}' +
+      '#omDd .wfpA button.go{background:#1e3a5f;color:#fff;border-color:#1e3a5f}#omDd .wfpA button:disabled{opacity:.45;cursor:default}' +
+      '#omDd .wfpM{font-size:10.5px;color:#475569;padding:2px 8px 4px;line-height:1.45}#omDd .wfpE{font-size:11px;color:#94a3b8;padding:6px 8px}';
+    document.head.appendChild(s);
+  }
+  function listHtml(day) {
+    var I = info(day);
+    if (!I) return '<div class="wfpL"><div class="wfpE">불러오는 중…</div></div>';
+    if (!I.list.length) return '<div class="wfpL"><div class="wfpE">웹팩스 목록 없음 (Aside가 확인하면 생김)</div></div>';
+    var P = PICK[day] || (PICK[day] = {}), n = 0;
+    var h = I.list.map(function (x) {
+      var f = x.f, id = String(f.id || ''), on = !!P[id] && !x.st.dis; if (on) n++;
+      var who = f.from && f.from !== '-' ? f.from : (f.num || '미상');
+      return '<label class="wfpI' + (x.st.dis || !id ? ' dis' : '') + '"><input type="checkbox" data-wfp="' + esc(id) + '" data-wday="' + esc(day) + '"' + (on ? ' checked' : '') + (x.st.dis || !id ? ' disabled' : '') + '>' +
+        '<span class="t">' + esc(String(f.t || '').slice(0, 5)) + '</span><span class="n" title="' + esc(who + ' · ' + (f.num || '')) + '">' + esc(who) + '</span>' +
+        '<span class="p">' + (+f.pg || 0) + '장</span><span class="wfpS ' + x.st.c + '">' + esc(x.st.t) + '</span></label>';
+    }).join('');
+    var miss = I.list.filter(function (x) { return x.st.miss && x.f.id; }).length;
+    if (MSG[day] && /요청됨/.test(MSG[day]) && !I.list.some(function (x) { return x.st.c === 'rq'; })) delete MSG[day];
+    h += '<div class="wfpA"><button data-wfa="miss" data-wday="' + esc(day) + '"' + (miss ? '' : ' disabled') + '>안 올린 것 ' + miss + '</button>' +
+      '<button data-wfa="none" data-wday="' + esc(day) + '">선택 해제</button>' +
+      '<button class="go" data-wfa="go" data-wday="' + esc(day) + '"' + (n ? '' : ' disabled') + '>불러오기 ' + n + '건</button></div>';
+    h += '<div class="wfpM">' + esc(MSG[day] || '고르면 Aside가 5분 안에 U+웹팩스에서 받아 이 PC 주문서 함에 올림 · 다른 PC와 그림은 안 주고받음') + '</div>';
+    return '<div class="wfpL" data-wl="' + esc(day) + '">' + h + '</div>';
+  }
+  var MUTE = false;
+  function inject() {
+    var dd = document.getElementById('omDd'); if (!dd || !dd.classList.contains('on')) return;
+    MUTE = true;
+    try {
+      css();
+      dd.querySelectorAll('.wfpB,.wfpL').forEach(function (e) { e.remove(); });
+      dd.querySelectorAll('label.r input[data-ds]').forEach(function (c) {
+        var day = c.dataset.ds; if (!/^\d{4}-\d\d-\d\d$/.test(day)) return;
+        var lab = c.closest('label'), I = info(day);
+        var cnt = I ? I.list.length : null; if (I && !cnt) return;
+        var miss = I ? I.list.filter(function (x) { return x.st.miss; }).length : 0;
+        var b = document.createElement('div'); b.className = 'wfpB'; b.dataset.wb = day;
+        b.innerHTML = (OPEN[day] ? '▾' : '▸') + ' 📠 팩스 목록' + (cnt != null ? ' <small>' + cnt + '건' + (miss ? ' · 안 올림 ' + miss : '') + '</small>' : '');
+        var at = lab; while (at.nextElementSibling && /\brc[m]?\b/.test(at.nextElementSibling.className)) at = at.nextElementSibling;
+        at.after(b);
+        if (OPEN[day]) { var t = document.createElement('div'); t.innerHTML = listHtml(day); b.after(t.firstChild); }
+      });
+    } finally { setTimeout(function () { MUTE = false; }, 0); }
+  }
+  async function refresh(force) { try { await load(force); } catch (e) { console.warn('웹팩스 목록', e); } inject(); }
+  async function request(day) {
+    var I = info(day), P = PICK[day] || {}, now = Date.now(), pg = {}, n = 0;
+    (I && I.list || []).forEach(function (x) {
+      var f = x.f; if (!f.id || !P[f.id] || x.st.dis) return;
+      pg['~q_' + f.id] = { m: { wq: 1, st: 'req', id: String(f.id), day: day, key: f.key, t: f.t, from: f.from || '', num: f.num || '', pg: +f.pg || 0, pc: PCID, at: now }, rows: [], at: now }; n++;
+    });
+    if (!n) return;
+    MSG[day] = n + '건 요청 보내는 중…'; inject();
+    try {
+      await srv({ action: 'omPush', pages: pg, imgs: {}, del: [] }, 120000);
+      Object.keys(pg).forEach(function (u) { S[u] = pg[u]; });
+      PICK[day] = {}; MSG[day] = n + '건 요청됨 · Aside가 5분 안에 받아 주문서 함에 올림';
+      if (typeof window.toast === 'function') window.toast('📠 팩스 ' + n + '건 불러오기 요청 · 5분 안에 들어옴');
+    } catch (e) { MSG[day] = '요청 실패: ' + (e.message || e); }
+    inject();
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('#omDd .wfpB');
+    if (b) { ev.preventDefault(); ev.stopPropagation(); var d = b.dataset.wb; OPEN[d] = !OPEN[d]; inject(); if (OPEN[d]) refresh(false); return; }
+    var a = ev.target.closest && ev.target.closest('#omDd [data-wfa]');
+    if (a) {
+      ev.preventDefault(); ev.stopPropagation(); var day = a.dataset.wday, P = PICK[day] || (PICK[day] = {});
+      if (a.dataset.wfa === 'miss') { (info(day) || { list: [] }).list.forEach(function (x) { if (x.st.miss && x.f.id) P[x.f.id] = 1; }); inject(); }
+      else if (a.dataset.wfa === 'none') { PICK[day] = {}; inject(); }
+      else if (a.dataset.wfa === 'go') request(day);
+    }
+  }, true);
+  document.addEventListener('change', function (ev) {
+    var c = ev.target.closest && ev.target.closest('#omDd input[data-wfp]'); if (!c) return;
+    ev.stopPropagation(); var day = c.dataset.wday, P = PICK[day] || (PICK[day] = {});
+    if (c.checked) P[c.dataset.wfp] = 1; else delete P[c.dataset.wfp];
+    inject();
+  }, true);
+  function hook() {
+    var dd = document.getElementById('omDd'); if (!dd) { setTimeout(hook, 1000); return; }
+    new MutationObserver(function () { if (!MUTE) { inject(); if (dd.classList.contains('on') && (!S || Date.now() - SAT > 60000)) refresh(false); } })
+      .observe(dd, { childList: true, attributes: true, attributeFilter: ['class'] });
+    if (dd.classList.contains('on')) refresh(false);
+  }
+  hook();
+  setInterval(function () { /* 요청 대기 중이면 30초마다 상태 새로 */
+    var dd = document.getElementById('omDd'); if (!dd || !dd.classList.contains('on') || !S) return;
+    var pend = Object.keys(S).some(function (u) { return u.indexOf('~q_') === 0 && S[u].m && S[u].m.st === 'req' && S[u].m.pc === PCID; });
+    if (pend) refresh(true);
+  }, 30000);
+  window.wfpRefresh = function () { return refresh(true); };
+  window.WFP_VER = 'wfp-v1';
+})();
