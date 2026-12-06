@@ -473,8 +473,8 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
 <body>
 <header>
   <img class="ci" src="ocr/ci.png" alt="">
-  <h1>주문서 매칭</h1><span class="ver" id="ver"></span>
-  <span class="stat" id="dstat">자료 읽는 중</span><span id="omSt" class="omst" title="다른 PC 동기화 상태"></span><span id="omDw"><button type="button" id="omDb" class="omdb" title="다른 PC 주문서 날짜별 불러오기">📅 날짜별 불러오기 ▾</button><div id="omDd"></div></span>
+  <h1>주문서 매칭</h1><span class="ver" id="ver"></span><span id="omDw"><button type="button" id="omDb" class="omdb" title="다른 PC 주문서 날짜별 불러오기">📅 날짜별 불러오기 ▾</button><div id="omDd"></div></span>
+  <span class="stat" id="dstat">자료 읽는 중</span><span id="omSt" class="omst" title="다른 PC 동기화 상태"></span>
   <span class="sp"></span>
   <button class="btn pri" id="openBtn">📂 주문서 열기</button>
   <input type="file" id="fileIn" accept=".pdf,.png,.jpg,.jpeg,.gif,.bmp,.webp,.tif,.tiff,image/*,application/pdf" multiple hidden>
@@ -558,7 +558,7 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v51';
+var VER='od-v52';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -802,7 +802,8 @@ var IBF='all',IBS=(function(){try{return localStorage.getItem('orderIbSortV1')||
 function pageStat(i){var rs=ROWS.filter(function(r){return r.page===i&&!isHid(r);}),ok=rs.filter(function(r){return r.sel&&r.sel.s>=.8;}).length,du=[];
   rs.forEach(function(r){var d=rowDue(r);if(d&&du.indexOf(d)<0)du.push(d);});du.sort();var P=PAGES[i];if(!du.length&&P&&P.due)du.push(P.due);
   var cf=rs.filter(function(r){return r.cf&&r.sel;}).length;return {n:rs.length,ok:ok,warn:rs.length-ok,due:du[0]||'',nc:!!(P&&P.fin&&!P.cust),cf:cf,all:rs.length>0&&cf===rs.length};}
-function drawPgBtns(){
+function fixFutureDates(){var td=todayYmd(),ch=0;PAGES.forEach(function(P){if(!P.date||P.date<=td||P.dateMan||!P.fin)return;var a=dateOf(P.txt||'',P.due);var nd=a.d&&a.d<=td?a.d:'';if(nd!==P.date){P.date=nd;ch=1;}});return ch;}
+function drawPgBtns(){try{fixFutureDates();}catch(e){}
   document.body.classList.toggle('has',PAGES.length>0);
   var el=$('#thumbs');if(!PAGES.length){el.innerHTML='';return;}
   var st=PAGES.map(function(p,i){return pageStat(i);});
@@ -1456,8 +1457,11 @@ function ymdFix(y,m,d){y=+y;m=+m;d=+d;if(!(m>=1&&m<=12&&d>=1&&d<=31))return '';v
   if(Math.abs(y-ny)>1){y=ny;if(now.getMonth()+1>=10&&m<=3)y=ny+1;}
   return y+'-'+('0'+m).slice(-2)+'-'+('0'+d).slice(-2);}
 /* 발주일: 글 안 날짜 중 «발주·주문·작성·일련·일자» 붙은 것 > 납기 날짜 아닌 것 중 가장 이른 날 (첫 날짜가 납기일자였던 더굿도어 사례) */
-function dateOf(t,due){t=String(t||'').replace(/\s/g,'');var re=/(20\d\d)[\/\.\-년](\d{1,2})[\/\.\-월](\d{1,2})/g,m,c=[],lab='';
-  while((m=re.exec(t))){var d=ymdFix(m[1],m[2],m[3]);if(!d||d===due)continue;var pre=t.slice(Math.max(0,m.index-10),m.index);
+function todayYmd(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function dateOf(t,due){var t0=String(t||'');t=t0.replace(/\s/g,'');var re=/(20\d\d)[\/\.\-년](\d{1,2})[\/\.\-월](\d{1,2})/g,m,c=[],lab='',td=todayYmd();
+  var MO={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12},re2=/\b(\d{1,2})\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(20\d\d)/gi,m2;
+  while((m2=re2.exec(t0))){var d2=ymdFix(m2[3],MO[m2[2].toLowerCase().slice(0,3)],m2[1]);if(d2&&d2<=td&&d2!==due)c.push(d2);} /* 팩스 머리줄 «04 Dec 2026 16:19» */
+  while((m=re.exec(t))){var d=ymdFix(m[1],m[2],m[3]);if(!d||d===due||d>td)continue; /* 오늘보다 뒤 = 납기·입고일 */var pre=t.slice(Math.max(0,m.index-10),m.index);
     if(/(입고|납기|납품|도착|출하|배송)(요청)?(일자|일|예정일)?[^\d]{0,8}$/.test(pre))continue;
     if(!lab&&/(발주|주문|작성|일련|등록|발행|date)[^\d]{0,6}$/i.test(pre))lab=d;c.push(d);}
   c.sort();return {d:lab||c[0]||'',lab:!!lab};}
@@ -2005,7 +2009,7 @@ $('#qeGo').onclick=function(){var rs=QEM==='grid'?qgRows():qeRows();if(!rs.lengt
   rs.forEach(function(r){r.qe=1;ROWS.push(r);});var P=PAGES[CUR];P.qeText=$('#qeT').value;P.qeGrid=QG.filter(qgUsed);P.qeMode=QEM;qdClose();
   $('#qe').classList.remove('on');SELB=-1;render();drawBoxes();toast(rs.length+'줄 넣음 · 다시 고치려면 «✍ 직접 입력»');};
 $('#ohDate').addEventListener('focus',function(){var P=PAGES[CUR];this.value=P&&P.date||'';this.select();});
-$('#ohDate').addEventListener('change',function(){var P=PAGES[CUR];if(!P)return;var v=dueParse(this.value);if(v&&!/^\d{4}-\d\d-\d\d$/.test(v)){toast('날짜 모양 아님: '+this.value);v=P.date;}P.date=v||'';this.blur();drawPgBtns();render();toast((CIRC[CUR]||'')+' 발주일 → '+(P.date||'없음'));});
+$('#ohDate').addEventListener('change',function(){var P=PAGES[CUR];if(!P)return;var v=dueParse(this.value);P.dateMan=1;if(v&&!/^\d{4}-\d\d-\d\d$/.test(v)){toast('날짜 모양 아님: '+this.value);v=P.date;}P.date=v||'';this.blur();drawPgBtns();render();toast((CIRC[CUR]||'')+' 발주일 → '+(P.date||'없음'));});
 $('#ohDate').addEventListener('keydown',function(ev){if(ev.key==='Enter')this.blur();});
 $('#ohDate').addEventListener('blur',function(){drawOHead();});
 $('#ohDue').addEventListener('keydown',function(ev){if(ev.key==='Enter')this.blur();});
@@ -2264,7 +2268,7 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   var SK={cands:1,all:1,sel:1,qv:1,hs:1,page:1,box0:1};
   function uidOf(P){if(!P.uid)P.uid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);return P.uid;}
   function fkOf(P){if(!P.file)return null;if(!P.file.fk){var fp=PAGES.filter(function(q){return q.file&&q.file.id===P.file.id;});var f0=fp.find(function(q){return q.file.k===1;})||fp[0];var fk=uidOf(f0);fp.forEach(function(q){q.file.fk=fk;});FKMAP[fk]=P.file.id;}return P.file.fk;}
-  function rec(P,i){var m={name:P.name,file:P.file?{name:P.file.name,k:P.file.k,n:P.file.n,fk:fkOf(P)}:null,text:P.text||null,cust:P.cust||'',custBy:P.custBy||'',date:P.date||'',due:P.due||'',memo:P.memo||'',txt:P.txt||'',keys:P.keys||null,hdr:P.hdr||null,fin:!!P.fin,ex:P.ex?1:0,hand:P.hand||0,qeText:P.qeText||'',qeMode:P.qeMode||'',
+  function rec(P,i){var m={dateMan:P.dateMan||0,name:P.name,file:P.file?{name:P.file.name,k:P.file.k,n:P.file.n,fk:fkOf(P)}:null,text:P.text||null,cust:P.cust||'',custBy:P.custBy||'',date:P.date||'',due:P.due||'',memo:P.memo||'',txt:P.txt||'',keys:P.keys||null,hdr:P.hdr||null,fin:!!P.fin,ex:P.ex?1:0,hand:P.hand||0,qeText:P.qeText||'',qeMode:P.qeMode||'',
       qeGrid:(P.qeGrid||[]).map(function(x){var o={};for(var k in x){if(k==='e'||k==='ac'||k==='s')continue;o[k]=x[k];}o.ek=x.e?x.e.key:'';return o;})};
     var rows=ROWS.filter(function(r){return r.page===i;}).map(function(r){var o={};for(var k in r){if(SK[k]||k==='ir')continue;var v=r[k];if(typeof v==='function')continue;o[k]=v;}if(r.sel&&r.sel.e){o.selK=r.sel.e.key;o.selL=r.sel.l||0;}return o;});
     return {m:m,rows:rows};}
@@ -2274,7 +2278,7 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     (rows||[]).forEach(function(o){var r={};for(var k in o){if(k==='selK'||k==='selL'||k==='selS')continue;r[k]=o[k];}r.page=pi;r.cands=[];r.sel=null;var e=o.selK?byKey.get(o.selK):null;if(e&&r.pinned)r.sel={e:e,s:1,l:o.selL||0};
       matchRow(r);if(e&&(!r.sel||r.sel.e!==e)){var f=(r.all||[]).find(function(a){return a.e===e;});r.sel=f||{e:e,s:1,l:o.selL||0};}if(r.sel&&!r.cands.some(function(a){return a.e===r.sel.e;}))r.cands.unshift(r.sel);ROWS.push(r);});
     ROWS=ROWS.map(function(r,j){return [r,j];}).sort(function(x,y){return (x[0].page-y[0].page)||(x[1]-y[1]);}).map(function(x){return x[0];});}
-  function applyMeta(P,m){['name','text','cust','custBy','date','due','memo','txt','keys','hdr','ex','hand','qeText','qeMode'].forEach(function(k){P[k]=m[k];});P.fin=!!m.fin;P.done=1;
+  function applyMeta(P,m){['name','text','cust','custBy','date','dateMan','due','memo','txt','keys','hdr','ex','hand','qeText','qeMode'].forEach(function(k){P[k]=m[k];});P.fin=!!m.fin;P.done=1;
     P.qeGrid=(m.qeGrid||[]).map(function(x){var o={};for(var k in x)if(k!=='ek')o[k]=x[k];o.e=x.ek?(CAT.find(function(e){return e.key===x.ek;})||null):null;return o;});
     if(m.file){var fk=m.file.fk,id=fk?FKMAP[fk]:null;if(!id){id=++FILEN;if(fk)FKMAP[fk]=id;}P.file={id:id,name:m.file.name,k:m.file.k,n:m.file.n,fk:fk};}else P.file=null;}
   function idxUid(u){for(var i=0;i<PAGES.length;i++)if(PAGES[i].uid===u)return i;return -1;}
@@ -2282,7 +2286,8 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   var WK='orderSyncDatesV1',LASTS=null;function WANT(){var w={};try{w=JSON.parse(localStorage.getItem(WK)||'{}')||{};}catch(e){}if(w.__all)return w;w[ymd()]=1;return w;}
   function setWant(w){try{localStorage.setItem(WK,JSON.stringify(w));}catch(e){}}
   function sdk(S,u){var p=S.pages[u],m=p&&p.m||{};if(m.file&&m.file.fk){var f1=null,c={};Object.keys(S.pages).forEach(function(v){var q=S.pages[v].m||{};if(q.file&&q.file.fk===m.file.fk){if(q.file.k===1&&q.date)f1=q.date;if(q.date)c[q.date]=(c[q.date]||0)+1;}});
-      if(f1)return f1;var ks=Object.keys(c).sort(function(a,b){return c[b]-c[a];});if(ks[0])return ks[0];}return m.date||ymd(p&&p.at);}
+      if(f1)return fut(f1,m,p);var ks=Object.keys(c).sort(function(a,b){return c[b]-c[a];});if(ks[0])return fut(ks[0],m,p);}return fut(m.date,m,p)||ymd(p&&p.at);}
+  function fut(d,m,p){if(!d||d<=ymd()||m.dateMan)return d;try{var a=dateOf(m.txt||'',m.due);if(a.d&&a.d<=ymd())return a.d;}catch(e){}return ymd(p&&p.at)<=ymd()?ymd(p&&p.at):ymd();}
   function wanted(S,u){var w=WANT();return !!(w.__all||w[sdk(S,u)]);}
   function rmLocal(i){ROWS=ROWS.filter(function(r){return r.page!==i;});ROWS.forEach(function(r){if(r.page>i)r.page--;});PAGES.splice(i,1);if(CUR>=PAGES.length)CUR=Math.max(0,PAGES.length-1);else if(CUR>i)CUR--;}
   async function pull(){var d=await call({action:'omGet',since:REV},60000);if(d.same){REV=d.rev;return false;}
