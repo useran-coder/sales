@@ -349,7 +349,7 @@ tr.grp b.gd.late{color:#dc2626}
     <div id="ohead"><span class="ono" id="ohNo"></span>
       <span class="ol">발주업체</span><div id="custWrap"><input id="custIn" autocomplete="off" spellcheck="false" placeholder="업체 검색·선택…"><span id="custCaret">▾</span><div id="custDd"></div></div>
       <span class="ol">입고요청</span><input id="ohDue" autocomplete="off" spellcheck="false" placeholder="예: 12/08" title="이 주문서 전체 납기요청일 (줄마다 따로 고칠 수도 있음)">
-      <button class="btn" id="qeBtn" title="손글씨·흐린 팩스처럼 못 읽는 주문서 → 원본 보면서 한 줄씩 치면 바로 매칭">✍ 직접 입력</button>
+      <button class="btn" id="qeBtn" title="손글씨·흐린 팩스처럼 못 읽는 주문서 → 원본 보면서 한 줄씩 치면 바로 매칭">✍ 직접 입력</button><button class="btn" id="aiBtn" title="손글씨·흐린 팩스 → Claude AI 가 그림 보고 읽음 (유료, 1장 약 40~60원) · 결과는 «직접 입력» 칸에 넣어 확인 후 표에 넣기 · Shift+누르기 = API 키 바꾸기">🔍 AI 정밀 읽기 <small style="color:#b45309;font-weight:800">유료</small></button>
       <div id="ohInfo"></div>
     </div>
     <div id="qe">
@@ -387,7 +387,7 @@ tr.grp b.gd.late{color:#dc2626}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v17';
+var VER='od-v18';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -1520,6 +1520,49 @@ function qeOpen(){if(!PAGES.length){toast('주문서를 먼저 붙여넣기');re
   $('#qeRep').checked=!ROWS.some(function(r){return r.page===CUR&&!isHid(r)&&!r.touched;})||!!P.hand;
   $('#qe').classList.add('on');$('#qeT').value=P.qeText||'';qeDraw();setTimeout(function(){$('#qeT').focus();},0);}
 function qeClose(){var P=PAGES[CUR];if(P)P.qeText=$('#qeT').value;$('#qe').classList.remove('on');}
+/* 🔍 AI 정밀 읽기(유료): Claude API 로 원본 그림 판독 → «직접 입력» 칸에 넣어 확인 후 표에 넣기
+   API 키는 이 PC 브라우저(localStorage)에만 저장 · 1장 약 2천~3천 토큰 */
+var AIKEY='orderAiKeyV1',AIMODEL='claude-opus-5-5';
+function aiKey(ask){var k='';try{k=localStorage.getItem(AIKEY)||'';}catch(e){}
+  if(!k||ask){var v=prompt('Claude API 키 (sk-ant-…)\n· console.anthropic.com → API Keys 에서 만들기\n· 이 PC 브라우저에만 저장 · 비우고 확인 = 지우기',k?k.slice(0,12)+'…':'');
+    if(v==null)return k&&!ask?k:'';v=v.trim();if(v&&v.indexOf('…')>0)return k;try{if(v)localStorage.setItem(AIKEY,v);else localStorage.removeItem(AIKEY);}catch(e){}k=v;}
+  return k;}
+function aiImg(cv){var M=1568,sc=Math.min(1,M/Math.max(cv.width,cv.height)),c=document.createElement('canvas');c.width=Math.round(cv.width*sc);c.height=Math.round(cv.height*sc);
+  var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(cv,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.9).split(',')[1];}
+var AISCHEMA={type:'object',additionalProperties:false,required:['customer','order_date','due_date','items'],properties:{
+  customer:{type:'string',description:'발주(보낸) 회사 이름. 받는 회사 (주)동방파스텍 아님. 모르면 빈 문자열'},
+  order_date:{type:'string',description:'발주일 YYYY-MM-DD, 없으면 빈 문자열'},
+  due_date:{type:'string',description:'납기·입고 요청일 YYYY-MM-DD, 없으면 빈 문자열'},
+  items:{type:'array',items:{type:'object',additionalProperties:false,required:['name','spec','qty','unit','note'],properties:{
+    name:{type:'string',description:'품명 (상위 품목 이름 포함한 전체 이름)'},spec:{type:'string',description:'규격·형번·치수·옵션(밴딩/무밴딩 등)'},
+    qty:{type:'number'},unit:{type:'string',description:'EA/SET 등, 없으면 빈 문자열'},note:{type:'string'}}}}}};
+async function aiRead(){var P=PAGES[CUR];if(!P){toast('주문서를 먼저 붙여넣기');return;}
+  var key=aiKey(false);if(!key){toast('API 키 없음 → 취소');return;}
+  var b=$('#aiBtn'),old=b.innerHTML;b.disabled=true;b.innerHTML='⏳ AI 읽는 중…';prog(30,'AI 정밀 읽기 중 (10~40초)');
+  var voc=[];try{var seen={};CAT.forEach(function(e){var n=String(e.name||'').replace(/\(L\)/g,'').trim();if(n&&!seen[n]&&e.n>=5){seen[n]=1;voc.push(n);}});}catch(e){}
+  try{
+    var H={'content-type':'application/json','x-api-key':key,'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'};
+    var BD={model:AIMODEL,max_tokens:16000,fallbacks:'default',output_config:{effort:'medium',format:{type:'json_schema',schema:AISCHEMA}},
+        system:'방화문 부자재 회사 (주)동방파스텍이 받은 주문서(팩스·메일·손글씨) 그림을 읽어 주문 품목을 뽑는다. 손글씨도 정확히 읽는다. 들여쓴 하위 줄(예: 밴딩 200EA / 무밴딩 200EA)은 위 품목 이름을 붙여 각각 한 품목으로 만든다. 그림·화살표로 설명한 치수(예: 3/16 탭)는 그 품목 규격에 넣는다. 주소·전화·결재란·합계는 품목이 아니다. 읽을 수 없는 글자는 추측하지 말고 가장 가까운 글자로 쓴다.',
+        messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:aiImg(P.cv)}},
+          {type:'text',text:'이 주문서의 발주 회사·발주일·납기일·품목을 뽑아줘. 참고 품명 목록(자주 출고하는 품목): '+voc.slice(0,300).join(', ')}]}]};
+    var res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:H,body:JSON.stringify(BD)}),j=await res.json();
+    if(res.status===400&&/fallback|beta/i.test(JSON.stringify(j))){delete BD.fallbacks;delete H['anthropic-beta'];res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:H,body:JSON.stringify(BD)});j=await res.json();}
+    if(!res.ok){var em=(j&&j.error&&j.error.message)||res.status;if(res.status===401){try{localStorage.removeItem(AIKEY);}catch(e){}em='API 키가 맞지 않음 → 다시 누르면 키 입력';}throw new Error(em);}
+    if(j.stop_reason==='refusal')throw new Error('AI 가 이 그림 읽기를 거절함');
+    if(j.stop_reason==='max_tokens')throw new Error('답이 너무 길어 잘림');
+    var tb=(j.content||[]).filter(function(c){return c.type==='text';}).map(function(c){return c.text;}).join('');
+    var o=JSON.parse(tb),it=o.items||[];
+    var u=j.usage||{},won=Math.round(((u.input_tokens||0)*4+(u.output_tokens||0)*20)/1e6*1450);
+    if(o.customer&&!P.cust){INFO.cust='';findCust(o.customer);if(INFO.cust){P.cust=INFO.cust;P.custBy='ai';ckSave(P);}else P.txt=(P.txt||'')+' '+o.customer;}
+    if(o.order_date&&!P.date)P.date=o.order_date;if(o.due_date&&!P.due)P.due=dueParse(o.due_date);
+    if(!it.length){prog(100,'AI: 품목 못 찾음');toast('AI 가 품목을 못 찾음 (약 '+won+'원)');return;}
+    var txt=it.map(function(x){return [x.name,x.spec].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()+(x.note?' '+x.note:'')+' '+(x.qty||'')+(x.unit?String(x.unit).toUpperCase():'');}).join('\n');
+    P.qeText=txt;P.hand=1;drawPgBtns();render();qeOpen();$('#qeRep').checked=true;
+    prog(100,'AI '+it.length+'줄 · 약 '+won+'원');toast('AI 가 '+it.length+'줄 읽음 (약 '+won+'원) → 확인 후 «표에 넣기»'+(o.customer?' · 업체: '+o.customer:''));
+  }catch(e){prog(100,'AI 읽기 실패');toast('AI 읽기 실패: '+String(e.message||e).slice(0,160));}
+  finally{b.disabled=false;b.innerHTML=old;}}
+$('#aiBtn').onclick=function(ev){if(ev.shiftKey){aiKey(true);return;}aiRead();};
 $('#qeBtn').onclick=function(){if($('#qe').classList.contains('on'))qeClose();else qeOpen();};
 $('#qeX').onclick=qeClose;
 $('#qeT').addEventListener('input',function(){clearTimeout(qeT);qeT=setTimeout(qeDraw,250);});
