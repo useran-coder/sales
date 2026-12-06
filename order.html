@@ -580,7 +580,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v60';
+var VER='od-v61';
 /* 출고현황 제품번호 매칭 프로그램이 비고에 붙인 개별번호(내부보강 B1234 · 레이저 D1234 · S00012) 지우고 보여 줌 */
 /* od-v60: 내부보강(상하보강·이너프레임) 규격 = 단가표 규격화 표기 «규격 [길이] 옵션» (매출분석 v1920 stdFmtV1920 과 같은 규칙)
    - 규격 = 품목 규격 첫 «)»까지 · [길이] = 주문에서 확인된 길이(r.len 또는 비고 [2000]), 없으면 [길이]
@@ -760,7 +760,9 @@ function matchRow(row){
   var L=lrnAll()[lrnKey(row)];
   var arr=[];
   for(var i=0;i<CAT.length;i++){var e=CAT[i],s=scoreQ(qv,e,cust);if(s>.25)arr.push({e:e,s:s});}
-  if(L){var le=CAT.find(function(e){return e.key===L.k;});if(le){var x=arr.find(function(a){return a.e===le;});if(x){x.s=1;x.l=1;}else arr.push({e:le,s:1,l:1});}}
+  if(L){var le=CAT.find(function(e){return e.key===L.k;});
+    if(le&&!le.irs&&cust&&window.IRSC&&IRSC[cust]&&IRRE.test(le.name)){var bc=String(le.code||'').split('-')[0],ie=null,bs=-1;arr.forEach(function(a){if(a.e.irs&&a.e.custs[cust]&&String(a.e.code).split('-')[0]===bc&&a.s>bs){bs=a.s;ie=a.e;}});le=ie;} /* od-v61: 예전에 고른 출고 품번 → 같은 단면의 규격화 품목으로 */
+    if(le){var x=arr.find(function(a){return a.e===le;});if(x){x.s=1;x.l=1;}else arr.push({e:le,s:1,l:1});}}
   arr.sort(function(a,b){return b.s-a.s||b.e.n-a.e.n;});
   arr.forEach(function(a){a.r=a.l?1:relOf(qv,a.e);});
   row.all=arr.slice(0,80);                                   // 더보기: 이 품목 전체 후보(모든 업체)
@@ -772,7 +774,7 @@ function matchRow(row){
   var pick=mine[0]||rel[0]||null;if(mine[0]&&rel[0]&&rel[0]!==mine[0]&&rel[0].s-mine[0].s>=.08&&String(rel[0].e.spec||'').trim()&&strongHit(qv,rel[0].e))pick=rel[0];
   // 상하보강·이너프레임: 단가표 만들기에서 정한 이 업체 품명규격(규격화 표기)이 비슷하게 맞으면 그것
   var ir=isIRrow(row,pick&&pick.e);row.ir=ir;
-  if(ir&&cust&&!row.pinned){var sm=mine.filter(function(a){return a.e.sc&&a.e.sc[cust];});if(sm.length&&pick&&!(pick.e.sc&&pick.e.sc[cust])&&sm[0].s>=pick.s-.15)pick=sm[0];}
+  if(ir&&cust&&!row.pinned){var sm=mine.filter(function(a){return (a.e.sc&&a.e.sc[cust])||a.e.irs;});if(sm.length&&pick&&!(pick.e.sc&&pick.e.sc[cust])&&sm[0].s>=pick.s-.15)pick=sm[0];}
   if(ir&&!row.lenSet){var Lg=irLen(row);row.lenSet=1;if(Lg){row.len=Lg;if(String(row.note||'').indexOf(String(Lg))<0)row.note=('['+Lg+'] '+(row.note||'')).trim();}}
   if(row.note&&/^길이 \d{3,4}\b/.test(row.note))row.note=String(row.note).replace(/^길이 (\d{3,4})\b/,'[$1]'); /* od-v59: 길이 2000 → [2000] (예전 줄도) */
   if(pick&&row.cands.indexOf(pick)<0)row.cands.unshift(pick);
@@ -2247,6 +2249,52 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 </script>
+<script id="od-irstd">/* od-v61 [사용자 요청] 상하보강·이너프레임 후보 = 매출분석 «규격화 수정»에 정리된 이 업체 규격(제안 품번·규격화 표기)
+   - 규칙을 따로 만들지 않고 매출분석 index.html 의 script#v1135-inner-std(묶기·제안 품번)·stripStd(방향·도면·현장·제품번호 빼기)를 그대로 읽어 씀
+   - 저장된 수정(state.nsStdEdit IR│ 표기·IRC│ 품번)도 같이 적용 · 길이는 빼고 묶음([길이] 자리에 주문서에서 확인된 길이)
+   - 이 업체에 규격화 품목이 있으면 같은 업체 출고 원래 품번(IN_A2_01 등)은 후보에서 빼고 «더보기»에만 */
+(function(){
+  window.IRSC={};
+  function cut(t,a,b){var i=t.indexOf(a);if(i<0)return '';var j=t.indexOf(b,i);return j<0?'':t.slice(i+a.length,j);}
+  async function run(){
+    var html='';try{html=await (await fetch('index.html',{cache:'no-cache'})).text();}catch(e){console.warn('규격화 규칙 못 받음',e);return;}
+    var mod=cut(html,'<script id="v1135-inner-std">','</'+'script>');var pe=html.indexOf('window.pcStripV1595=');var ps=pe>0?html.lastIndexOf('function modelOf(std)',pe):-1;
+    if(!mod||ps<0){console.warn('규격화 규칙 찾지 못함');return;}
+    var strip=html.slice(ps,pe)+'\nreturn {std:stripStd,code:stripCode};';html='';
+    var db=await idbOpen(),ds=await idbGet(db,'settings')||{},recs=[];(await idbGet(db,'datasets')||[]).forEach(function(d){(d&&d.recs||[]).forEach(function(r){if(r&&IRRE.test(r.name||''))recs.push(r);});});
+    var ED=ds.nsStdEdit&&typeof ds.nsStdEdit==='object'?ds.nsStdEdit:{},IRS=ds.irs||{};
+    var ST={nsStdEdit:ED,irs:{noLen:true,noPos:false}},W={};
+    var sh={state:ST,window:W,isL:function(n){return /\(L\)|레이저/i.test(String(n||''));},unitPrice:function(r){return r.price>0?r.price:(r.qty?(+r.supply||0)/r.qty:0);},amtOf:function(r){return +r.supply||0;},
+      esc:esc,won:function(x){return String(x);},document:{head:{appendChild:function(){}},body:{classList:{toggle:function(){}}},createElement:function(){return {};}},setInterval:function(){}};
+    try{new Function(Object.keys(sh).join(','),mod).apply(null,Object.keys(sh).map(function(k){return sh[k];}));}catch(e){console.warn('규격화 규칙 실행 오류',e);return;}
+    var S0;try{S0=new Function(strip)();}catch(e){S0={std:function(x){return x;},code:function(x){return x;}};}
+    var build=W.irBuildV1135,scope=W.irScopeV1135;if(!build){console.warn('irBuildV1135 없음');return;}
+    var F={dir:true,dwg:true,site:true,pno:true};
+    var shR=recs.filter(function(r){return scope(r)==='sh';}),ifR=recs.filter(function(r){return scope(r)==='if';});
+    var gs=build(shR).concat(build(ifR)); /* 규격화 수정 화면처럼 위치(하800 등) 포함·길이 뺌 */
+    var M=new Map();
+    gs.forEach(function(g){var std=String(S0.std(g.std,F)||g.std).replace(/\s+/g,' ').trim(),k=(g.name||'')+'\u0001'+scope(g.rows[0]||{})+'\u0001'+std,o=M.get(k);
+      var pc=g.pcEdited?g.pcode:S0.code(g.pcode||g.code||'',F);
+      if(!o){M.set(k,o={name:g.name,std:std,pc:pc,pcEd:!!g.pcEdited,n:0,rows:[]});}
+      else if(g.pcEdited&&!o.pcEd){o.pc=g.pcode;o.pcEd=true;}else if(!o.pcEd&&g.rows.length>o.n){o.pc=pc;}
+      o.n=Math.max(o.n,g.rows.length);o.rows=o.rows.concat(g.rows);});
+    var byKey=new Map();CAT.forEach(function(e){byKey.set(e.key,e);});
+    var setBy={};CAT.forEach(function(e){if(e.src==='단가표'&&e.code)(setBy[e.code]=setBy[e.code]||[]).push(e);});
+    var add=[],IC={};
+    M.forEach(function(o){var e={key:'IRS|'+o.pc+'|'+o.std,code:o.pc,name:o.name,spec:o.std,n:o.rows.length,last:'',custs:{},src:'규격화',setPrice:{},irs:1};
+      o.rows.forEach(function(r){if((r.d||'')>e.last)e.last=r.d||'';var cu=String(r.cust||'').trim();if(!cu)return;var c=e.custs[cu]||(e.custs[cu]={n:0,last:'',price:0,pd:''});c.n++;
+        if((r.d||'')>=c.last){c.last=r.d||'';if(r.qty>0)c.lq=+r.qty;}if(r.qty>0&&r.supply>0&&(r.d||'')>=c.pd){c.pd=r.d||'';c.price=r.supply/r.qty;}IC[cu]=1;});
+      (setBy[o.pc]||[]).forEach(function(se){Object.keys(se.setPrice||{}).forEach(function(cu){e.setPrice[cu]=se.setPrice[cu];});if(se.sc){e.sc=Object.assign({},se.sc);}});
+      add.push(e);});
+    /* 이 업체에 규격화 품목이 있으면 같은 업체 원래 출고 품번은 후보(이 업체)에서 뺌 → «더보기» */
+    CAT.forEach(function(e){if(e.irs||e.src!=='출고'||!IRRE.test(e.name))return;Object.keys(e.custs).forEach(function(cu){if(IC[cu]){e.rawCu=e.rawCu||{};e.rawCu[cu]=e.custs[cu];delete e.custs[cu];}});});
+    add.forEach(prepCat);CAT=CAT.filter(function(e){return !e.irs;}).concat(add);window.IRSC=IC;
+    var ch=0;ROWS.forEach(function(r){if(r.touched||r.qe)return;if(!isIRrow(r,r.sel&&r.sel.e))return;var cu=custOf(r);if(r.pinned&&r.sel&&!r.sel.e.irs&&IC[cu])r.pinned=false; /* 예전에 고른 원래 품번 → 규격화 품목으로 다시 */var keep=r.sel&&r.pinned&&r.sel.e.irs?r.sel:null;matchRow(r);if(keep){r.sel=keep;}ch++;});
+    if(ch){try{render();}catch(e){}}
+    console.log('규격화 품목',add.length,'· 업체',Object.keys(IC).length,'· 다시 매칭',ch);
+  }
+  var n=0,iv=setInterval(function(){n++;if(typeof CAT!=='undefined'&&CAT.length){clearInterval(iv);setTimeout(function(){run().catch(function(e){console.warn('규격화',e);});},300);}else if(n>240)clearInterval(iv);},250);
+})();</script>
 <script id="od-new-version">
 /* 새 버전 알림 (매출분석 v1128·v1176 과 같은 카드): 20초 뒤·5분마다·창 돌아올 때 서버 order.html 의 VER 비교
    열린 주문서가 없고 1분 넘게 손대지 않았으면 바로 새로고침, 아니면 가운데 카드(나중에 | 새로고침) — 새로고침하면 붙여넣은 주문서는 사라짐 */
