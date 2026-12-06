@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1925';
+<script>window.APP_BUILD='v1926';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -68189,6 +68189,18 @@ html.bizOnlyV1915 body>header,html.bizOnlyV1915 body>.wrap{display:none!importan
 #bizV1915 .hbtn.on{background:#d97706;border-color:#d97706}
 #bizV1915 .hbtn.on i{background:#fff}
 #bizV1915 .hbtn b{position:absolute;top:-5px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:800;line-height:17px;text-align:center;box-shadow:0 0 0 2px #fff}
+
+#bizV1915 .calL{min-width:0;display:flex;flex-direction:column;gap:14px}
+#bizV1915 .cal .ce.sp{background:color-mix(in srgb,var(--c) 14%,#fff);color:#1f2937;border-radius:0;margin-left:-5px;margin-right:-5px;padding-left:10px}
+#bizV1915 .cal .ce.sp.s0{border-left:3px solid var(--c);border-radius:4px 0 0 4px;margin-left:0;padding-left:5px}
+#bizV1915 .cal .ce.sp.s1{border-radius:0 4px 4px 0;margin-right:0}
+#bizV1915 .cal .ce.sp.s0.s1{border-radius:4px}
+#bizV1915 .cal .ce.sp.lt{background:#fee2e2;color:#991b1b}
+#bizV1915 .cmain .tw{overflow-x:auto}
+#bizV1915 .cmain tbody tr:hover td{background:#f8fafc}
+#bizV1915 .cal .ce.ph{background:transparent;pointer-events:none}
+#bizV1915 .cal .ce.sp .spe{color:var(--c);font-weight:700;font-size:10.5px}
+#bizV1915 .cal .ce.sp.lt .spe{color:#991b1b}
 </style>
 <script id="v1915-biz">
 /* v1915 : 영업추진 관리(영업본부장) 전용 화면 (https://useran-coder.github.io/sales/biz.html · 비상 주소 /sales/?biz=1)
@@ -68695,21 +68707,47 @@ function ganttUp(){ D.removeEventListener('pointermove',ganttMove); var g=GD; GD
   o.s=ns; o.e=ne; put(o,(KN[o.k]||'')+' 일정 · '+o.t+' '+ns+'~'+ne); toast(o.t+' : '+ns+' ~ '+ne); render._lastH=''; render(); }
 
 /* ── 일정표 ── */
+var CAL_LN=6;
+function calTasks(){ return all('task').filter(function(t){ var g=t.gid&&get(t.gid); return !(g&&g.hold); }); }
+function calMain(Y,Mo,ms,me2,ev){
+  var rows=[];
+  ev.filter(function(e){ return e.d&&e.d<=me2&&(e.d2||e.d)>=ms; }).forEach(function(e){ rows.push({o:e,a:e.d,b:e.d2||e.d,ev:1}); });
+  calTasks().concat(devAll()).forEach(function(o){ if(o.k==='dev'&&o.hold)return; if(o.k==='task'&&o.st==='hold')return; var a=String(o.s||o.e||'').slice(0,10), b=String(o.e||o.s||'').slice(0,10); if(!a)return; if(b<a){ var x=a; a=b; b=x; } if(a<=me2&&b>=ms)rows.push({o:o,a:a,b:b}); });
+  rows.sort(function(x,y){ var lx=x.ev?0:late(x.o)?1:0, ly=y.ev?0:late(y.o)?1:0; return ly-lx||x.a.localeCompare(y.a)||x.b.localeCompare(y.b); });
+  var nT=0,nD=0,nE=0,nL=0; rows.forEach(function(r){ if(r.ev)nE++; else if(r.o.k==='dev')nD++; else nT++; if(!r.ev&&late(r.o))nL++; });
+  var h='<div class="card cmain"><h3>'+(Mo+1)+'월 주요 내용 <small>일정 '+nE+' · 과제 '+nT+' · 개발품 '+nD+(nL?' · <span class="dn">지연 '+nL+'</span>':'')+'</small></h3>';
+  if(!rows.length)return h+'<div class="empty">이 달 일정·과제·개발품 없음</div></div>';
+  h+='<div class="tw"><table class="t wide"><thead><tr><th style="width:86px">구분</th><th>내용</th><th style="width:90px">담당</th><th style="width:110px">기간</th><th style="width:80px">상태</th><th style="width:130px">진척</th><th style="width:80px">남은 날</th></tr></thead><tbody>';
+  rows.forEach(function(r){ var o=r.o, bd, sub='', st='', pr='', dd='';
+    if(r.ev){ bd='<span class="bd" style="background:'+ecol(o.typ)+';color:#fff">'+esc(o.typ||'일정')+'</span>'; sub=[o.tm,o.place].filter(Boolean).join(' · '); var n=dDays(r.b); dd=n==null?'':n<0?'<span class="mu">지남</span>':n===0?'<span class="dd wn">오늘</span>':'<span class="mu">D-'+n+'</span>'; }
+    else if(o.k==='dev'){ var si=Math.max(0,Math.min(5,+o.stage||0)), dn=si>=5; bd='<span class="bd vi">🧪 개발품</span>'; sub=[o.cust,o.cat].filter(Boolean).join(' · '); st='<span class="bd" style="background:'+STC[si]+'1a;color:'+STC[si]+'">'+STG[si]+'</span>'; pr=prog(dn?100:o.p,STC[si]); dd=ddTxt(o.e,dn); }
+    else { var ts=tstOf(o.st), dn2=o.st==='done', g=get(o.gid); bd='<span class="bd ac">✅ 과제</span>'; sub=g?('🎯 '+(+g.y!==+S.y?'['+g.y+'] ':'')+g.t):''; st='<span class="bd" style="background:'+ts[2]+'1a;color:'+ts[2]+'">'+ts[1]+'</span>'; pr=prog(dn2?100:o.p,ts[2]); dd=ddTxt(o.e,dn2); }
+    h+='<tr data-edit="'+o.id+'" style="cursor:pointer"><td>'+bd+'</td><td><b style="font-weight:600">'+esc(o.t)+'</b>'+(sub?'<div class="mu" style="font-size:11.5px">'+esc(sub)+'</div>':'')+'</td><td>'+esc(o.owner||o.who||'')+'</td><td class="num">'+md(r.a)+(r.b!==r.a?' ~ '+md(r.b):'')+'</td><td>'+st+'</td><td>'+pr+'</td><td>'+dd+'</td></tr>'; });
+  return h+'</tbody></table></div></div>';
+}
 function vCal(m){
   var t=today(); if(!S.calY){ S.calY=(+S.y===t.getFullYear())?t.getFullYear():+S.y; S.calM=(+S.y===t.getFullYear())?t.getMonth():0; }
-  var Y=S.calY, Mo=S.calM, f=new Date(Y,Mo,1), st=new Date(Y,Mo,1-f.getDay()), ev=all('ev'), dues=tasksY().concat(devAll()).filter(function(o){ return o.e; });
+  var Y=S.calY, Mo=S.calM, f=new Date(Y,Mo,1), st=new Date(Y,Mo,1-f.getDay()), ev=all('ev'), dues=calTasks().concat(devAll()).filter(function(o){ return o.e; });
+  var spans=calTasks().concat(devAll()).filter(function(o){ if(!(o.s||o.e))return false; if(o.k==='dev')return !o.hold&&+o.stage<5; return o.st!=='done'&&o.st!=='hold'; }).map(function(o){ var a=String(o.s||o.e).slice(0,10), b=String(o.e||o.s).slice(0,10); if(b<a){ var x=a; a=b; b=x; } return {o:o,a:a,b:b}; })
+    .sort(function(x,y){ return x.a.localeCompare(y.a)||x.b.localeCompare(y.b)||String(x.o.id).localeCompare(String(y.o.id)); });
+  var spId={}; spans.forEach(function(x){ spId[x.o.id]=1; });
   var h='<div class="bzbar"><button type="button" class="btn sm" data-cal="-1">◀</button><b style="font-size:16px;min-width:110px;text-align:center" class="num">'+Y+'년 '+(Mo+1)+'월</b><button type="button" class="btn sm" data-cal="1">▶</button><button type="button" class="btn sm" data-cal="0">이번 달</button>'
-    +'<span class="sp"></span><div class="lgd">'+ETYP.map(function(e){ return '<span><i style="background:'+e[1]+'"></i>'+e[0]+'</span>'; }).join('')+'<span><i style="background:#fff;border:1px solid #cbd5e1"></i>과제·개발품 마감</span></div><button type="button" class="btn pri sm" data-new="ev">＋ 일정</button></div>';
-  h+='<div class="calw"><div class="cal"><div class="cw">'+['일','월','화','수','목','금','토'].map(function(d,i){ return '<div class="cdh '+(i===0?'su':i===6?'sa':'')+'">'+d+'</div>'; }).join('');
+    +'<span class="sp"></span><div class="lgd">'+ETYP.map(function(e){ return '<span><i style="background:'+e[1]+'"></i>'+e[0]+'</span>'; }).join('')+'<span><i style="background:#dbeafe;border-left:3px solid #2563eb"></i>과제·개발품 기간</span><span><i style="background:#fff;border:1px solid #cbd5e1"></i>마감</span></div><button type="button" class="btn pri sm" data-new="ev">＋ 일정</button></div>';
+  h+='<div class="calw"><div class="calL"><div class="cal"><div class="cw">'+['일','월','화','수','목','금','토'].map(function(d,i){ return '<div class="cdh '+(i===0?'su':i===6?'sa':'')+'">'+d+'</div>'; }).join('');
   for(var i=0;i<42;i++){ var d=new Date(st.getFullYear(),st.getMonth(),st.getDate()+i), k=ymd(d), out=d.getMonth()!==Mo, hol=HOL[k];
     if(i>=35&&out&&d.getDate()<=7)break;
     var es=ev.filter(function(e){ var a=e.d, b=e.d2||e.d; return a&&k>=a&&k<=b; }).sort(function(a,b){ return String(a.tm||'').localeCompare(String(b.tm||'')); });
-    var du=dues.filter(function(o){ return o.e===k; });
+    var du=dues.filter(function(o){ return o.e===k&&!spId[o.id]; });
+    if(i%7===0){ var w1=ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()+6)); var lanes=[]; spans.filter(function(x){ return x.a<=w1&&x.b>=k; }).forEach(function(x){ var q=0; while(lanes[q]&&lanes[q].some(function(y){ return y.a<=x.b&&y.b>=x.a; }))q++; (lanes[q]=lanes[q]||[]).push(x); }); }
+    var spH=[], spHid=0, spLast=-1; lanes.forEach(function(ln,q){ ln.forEach(function(x){ if(x.a<=k&&x.b>=k){ if(q<CAL_LN)spLast=Math.max(spLast,q); else spHid++; } }); });
+    for(var q=0;q<=spLast;q++){ var x=null; (lanes[q]||[]).forEach(function(y){ if(y.a<=k&&y.b>=k)x=y; }); if(!x){ spH.push('<span class="ce ph">&nbsp;</span>'); continue; }
+      var o=x.o, c=o.k==='dev'?STC[Math.max(0,Math.min(5,+o.stage||0))]:tstOf(o.st)[2], s0=k===x.a, s1=k===x.b, lt=late(o), lab=s0||i%7===0;
+      spH.push('<span class="ce sp'+(s0?' s0':'')+(s1?' s1':'')+(lt?' lt':'')+'" style="--c:'+c+'" data-edit="'+o.id+'" title="'+esc((o.k==='dev'?'개발품 ':'과제 ')+o.t+' · '+md(x.a)+' ~ '+md(x.b)+(o.owner?' · '+o.owner:'')+(lt?' · 지연':''))+'">'+(lab?(o.k==='dev'?'🧪 ':'')+esc(o.t):(s1?'<span class="spe">⏰ 마감</span>':'&nbsp;'))+'</span>'); }
     var lst=es.map(function(e){ return '<span class="ce" style="background:'+ecol(e.typ)+'" data-edit="'+e.id+'" title="'+esc((e.tm?e.tm+' ':'')+e.t+(e.place?' · '+e.place:''))+'">'+(e.tm&&e.d===k?esc(e.tm)+' ':'')+esc(e.t)+'</span>'; })
       .concat(du.map(function(o){ return '<span class="ce due" data-edit="'+o.id+'" title="마감 : '+esc(o.t)+'">'+(o.k==='dev'?'🧪':'✅')+' '+esc(o.t)+'</span>'; }));
-    h+='<div class="cd'+(out?' out':'')+(d.getDay()===0||hol?' su':d.getDay()===6?' sa':'')+(k===ymd(t)?' td':'')+'" data-day="'+k+'"><div class="dn0"><b>'+d.getDate()+'</b>'+(hol?'<span class="hol">'+hol+'</span>':'')+'</div>'+lst.slice(0,4).join('')+(lst.length>4?'<span class="more">+'+(lst.length-4)+'건</span>':'')+'</div>'; }
-  h+='</div></div>';
+    h+='<div class="cd'+(out?' out':'')+(d.getDay()===0||hol?' su':d.getDay()===6?' sa':'')+(k===ymd(t)?' td':'')+'" data-day="'+k+'"><div class="dn0"><b>'+d.getDate()+'</b>'+(hol?'<span class="hol">'+hol+'</span>':'')+'</div>'+spH.join('')+lst.slice(0,3).join('')+(lst.length>3||spHid?'<span class="more">+'+(Math.max(0,lst.length-3)+spHid)+'건</span>':'')+'</div>'; }
   var ms=ymd(new Date(Y,Mo,1)), me2=ymd(new Date(Y,Mo+1,0));
+  h+='</div></div>'+calMain(Y,Mo,ms,me2,ev)+'</div>';
   var ml=ev.filter(function(e){ return e.d<=me2&&(e.d2||e.d)>=ms; }).sort(function(a,b){ return (a.d+(a.tm||'')).localeCompare(b.d+(b.tm||'')); });
   h+='<div class="card"><h3>'+(Mo+1)+'월 일정 <small>'+ml.length+'건</small></h3><div class="ls">'+(ml.map(function(e){ return '<div class="li" data-edit="'+e.id+'"><span class="d num">'+md(e.d)+(e.d2&&e.d2!==e.d?'~'+md(e.d2):'')+'</span><span class="x"><span class="bd" style="background:'+ecol(e.typ)+';color:#fff;margin-right:5px">'+esc(e.typ||'일정')+'</span>'+esc(e.t)+'</span>'+(e.who?'<span class="mu" style="font-size:11.5px">'+esc(e.who)+'</span>':'')+'</div>'; }).join('')||'<div class="empty">일정 없음 · 날짜 누르면 추가</div>')+'</div>'
     +'<h3 style="margin-top:14px">'+(Mo+1)+'월 마감 <small>과제·개발품</small></h3><div class="ls">'+(dues.filter(function(o){ return o.e>=ms&&o.e<=me2; }).sort(function(a,b){ return a.e.localeCompare(b.e); }).map(function(o){ var dn=o.k==='dev'?+o.stage>=5:o.st==='done'; return '<div class="li" data-edit="'+o.id+'"><span class="d num">'+md(o.e)+'</span><span class="x">'+(o.k==='dev'?'🧪 ':'✅ ')+esc(o.t)+'</span>'+ddTxt(o.e,dn)+'</div>'; }).join('')||'<div class="empty">없음</div>')+'</div></div></div>';
