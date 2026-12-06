@@ -469,6 +469,11 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
 .legend{font-size:11px;color:var(--sub)}
 .foot{padding:7px 14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--sub);display:flex;gap:14px;flex-wrap:wrap;background:#f8fafc}
 @media print{header,#left,.bar,.foot{display:none!important}}
+#omDd .rc{font-size:11px;color:#475569;padding:0 12px 5px 34px;margin-top:-3px}
+#omDd .rc.ok{color:#15803d}
+#omDd .rc.bad{color:#b45309}
+#omDd .rc.bad b{color:#dc2626}
+#omDd .rcm{font-size:11px;color:#dc2626;padding:0 12px 6px 44px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -2287,6 +2292,22 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   var WK='orderSyncDatesV1',LASTS=null;function WANT(){var w={};try{w=JSON.parse(localStorage.getItem(WK)||'{}')||{};}catch(e){}if(w.__all)return w;w[ymd()]=1;return w;}
   function setWant(w){try{localStorage.setItem(WK,JSON.stringify(w));}catch(e){}}
   function faxDay(m){/* 팩스 파일명 «NN_MMDD_HHMMSS_보낸곳» → U+웹팩스 도착일 */var n=(m&&((m.file&&m.file.name)||m.name))||'',x=/(?:^|_)(\d\d)(\d\d)_(\d{6})(?=[_.\s]|$)/.exec(n);if(!x||+x[1]<1||+x[1]>12||+x[2]<1||+x[2]>31)return '';var y=new Date().getFullYear(),d=y+'-'+x[1]+'-'+x[2];if(d>ymd())d=(y-1)+'-'+x[1]+'-'+x[2];return d;}
+  function fxKey(m){var n=(m&&((m.file&&m.file.name)||m.name))||'',x=/(?:^|_)(\d{4})_(\d{6})(?=[_.\s]|$)/.exec(n);return x?x[1]+'_'+x[2]:'';}
+  function isMeta(u){return String(u).charAt(0)==='~';} /* ~w_날짜 = U+웹팩스 목록 · ~d_uid = 지운 팩스 기록 (주문서 아님) */
+  function recon(S){var R={},P=S.pages||{};function g(d){return R[d]||(R[d]={wf:null,live:{},gone:{},ex:0});}
+    Object.keys(P).forEach(function(u){var p=P[u],m=p&&p.m||{};
+      if(u.indexOf('~w_')===0){if(m.wf&&m.day)g(m.day).wf=m;return;}
+      if(u.indexOf('~d_')===0){if(m.ghost&&m.day){var r=g(m.day),k=m.key||u;(r.gone[k]=r.gone[k]||{})[m.k||1]=1;}return;}
+      if(isMeta(u))return;var d=faxDay(m);if(!d)return;var r2=g(d),k2=fxKey(m)||u;(r2.live[k2]=r2.live[k2]||{})[(m.file&&m.file.k)||1]=1;if(m.ex)r2.ex++;});
+    return R;}
+  function rcHtml(r){if(!r)return '';var nk=function(o){return o?Object.keys(o).length:0;};var L=0,D=0,X=0,miss=[],wk={};
+    if(!r.wf){Object.keys(r.live).forEach(function(k){L+=nk(r.live[k]);});Object.keys(r.gone).forEach(function(k){D+=Object.keys(r.gone[k]).filter(function(x){return !(r.live[k]&&r.live[k][x]);}).length;});
+      return '<div class="rc">웹팩스 확인 전 · 올림 '+L+'장'+(D?' · 삭제 '+D+'장':'')+'</div>';}
+    (r.wf.list||[]).forEach(function(f){wk[f.key]=1;var lv=r.live[f.key]||{},gn=r.gone[f.key]||{},l=nk(lv),d=Object.keys(gn).filter(function(x){return !lv[x];}).length,pg=+f.pg||0;
+      l=Math.min(l,pg);d=Math.min(d,pg-l);L+=l;D+=d;if(l+d<pg)miss.push(String(f.t||'').slice(0,5)+' '+(f.from&&f.from!=='-'?f.from:(f.num||'미상'))+' · '+(pg-l-d)+'장');});
+    Object.keys(r.live).forEach(function(k){if(!wk[k])X+=nk(r.live[k]);});
+    var M=(+r.wf.pg||0)-L-D,h='<div class="rc '+(M>0?'bad':'ok')+'" title="U+웹팩스 확인 '+esc(new Date(+r.wf.chk||+r.wf.at||0).toLocaleString('ko-KR'))+'">웹팩스 '+(r.wf.list||[]).length+'건 '+(+r.wf.pg||0)+'장 = 올림 '+L+(r.ex?'(제외 '+r.ex+')':'')+' + 삭제 '+D+(M>0?' + <b>안 올림 '+M+'</b>':' ✓')+(X?' · 웹팩스에 없음 '+X:'')+'</div>';
+    if(miss.length)h+='<div class="rcm">'+miss.slice(0,8).map(esc).join('<br>')+(miss.length>8?'<br>외 '+(miss.length-8)+'건':'')+'</div>';return h;}
   function sdk(S,u){var p=S.pages[u],m=p&&p.m||{};var fd=faxDay(m);if(fd)return fd;if(m.fax&&m.inAt)return ymd(m.inAt); /* 팩스는 발주일 대신 도착일로 */if(m.file&&m.file.fk){var f1=null,c={};Object.keys(S.pages).forEach(function(v){var q=S.pages[v].m||{};if(q.file&&q.file.fk===m.file.fk){if(q.file.k===1&&q.date)f1=q.date;if(q.date)c[q.date]=(c[q.date]||0)+1;}});
       if(f1)return fut(f1,m,p);var ks=Object.keys(c).sort(function(a,b){return c[b]-c[a];});if(ks[0])return fut(ks[0],m,p);}return fut(m.date,m,p)||ymd(p&&p.at);}
   function fut(d,m,p){if(!d||d<=ymd()||m.dateMan)return d;try{var a=dateOf(m.txt||'',m.due);if(a.d&&a.d<=ymd())return a.d;}catch(e){}return ymd(p&&p.at)<=ymd()?ymd(p&&p.at):ymd();}
@@ -2296,7 +2317,7 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     var S=d.st||{},ch=false,need=[];REV=d.rev;LASTS=S;
     Object.keys(S.del||{}).forEach(function(u){var i=idxUid(u);if(i>=0&&(+PAGES[i].at||0)<=+S.del[u]){rmLocal(i);delete LASTH[u];ch=true;}});
     SIMG={};Object.keys(S.img||{}).forEach(function(u){SIMG[u]=1;});
-    Object.keys(S.pages||{}).forEach(function(u){var p=S.pages[u],i=idxUid(u),h=hashOf({m:p.m,rows:p.rows});
+    Object.keys(S.pages||{}).forEach(function(u){if(isMeta(u))return;var p=S.pages[u],i=idxUid(u),h=hashOf({m:p.m,rows:p.rows});
       if(i<0){if(DELQ.indexOf(u)<0&&wanted(S,u))need.push(u);return;}
       var P=PAGES[i];if((+p.at||0)>(+P.at||0)&&LASTH[u]!==h){applyMeta(P,p.m);applyRows(i,p.rows);P.at=+p.at;LASTH[u]=hashOf(rec(P,i));ch=true;}
       else if(LASTH[u]==null&&h===hashOf(rec(P,i)))LASTH[u]=h;});
@@ -2313,10 +2334,10 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     PAGES.forEach(function(P,i){var u=uidOf(P);if(!P.fin&&!P.remote)return; /* 읽는 중인 쪽은 끝난 뒤 */
       var r=rec(P,i),h=hashOf(r);if(LASTH[u]!==h){if(!(+P.at)||LASTH[u]!=null)P.at=Date.now();r.at=+P.at;pg[u]=r;any=true;}
       if(!SIMG[u]&&ni<3&&P.cv){imgs[u]=jpg(P.cv);ni++;any=true;if(!pg[u]){r.at=+P.at||Date.now();P.at=r.at;pg[u]=r;}}});
-    var del=DELQ.slice();if(del.length)any=true;if(!any)return false;
+    var del=DELQ.slice(),gq=Object.keys(GHQ);gq.forEach(function(u){pg[u]=GHQ[u];});if(del.length||gq.length)any=true;if(!any)return false;
     var d=await call({action:'omPush',pages:pg,imgs:imgs,del:del},180000);
     Object.keys(pg).forEach(function(u){var i=idxUid(u);if(i>=0)LASTH[u]=hashOf(rec(PAGES[i],i));});
-    (d.have||[]).forEach(function(u){SIMG[u]=1;});DELQ=DELQ.filter(function(u){return del.indexOf(u)<0;});
+    (d.have||[]).forEach(function(u){SIMG[u]=1;});DELQ=DELQ.filter(function(u){return del.indexOf(u)<0;});gq.forEach(function(u){delete GHQ[u];});
     return Object.keys(imgs).length>0||PAGES.some(function(P){return !SIMG[P.uid]&&(P.fin||P.remote);});}
   async function sync(){if(busy){again=true;return;}busy=true;
     try{if(!await cfg()){st('off','동기화 꺼짐','매출분석도구 로그인·서버 설정이 이 PC에 없음');busy=false;return;}
@@ -2328,6 +2349,12 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     }catch(e){progEnd();ERR=e.message||String(e);if(e.unsup){NOTINST=true;st('off','동기화 서버 미설치','매출분석 앱스스크립트에 ordermatch.gs 설치·새 버전 배포 필요');}else st('bad','동기화 실패','눌러서 다시 시도 · '+ERR);console.warn('주문서 동기화',e);}
     busy=false;if(again){again=false;setTimeout(sync,500);}}
   window.odSync=sync;
+  /* 지운 팩스 기록 (웹팩스 장수 맞추기용) · U+웹팩스 목록 올리기 (Aside 루틴이 부름) */
+  var GHQ={};function ghost(P){var d=faxDay(P);if(!d)return;var at=Date.now();GHQ['~d_'+P.uid]={m:{ghost:1,day:d,key:fxKey(P),k:P.file?P.file.k:1,name:P.name||'',file:P.file?{name:P.file.name,k:P.file.k,n:P.file.n}:null,cust:P.cust||'',delAt:at},rows:[],at:at};}
+  window.omPutWebfax=async function(days,force){var pg={},now=Date.now(),S=LASTS||{pages:{}},n=0;Object.keys(days||{}).forEach(function(d){var L=days[d]||[],u='~w_'+d.replace(/-/g,''),o=S.pages&&S.pages[u],om=o&&o.m||{};
+      if(!force&&om.list&&JSON.stringify(om.list)===JSON.stringify(L))return;pg[u]={m:{wf:1,day:d,list:L,pg:L.reduce(function(a,f){return a+(+f.pg||0);},0),chk:now},rows:[],at:now};n++;});
+    if(!n)return {ok:true,same:true};var r=await call({action:'omPush',pages:pg,imgs:{},del:[]},120000);try{await pull();ddDraw();}catch(e){}return {ok:!!r.ok,rev:r.rev,n:n};};
+  window.omPutGhosts=async function(G){var pg={},now=Date.now();(G||[]).forEach(function(g){pg['~d_'+g.uid]={m:{ghost:1,day:g.day,key:g.key,k:g.k||1,name:g.name||'',file:g.file||null,cust:'',delAt:g.delAt||now,note:g.note||''},rows:[],at:now};});var r=await call({action:'omPush',pages:pg,imgs:{},del:[]},120000);try{await pull();ddDraw();}catch(e){}return {ok:!!r.ok,rev:r.rev};};
   /* om-v2 팩스 자동 등록: 구글드라이브 «주문서 팩스» 폴더 → 이 화면이 가져가 읽고 등록 → «등록됨» 폴더로 */
   var PCID=(function(){try{var v=localStorage.getItem('orderPcIdV1');if(!v){v=Date.now().toString(36)+Math.random().toString(36).slice(2,7);localStorage.setItem('orderPcIdV1',v);}return v;}catch(e){return 'pc';}})();
   var INOFF=false,INBUSY=false,INLAST=0,INST=null;window.odInbox=function(){INLAST=0;return inbox();};
@@ -2349,10 +2376,11 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   function wkMon(d){var x=new Date(d+'T00:00:00'),w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);return ymd(x.getTime());}
   function stTxt(x,on){if(!x.n)return '<span class="z">없음</span>';if(x.h>=x.n)return '<span class="ok">✓ 불러옴 '+x.n+'장</span>';if(x.h>0)return '<span class="pt">'+(on?'받는 중 ':'일부 ')+x.h+'/'+x.n+'장</span>';return '<span class="no">'+(on?'받는 중 0/':'안 불러옴 ')+x.n+'장</span>';}
   function ddDraw(){var dd=$('#omDd');if(!LASTS){dd.innerHTML='<div class="e">동기화 먼저 · 잠시 뒤 다시</div>';return;}var S=LASTS,w=WANT(),m={},t=ymd();
-    Object.keys(S.pages||{}).forEach(function(u){var k=sdk(S,u),x=m[k]||(m[k]={n:0,h:0});x.n++;if(idxUid(u)>=0)x.h++;});
+    Object.keys(S.pages||{}).forEach(function(u){if(isMeta(u))return;var k=sdk(S,u),x=m[k]||(m[k]={n:0,h:0});x.n++;if(idxUid(u)>=0)x.h++;});
+    var RC=recon(S);Object.keys(RC).forEach(function(k){if(RC[k].wf&&!m[k])m[k]={n:0,h:0};});
     if(!m[t])m[t]={n:0,h:0};var ks=Object.keys(m).sort().reverse(),tot=0,hv=0;ks.forEach(function(k){tot+=m[k].n;hv+=m[k].h;});
     var isOn=function(k){var x=m[k];return !!(w.__all||w[k]||(x.n&&x.h>=x.n));};
-    var row=function(k,sub){var x=m[k],on=isOn(k);return '<label class="r'+(sub?' sub':'')+(on?' on':'')+'"><input type="checkbox" data-ds="'+esc(k)+'"'+(on?' checked':'')+(k===t&&!w.__all?' disabled':'')+'> <b>'+dTxt(k)+'</b>'+(k===t?' <i>오늘</i>':'')+stTxt(x,on)+'</label>';};
+    var row=function(k,sub){var x=m[k],on=isOn(k);return '<label class="r'+(sub?' sub':'')+(on?' on':'')+'"><input type="checkbox" data-ds="'+esc(k)+'"'+(on?' checked':'')+(k===t&&!w.__all?' disabled':'')+'> <b>'+dTxt(k)+'</b>'+(k===t?' <i>오늘</i>':'')+stTxt(x,on)+'</label>'+rcHtml(RC[k]);};
     /* 묶기: 날짜 10개 넘으면 이번 주는 날짜별, 이번 달 지난 주는 주 단위, 지난 달부터는 월 단위 */
     var G=[];if(ks.length<=10)ks.forEach(function(k){G.push({d:[k]});});
     else{var cw=wkMon(t),gm={},wl=(function(){var x=new Date(cw+'T00:00:00');x.setDate(x.getDate()-28);return ymd(x.getTime());})();/* 이번 주 = 날짜별, 지난 4주 = 주별, 그 전 = 월별 */ks.forEach(function(k){var key,lb;if(!/^\d{4}-\d\d-\d\d$/.test(k)){key='x';lb='날짜 모름';}else if(k>=cw){G.push({d:[k]});return;}
@@ -2377,8 +2405,8 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   $('#omDd').addEventListener('click',function(ev){var b=ev.target.closest('[data-all]');if(!b)return;var w=WANT();if(w.__all){setWant({});toast('오늘 날짜만 받기 · 이미 받은 것은 그대로');}else{w.__all=1;setWant(w);REV=0;toast('전체 받는 중…');sync();}ddDraw();});
   function soon(ms){clearTimeout(T);T=setTimeout(sync,ms||3000);}
   ['render','drawPgBtns','exPage'].forEach(function(n){var f=window[n];if(typeof f!=='function')return;window[n]=function(){var r=f.apply(this,arguments);if(ON&&!busy)soon(4000);return r;};});
-  var dp=window.delPage;window.delPage=function(i){var P=PAGES[i];if(P&&P.uid&&(SIMG[P.uid]||LASTH[P.uid]!=null))DELQ.push(P.uid);return dp.apply(this,arguments);};
-  var ca=window.clearAll;window.clearAll=function(q){if(!busy)PAGES.forEach(function(P){if(P.uid&&(SIMG[P.uid]||LASTH[P.uid]!=null))DELQ.push(P.uid);});var r=ca.apply(this,arguments);if(!busy)soon(800);return r;};
+  var dp=window.delPage;window.delPage=function(i){var P=PAGES[i];if(P&&P.uid&&(SIMG[P.uid]||LASTH[P.uid]!=null)){DELQ.push(P.uid);ghost(P);}return dp.apply(this,arguments);};
+  var ca=window.clearAll;window.clearAll=function(q){if(!busy)PAGES.forEach(function(P){if(P.uid&&(SIMG[P.uid]||LASTH[P.uid]!=null)){DELQ.push(P.uid);ghost(P);}});var r=ca.apply(this,arguments);if(!busy)soon(800);return r;};
   document.addEventListener('click',function(ev){if(ev.target.closest&&ev.target.closest('#omSt'))sync();});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&!NOTINST&&Date.now()-LAST>15000)sync();});
   setInterval(function(){if(!document.hidden&&!NOTINST)sync();},60000);
