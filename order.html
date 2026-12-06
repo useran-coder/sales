@@ -513,7 +513,7 @@ tr.grp b.gd.late{color:#dc2626}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v27';
+var VER='od-v28';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -1171,11 +1171,19 @@ async function readAll(list){
     pageCust(P);
   }
   var cp=PAGES[CUR];if(cp&&cp.done)$('#custIn').value=cp.cust||'';
+  for(var ri=ROWS.length-1;ri>=0;ri--){var rr=ROWS[ri];if(list.indexOf(PAGES[rr.page])>=0&&junkRow(rr)){var JP=PAGES[rr.page],jt=String(rr.raw||rr.name||'').replace(/^\s*(비\s*)?고\s*[:：]\s*/,'').trim();if(JP&&jt&&/[가-힣]{2,}/.test(jt)&&String(JP.memo||'').indexOf(jt)<0)JP.memo=(JP.memo?JP.memo+' / ':'')+jt;ROWS.splice(ri,1);}}
   for(var ri=ROWS.length-1;ri>=0;ri--){var rr=ROWS[ri];if(list.indexOf(PAGES[rr.page])>=0){var sp2=splitLR(rr);if(sp2)ROWS.splice.apply(ROWS,[ri,1].concat(sp2));}}
   ROWS.forEach(function(r){if(list.indexOf(PAGES[r.page])>=0)matchRow(r);});
   prog(100,'완료 · '+ROWS.length+'줄');
   render();drawBoxes();drawPgBtns();
 }
+/* 품목 아닌 줄: 비고·주문유효·지불조건 줄, 또는 규격 없고 단위가 이상하고 기호 섞인 글(★·:·《 등) → 표에서 뺌(글은 메모로) */
+var MEMOLN=/^\s*(비\s*)?고\s*[:：]|^\s*(비\s*고|메\s*모|참\s*고|주문\s*유[효호]|지불\s*조건|납품\s*일자|특기\s*사항|요청\s*사항)\s*[:：]/;
+function junkRow(r){if(!r||r.qe||r.touched)return false;var nm=String(r.name||''),sp=String(r.spec||'').trim(),u=String(r.unit||'').trim();
+  if(MEMOLN.test(nm)||MEMOLN.test(r.raw||''))return true;
+  if(/이\s*하\s*여\s*백|이하\s*공란|以下/.test(nm+' '+(r.raw||'')))return true;
+  var odd=/[★☆*《》<>:：=]|[가-힣]\s*[:：]/.test(nm),badU=u&&!UNIT_RE.test(u);
+  return !sp&&odd&&(badU||!u||!r.qty);}
 /* «좌,우 각200개»·«좌우 각 200» → 좌 200 · 우 200 두 줄 (원래 글은 r.lrSrc) */
 var LRRE=/좌\s*[,·\/&및+\-]?\s*우|우\s*[,·\/&및+\-]\s*좌/;
 function splitLR(r){if(!r||r.lr||r.qe)return null;var t=r.name+' '+r.spec,m=t.match(LRRE),k=t.match(/각\s*(\d[\d,]*)/);if(!m||!k)return null;
