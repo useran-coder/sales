@@ -516,7 +516,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
     <div class="bar">
       <button type="button" class="fbtn" data-fold="lf" title="원본 접기">‹</button><span class="t">원본</span><span class="ocap" id="oCap"></span><span id="oAct"></span>
       <span class="sp"></span>
-      <button class="btn" id="layBtn" title="원본 위 · 주문서 아래로 보기">⬒</button><button class="btn" id="frLock" title="프레임 경계 고정">🔓</button><button class="btn" id="pickBtn" title="원본에서 끌어서 고른 부분만 읽어 줄 추가">▭ 영역 읽기</button>
+      <button class="btn" id="layBtn" title="원본 위 · 주문서 아래로 보기">⬒</button><button class="btn" id="frLock" title="프레임 경계 고정">🔓</button><button class="btn" id="pickBtn" title="원본에서 끌어서 고른 부분만 읽어 줄 추가">▭ 영역 읽기</button><button class="btn" id="rereadBtn" title="이 쪽을 더 정밀하게(더 크게·여러 흑백으로 더 많이 읽어 다수결) 다시 읽어 품명·규격·수량을 새로 채움 · «직접 입력» 줄은 그대로 · 무료(이 PC에서 읽음)">↻ 다시 읽기</button>
       <button class="btn" id="zOut">－</button><span id="zLbl" style="min-width:42px;text-align:center;font-weight:700"></span><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">맞춤</button>
     </div>
     <div id="view">
@@ -1172,12 +1172,12 @@ function judge(t,c){ // 읽은 글 점수 = 자신감 + 사전 낱말 비율 −
   return c+(hw.length?30*hit/hw.length:0)-14*bad-8*sym+(hw.length?4:0);
 }
 async function readText(P,x,y,w,h,opt){
-  opt=opt||{};var V=[[56,0],[56,1],[40,1],[72,0],[72,1],[40,0]],best=null,all=[];
+  opt=opt||{};var V=[[56,0],[56,1],[40,1],[72,0],[72,1],[40,0]].concat(PRECISE?[[88,0],[88,1],[64,0],[64,1],[48,0],[48,1],[104,1]]:[]),best=null,all=[];
   for(var i=0;i<V.length;i++){
     var cc=cellCanvas(P.cv,x,y,w,h,opt.pad,V[i][0],V[i][1]);if(!cc)break;
     var r=await ocrC(cc,WK,opt.psm),s=judge(r.t,r.c);all.push({t:r.t,c:r.c,s:s});
     if(!best||s>best.s)best={t:r.t,c:r.c,s:s,cc:cc};
-    if(i>=1&&best.s>=118)break; // 충분히 확실하면 그만
+    if(!PRECISE&&i>=1&&best.s>=118)break; // 충분히 확실하면 그만 (다시 읽기 = 끝까지 다 읽음)
   }
   if(!best)return {t:'',c:0,alt:''};
   var e=await ocrC(best.cc,WE,opt.psm);
@@ -1185,11 +1185,11 @@ async function readText(P,x,y,w,h,opt){
 }
 /* 수량 칸: 여러 번 읽어 숫자 다수결, «좌: 7» 처럼 앞 글자는 비고로 */
 async function readQty(P,x,y,w,h){
-  var votes={},label='',V=[[64,0,WE,'0123456789,.'],[48,1,WE,'0123456789,.'],[56,0,WK,''],[56,1,WK,'']],reads=[];
+  var votes={},label='',V=[[64,0,WE,'0123456789,.'],[48,1,WE,'0123456789,.'],[56,0,WK,''],[56,1,WK,'']].concat(PRECISE?[[80,0,WE,'0123456789,.'],[80,1,WE,'0123456789,.'],[40,1,WE,'0123456789,.'],[72,0,WK,'']]:[]),reads=[];
   for(var i=0;i<V.length;i++){var cc=cellCanvas(P.cv,x,y,w,h,2,V[i][0],V[i][1]);if(!cc)break;var r=await ocrC(cc,V[i][2],7,V[i][3]);reads.push(r.t);
     var q=parseQty(String(r.t).replace(/^[^\d]*?[:：]\s*/,''));if(q){votes[q]=(votes[q]||0)+(r.c||1);}
     var m=String(r.t).match(/(좌|우|상|하|좌측|우측)\s*[:：]?/);if(m&&!label)label=m[1];
-    if(i===1&&Object.keys(votes).length===1&&!/[가-힣A-Za-z]/.test(reads[0]+reads[1])&&!/[:：]/.test(reads.join('')))break;}
+    if(!PRECISE&&i===1&&Object.keys(votes).length===1&&!/[가-힣A-Za-z]/.test(reads[0]+reads[1])&&!/[:：]/.test(reads.join('')))break;}
   var ks=Object.keys(votes).sort(function(a,b){return votes[b]-votes[a];});
   return {q:ks[0]||'',label:label,warn:ks.length>1?ks.join(' / '):''};
 }
@@ -1200,6 +1200,19 @@ function parseQty(s){s=String(s||'').replace(/[Oo]/g,'0').replace(/[lI|]/g,'1');
 function splitNameSpec(t){t=clean(t);var i=t.search(/[\(\[]/);if(i>0){var sp=t.slice(i).replace(/^[\(\[]\s*/,'').replace(/[\)\]]\s*$/,'');var op=(sp.match(/\(/g)||[]).length,cl=(sp.match(/\)/g)||[]).length;if(cl>op)sp=sp.replace(/\)\s*/,' ');return {name:t.slice(0,i).trim(),spec:sp.replace(/\s{2,}/g,' ').trim()};}
   var m=t.match(/^([가-힣\s]+?)\s+(.+)$/);if(m&&/\d/.test(m[2]))return {name:m[1].trim(),spec:m[2].trim()};return {name:t,spec:''};}
 
+/* ↻ 다시 읽기: 지금 쪽을 정밀 모드(더 크게·더 여러 번 읽어 다수결)로 처음부터 다시 읽음 · 직접 입력 줄·직접 고른 업체·날짜는 지킴 */
+var PRECISE=false;
+async function rereadPage(i){var P=PAGES[i];if(!P||!P.cv){toast('주문서를 먼저 열기');return;}if(!P.fin){toast('아직 읽는 중 · 다 읽은 뒤 «다시 읽기»');return;}
+  var b=document.getElementById('rereadBtn');if(b&&b.disabled)return;
+  var keep={cust:P.cust,custBy:P.custBy,date:P.date,dateMan:P.dateMan,due:P.due,memo:P.memo},old=ROWS.filter(function(r){return r.page===i&&!r.qe;}).length;
+  if(b){b.disabled=true;b.textContent='⏳ 다시 읽는 중…';}
+  ROWS=ROWS.filter(function(r){return r.page!==i||r.qe;});P.done=0;P.fin=0;P.hdr=null;try{render();drawBoxes();drawPgBtns();}catch(e){}
+  try{READQ=READQ.then(async function(){PRECISE=true;try{await readAll([P]);}finally{PRECISE=false;}});await READQ;}catch(e){console.error(e);toast('다시 읽기 실패: '+(e.message||e));}
+  finally{if(b){b.disabled=false;b.textContent='↻ 다시 읽기';}}
+  if(keep.custBy==='user'||keep.custBy==='ai'||(!P.cust&&keep.cust)){P.cust=keep.cust;P.custBy=keep.custBy;}
+  if(keep.dateMan){P.date=keep.date;P.dateMan=keep.dateMan;}if(!P.due&&keep.due)P.due=keep.due;if(!P.memo&&keep.memo)P.memo=keep.memo;P.fin=1;
+  var j=PAGES.indexOf(P);if(j<0)return;ROWS.forEach(function(r){if(r.page===j)matchRow(r);});var n=ROWS.filter(function(r){return r.page===j&&!r.qe;}).length;
+  if(j===CUR)$('#custIn').value=P.cust||'';render();drawBoxes();drawPgBtns();toast('다시 읽기 끝 · 품목 '+old+'줄 → '+n+'줄');}
 async function readAll(list){
   try{await workers();}catch(e){console.error(e);prog(-1);toast('글자 읽기 준비 실패: '+(e.message||e));return;}
   for(var li=0;li<list.length;li++){
@@ -1429,7 +1442,7 @@ async function fillCols(P,rows,cols){
 }
 /* 표 밖 글줄로 읽기 (표 선 없는 주문서·영역 읽기) */
 async function readLines(P,pi,x,y,w,h,area){
-  var c=document.createElement('canvas'),sc=w<1200?Math.min(3,1600/w):1;c.width=Math.round(w*sc);c.height=Math.round(h*sc);
+  var c=document.createElement('canvas'),sc=PRECISE?Math.min(3,Math.max(1.5,2400/w)):(w<1200?Math.min(3,1600/w):1);c.width=Math.round(w*sc);c.height=Math.round(h*sc);
   var cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(P.cv,x,y,w,h,0,0,c.width,c.height);
   await WK.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
   var r=await WK.recognize(c),n=0,LS=r.data.lines||[];
@@ -1842,6 +1855,7 @@ $('#ibOpen').onclick=function(){$('#fileIn').click();};
 $('#ibF').addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;IBF=b.dataset.f;drawPgBtns();});
 $('#ibSort').value=IBS;$('#ibSort').onchange=function(){IBS=this.value;try{localStorage.setItem('orderIbSortV1',IBS);}catch(e){}drawPgBtns();};
 $('#addTile').addEventListener('beforeinput',function(ev){if(ev.inputType!=='insertFromPaste')ev.preventDefault();});
+$('#rereadBtn').onclick=function(){rereadPage(CUR);};
 /* 보기: 이 주문서 / 전체 업체별 */
 function setView(v){VIEW=v;document.body.classList.toggle('v-one',v==='one');document.body.classList.toggle('v-all',v==='all');document.querySelectorAll('#vTabs button').forEach(function(b){b.classList.toggle('on',b.dataset.v===v);});SELB=-1;render();drawBoxes();}
 $('#vTabs').addEventListener('click',function(ev){var b=ev.target.closest('button');if(b)setView(b.dataset.v);});
