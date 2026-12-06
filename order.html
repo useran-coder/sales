@@ -398,6 +398,7 @@ td.u{width:52px}
 .omdb{font:inherit;font-size:11.5px;font-weight:700;border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:2px 10px;cursor:pointer;color:#334155}.omdb:hover{background:#f1f5f9}
 body:not(.omon) #omDw{display:none}
 #omDd{display:none;position:absolute;left:0;top:28px;z-index:95;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,.2);width:330px;max-height:70vh;overflow:auto;font-size:12.5px;padding:4px 0}#omDd.on{display:block}
+#omDd .fx{padding:7px 12px;font-size:12px;background:#fffbeb;color:#92400e;border-bottom:1px solid #fde68a}#omDd .fx a{color:#1d4ed8;font-weight:700}
 #omDd .h{padding:8px 12px 6px;font-weight:800;color:#1e3a5f;border-bottom:1px solid #f1f5f9}#omDd .h small{font-weight:600;color:#64748b;margin-left:4px}
 #omDd .r{display:flex;align-items:center;gap:6px;padding:7px 12px;cursor:pointer}#omDd .r:hover{background:#f8fafc}#omDd .r.on{background:#f0f9ff}#omDd .r span,#omDd .gr>span{margin-left:auto;font-size:11.5px;white-space:nowrap}#omDd span.ok{color:#15803d;font-weight:700}#omDd span.pt{color:#d97706;font-weight:700}#omDd span.no,#omDd span.z{color:#94a3b8}
 #omDd .r.sub{padding-left:30px;font-size:12px}#omDd .gr{display:flex;align-items:center;gap:6px;padding:7px 12px;background:#f8fafc;border-top:1px solid #f1f5f9}#omDd .gr.on{background:#eef6ff}#omDd .gr .gl{cursor:pointer;color:#1e3a5f}#omDd .gr .gl small{color:#94a3b8;font-weight:600}#omDd .r i{font-style:normal;font-size:10.5px;background:#1e3a5f;color:#fff;border-radius:6px;padding:0 5px}
@@ -558,7 +559,7 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v52';
+var VER='od-v53';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -2268,7 +2269,7 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   var SK={cands:1,all:1,sel:1,qv:1,hs:1,page:1,box0:1};
   function uidOf(P){if(!P.uid)P.uid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);return P.uid;}
   function fkOf(P){if(!P.file)return null;if(!P.file.fk){var fp=PAGES.filter(function(q){return q.file&&q.file.id===P.file.id;});var f0=fp.find(function(q){return q.file.k===1;})||fp[0];var fk=uidOf(f0);fp.forEach(function(q){q.file.fk=fk;});FKMAP[fk]=P.file.id;}return P.file.fk;}
-  function rec(P,i){var m={dateMan:P.dateMan||0,name:P.name,file:P.file?{name:P.file.name,k:P.file.k,n:P.file.n,fk:fkOf(P)}:null,text:P.text||null,cust:P.cust||'',custBy:P.custBy||'',date:P.date||'',due:P.due||'',memo:P.memo||'',txt:P.txt||'',keys:P.keys||null,hdr:P.hdr||null,fin:!!P.fin,ex:P.ex?1:0,hand:P.hand||0,qeText:P.qeText||'',qeMode:P.qeMode||'',
+  function rec(P,i){if(!P.inAt)P.inAt=Date.now();var m={dateMan:P.dateMan||0,inAt:P.inAt,fax:P.fax||0,name:P.name,file:P.file?{name:P.file.name,k:P.file.k,n:P.file.n,fk:fkOf(P)}:null,text:P.text||null,cust:P.cust||'',custBy:P.custBy||'',date:P.date||'',due:P.due||'',memo:P.memo||'',txt:P.txt||'',keys:P.keys||null,hdr:P.hdr||null,fin:!!P.fin,ex:P.ex?1:0,hand:P.hand||0,qeText:P.qeText||'',qeMode:P.qeMode||'',
       qeGrid:(P.qeGrid||[]).map(function(x){var o={};for(var k in x){if(k==='e'||k==='ac'||k==='s')continue;o[k]=x[k];}o.ek=x.e?x.e.key:'';return o;})};
     var rows=ROWS.filter(function(r){return r.page===i;}).map(function(r){var o={};for(var k in r){if(SK[k]||k==='ir')continue;var v=r[k];if(typeof v==='function')continue;o[k]=v;}if(r.sel&&r.sel.e){o.selK=r.sel.e.key;o.selL=r.sel.l||0;}return o;});
     return {m:m,rows:rows};}
@@ -2278,7 +2279,7 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     (rows||[]).forEach(function(o){var r={};for(var k in o){if(k==='selK'||k==='selL'||k==='selS')continue;r[k]=o[k];}r.page=pi;r.cands=[];r.sel=null;var e=o.selK?byKey.get(o.selK):null;if(e&&r.pinned)r.sel={e:e,s:1,l:o.selL||0};
       matchRow(r);if(e&&(!r.sel||r.sel.e!==e)){var f=(r.all||[]).find(function(a){return a.e===e;});r.sel=f||{e:e,s:1,l:o.selL||0};}if(r.sel&&!r.cands.some(function(a){return a.e===r.sel.e;}))r.cands.unshift(r.sel);ROWS.push(r);});
     ROWS=ROWS.map(function(r,j){return [r,j];}).sort(function(x,y){return (x[0].page-y[0].page)||(x[1]-y[1]);}).map(function(x){return x[0];});}
-  function applyMeta(P,m){['name','text','cust','custBy','date','dateMan','due','memo','txt','keys','hdr','ex','hand','qeText','qeMode'].forEach(function(k){P[k]=m[k];});P.fin=!!m.fin;P.done=1;
+  function applyMeta(P,m){['name','text','cust','custBy','date','dateMan','inAt','fax','due','memo','txt','keys','hdr','ex','hand','qeText','qeMode'].forEach(function(k){P[k]=m[k];});P.fin=!!m.fin;P.done=1;
     P.qeGrid=(m.qeGrid||[]).map(function(x){var o={};for(var k in x)if(k!=='ek')o[k]=x[k];o.e=x.ek?(CAT.find(function(e){return e.key===x.ek;})||null):null;return o;});
     if(m.file){var fk=m.file.fk,id=fk?FKMAP[fk]:null;if(!id){id=++FILEN;if(fk)FKMAP[fk]=id;}P.file={id:id,name:m.file.name,k:m.file.k,n:m.file.n,fk:fk};}else P.file=null;}
   function idxUid(u){for(var i=0;i<PAGES.length;i++)if(PAGES[i].uid===u)return i;return -1;}
@@ -2288,7 +2289,7 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   function sdk(S,u){var p=S.pages[u],m=p&&p.m||{};if(m.file&&m.file.fk){var f1=null,c={};Object.keys(S.pages).forEach(function(v){var q=S.pages[v].m||{};if(q.file&&q.file.fk===m.file.fk){if(q.file.k===1&&q.date)f1=q.date;if(q.date)c[q.date]=(c[q.date]||0)+1;}});
       if(f1)return fut(f1,m,p);var ks=Object.keys(c).sort(function(a,b){return c[b]-c[a];});if(ks[0])return fut(ks[0],m,p);}return fut(m.date,m,p)||ymd(p&&p.at);}
   function fut(d,m,p){if(!d||d<=ymd()||m.dateMan)return d;try{var a=dateOf(m.txt||'',m.due);if(a.d&&a.d<=ymd())return a.d;}catch(e){}return ymd(p&&p.at)<=ymd()?ymd(p&&p.at):ymd();}
-  function wanted(S,u){var w=WANT();return !!(w.__all||w[sdk(S,u)]);}
+  function wanted(S,u){var w=WANT(),m=(S.pages[u]||{}).m||{};return !!(w.__all||w[sdk(S,u)]||(m.inAt&&ymd(m.inAt)===ymd()));} /* 오늘 들어온 주문서(팩스 자동 등록 포함)는 발주일 상관없이 받음 */
   function rmLocal(i){ROWS=ROWS.filter(function(r){return r.page!==i;});ROWS.forEach(function(r){if(r.page>i)r.page--;});PAGES.splice(i,1);if(CUR>=PAGES.length)CUR=Math.max(0,PAGES.length-1);else if(CUR>i)CUR--;}
   async function pull(){var d=await call({action:'omGet',since:REV},60000);if(d.same){REV=d.rev;return false;}
     var S=d.st||{},ch=false,need=[];REV=d.rev;LASTS=S;
@@ -2322,9 +2323,26 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
       while(more&&k<40){if(upN>2)prog('올리는 중',Math.min(upN,k*3),upN);more=await push();k++;}
       progEnd();ON=true;window.OM_ON=true;document.body.classList.add('omon');NOTINST=false;ERR='';LAST=Date.now();st('ok','동기화 '+hm(),'다른 PC와 같음 · 마지막 '+hm()+' · 누르면 지금 동기화');
       try{window.odSaveNow&&window.odSaveNow();}catch(e){}
+      setTimeout(function(){inbox();},300);
     }catch(e){progEnd();ERR=e.message||String(e);if(e.unsup){NOTINST=true;st('off','동기화 서버 미설치','매출분석 앱스스크립트에 ordermatch.gs 설치·새 버전 배포 필요');}else st('bad','동기화 실패','눌러서 다시 시도 · '+ERR);console.warn('주문서 동기화',e);}
     busy=false;if(again){again=false;setTimeout(sync,500);}}
   window.odSync=sync;
+  /* om-v2 팩스 자동 등록: 구글드라이브 «주문서 팩스» 폴더 → 이 화면이 가져가 읽고 등록 → «등록됨» 폴더로 */
+  var PCID=(function(){try{var v=localStorage.getItem('orderPcIdV1');if(!v){v=Date.now().toString(36)+Math.random().toString(36).slice(2,7);localStorage.setItem('orderPcIdV1',v);}return v;}catch(e){return 'pc';}})();
+  var INOFF=false,INBUSY=false,INLAST=0,INST=null;window.odInbox=function(){INLAST=0;return inbox();};
+  async function inbox(){if(INOFF||INBUSY||Date.now()-INLAST<45000)return;INLAST=Date.now();INBUSY=true;
+    try{var d=await call({action:'omInbox'},60000);INST={n:(d.files||[]).length,url:d.url||'',at:Date.now()};
+      var fs=(d.files||[]).filter(function(f){return !f.claim||f.claim.pc===PCID;});
+      for(var i=0;i<fs.length;i++){var f=fs[i];st('run','팩스 등록 '+(i+1)+'/'+fs.length);
+        var g=await call({action:'omInTake',id:f.id,pc:PCID},180000);if(g.busy||g.gone)continue;if(g.big){toast('📠 '+f.name+' · 30MB 넘어 자동 등록 안 함');continue;}
+        var bin=Uint8Array.from(atob(g.b64),function(c){return c.charCodeAt(0);}),n0=PAGES.length;toast('📠 팩스 자동 등록 · '+g.name);
+        try{await openFiles([new File([bin],g.name,{type:g.mime||''})]);}catch(e){console.warn('팩스 등록 실패',e);try{await call({action:'omInFail',id:f.id,pc:PCID});}catch(_){}continue;}
+        var n=PAGES.length-n0;PAGES.slice(n0).forEach(function(P){P.fax=1;});
+        if(!n){try{await call({action:'omInFail',id:f.id,pc:PCID});}catch(_){}continue;}
+        await call({action:'omInDone',id:f.id,n:n});INST.n=Math.max(0,INST.n-1);soon(1500);}
+      if(fs.length)st('ok','동기화 '+hm(),'팩스 '+fs.length+'개 등록');
+    }catch(e){if(e.unsup)INOFF=true;else console.warn('팩스 폴더',e);}
+    INBUSY=false;}
   function dTxt(d){if(!/^\d{4}-\d\d-\d\d$/.test(d))return d;var w='일월화수목금토'[new Date(d+'T00:00:00').getDay()];return d.slice(2).replace(/-/g,'.')+' ('+w+')';}
   var OPG={};
   function wkMon(d){var x=new Date(d+'T00:00:00'),w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);return ymd(x.getTime());}
@@ -2340,7 +2358,8 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
         else if(k>=wl){var mo=wkMon(k),su=new Date(mo+'T00:00:00');su.setDate(su.getDate()+6);key='w'+mo;lb='📆 '+mo.slice(5).replace('-','.')+' ~ '+ymd(su.getTime()).slice(5).replace('-','.')+' 주';}
         else{key='m'+k.slice(0,7);lb='🗓 '+k.slice(0,4)+'년 '+(+k.slice(5,7))+'월';}
         var g=gm[key];if(!g){g=gm[key]={key:key,lb:lb,d:[]};G.push(g);}g.d.push(k);});}
-    var h='<div class="h">다른 PC 주문서 · 발주일별 <small>이 PC '+hv+' / 전체 '+tot+'장</small></div>';
+    var h=(INOFF?'<div class="fx">📠 팩스 자동 등록 꺼짐 · 서버 ordermatch.gs om-v2 설치 필요</div>':(INST?'<div class="fx">📠 «주문서 팩스» 폴더 '+(INBUSY?'등록 중 · ':'')+'대기 <b>'+INST.n+'</b>개'+(INST.url?' · <a href="'+esc(INST.url)+'" target="_blank" rel="noopener">폴더 열기</a>':'')+'</div>':''))
+      +'<div class="h">다른 PC 주문서 · 발주일별 <small>이 PC '+hv+' / 전체 '+tot+'장</small></div>';
     G.forEach(function(g){if(!g.key){h+=row(g.d[0]);return;}var x={n:0,h:0};g.d.forEach(function(k){x.n+=m[k].n;x.h+=m[k].h;});var all=g.d.every(isOn),some=g.d.some(isOn),op=!!OPG[g.key];
       h+='<div class="gr'+(all?' on':'')+'"><input type="checkbox" data-ds="'+esc(g.d.join(','))+'"'+(all?' checked':'')+(some&&!all?' data-ind="1"':'')+'><b class="gl" data-og="'+g.key+'">'+(op?'▾':'▸')+' '+g.lb+' <small>· 날짜 '+g.d.length+'개</small></b>'+stTxt(x,all)+'</div>';
       if(op)g.d.forEach(function(k){h+=row(k,1);});});
