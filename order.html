@@ -241,6 +241,12 @@ body.lay-v #left>.fstrip .flay{margin:0 0 0 14px}
 body.lay-v #left>.fstrip .fv{writing-mode:horizontal-tb}
 #layBtn.on{background:#e0e7ff;border-color:#a5b4fc;color:#1e3a5f}
 #split:hover,#split.on{background:#93c5fd}
+#ibSplit{width:5px;flex:none;cursor:col-resize;background:transparent;margin-left:-3px;position:relative;z-index:5;display:none}
+body.has #ibSplit{display:block}body.fold-ib #ibSplit{display:none!important}
+#ibSplit:hover,#ibSplit.on{background:#93c5fd}
+body.frlock #split,body.frlock #ibSplit{cursor:default!important;pointer-events:none}
+body.frlock #split{background:#cbd5e1}
+#frLock.on{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
 td.no small{font-size:10px;color:#64748b;margin-right:1px}
 #left{width:30%;min-width:260px;display:flex;flex-direction:column;border-right:1px solid var(--line);background:#e9edf2}
 #right{flex:1;display:flex;flex-direction:column;min-width:0;background:#fff}
@@ -471,12 +477,13 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
     <div id="thumbs"></div>
     <div class="ibb"><button type="button" class="btn sm" id="clrAll">모두 삭제</button></div>
   </aside>
+  <div id="ibSplit" title="끌어서 주문서 함 폭 조절 (두 번 누르면 기본)"></div>
   <div id="work">
   <section id="left"><div class="fstrip" data-fold="lf" title="원본 펼치기"><span class="fa">›</span><span class="fv">원본 보기</span><button type="button" class="flay" id="layBtn2" title="원본 위 · 주문서 아래로 보기">⬒</button></div>
     <div class="bar">
       <button type="button" class="fbtn" data-fold="lf" title="원본 접기">‹</button><span class="t">원본</span><span class="ocap" id="oCap"></span><span id="oAct"></span>
       <span class="sp"></span>
-      <button class="btn" id="layBtn" title="원본 위 · 주문서 아래로 보기">⬒</button><button class="btn" id="pickBtn" title="원본에서 끌어서 고른 부분만 읽어 줄 추가">▭ 영역 읽기</button>
+      <button class="btn" id="layBtn" title="원본 위 · 주문서 아래로 보기">⬒</button><button class="btn" id="frLock" title="프레임 경계 고정">🔓</button><button class="btn" id="pickBtn" title="원본에서 끌어서 고른 부분만 읽어 줄 추가">▭ 영역 읽기</button>
       <button class="btn" id="zOut">－</button><span id="zLbl" style="min-width:42px;text-align:center;font-weight:700"></span><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">맞춤</button>
     </div>
     <div id="view">
@@ -539,7 +546,7 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v47';
+var VER='od-v48';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -1990,15 +1997,25 @@ $('#ohDate').addEventListener('change',function(){var P=PAGES[CUR];if(!P)return;
 $('#ohDate').addEventListener('keydown',function(ev){if(ev.key==='Enter')this.blur();});
 $('#ohDate').addEventListener('blur',function(){drawOHead();});
 $('#ohDue').addEventListener('keydown',function(ev){if(ev.key==='Enter')this.blur();});
+(function(){var ib=$('#inbox'),g=$('#ibSplit'),d=null,lb=$('#frLock');
+  function V(){return document.body.classList.contains('lay-v');}function K(){return 'orderIbW_'+(V()?'v':'h');}function LKK(){return 'orderFrLock_'+(V()?'v':'h');}
+  function ap(){ib.style.width='';try{var w=+localStorage.getItem(K());if(w>=170)ib.style.width=w+'px';var lk=localStorage.getItem(LKK())==='1';document.body.classList.toggle('frlock',lk);lb.classList.toggle('on',lk);lb.textContent=lk?'🔒':'🔓';lb.title=(V()?'세로':'가로')+' 보기 프레임 '+(lk?'고정됨 · 누르면 풀기':'고정하기 (경계 안 움직이게)');}catch(e){}}
+  window.frApply=ap;ap();new MutationObserver(function(){if(window.__frV!==V()){window.__frV=V();ap();}}).observe(document.body,{attributes:true,attributeFilter:['class']});window.__frV=V();
+  g.addEventListener('pointerdown',function(ev){if(document.body.classList.contains('frlock'))return;d={x:ev.clientX,w:ib.offsetWidth};g.setPointerCapture(ev.pointerId);g.classList.add('on');ev.preventDefault();});
+  g.addEventListener('pointermove',function(ev){if(!d)return;ib.style.width=Math.max(170,Math.min(520,d.w+ev.clientX-d.x))+'px';});
+  g.addEventListener('pointerup',function(){if(!d)return;d=null;g.classList.remove('on');try{localStorage.setItem(K(),ib.offsetWidth);}catch(e){}if(!ZOOM)fitZoom();});
+  g.addEventListener('dblclick',function(){if(document.body.classList.contains('frlock'))return;ib.style.width='';try{localStorage.removeItem(K());}catch(e){}if(!ZOOM)fitZoom();});
+  lb.addEventListener('click',function(){var lk=!document.body.classList.contains('frlock');try{localStorage.setItem(LKK(),lk?'1':'0');}catch(e){}ap();toast((V()?'세로':'가로')+' 보기 프레임 '+(lk?'고정':'고정 풀림 · 경계 끌어 조절'));});
+})();
 (function(){var sp=$('#split'),L=$('#left'),d=null,V=function(){return document.body.classList.contains('lay-v');};
   var apply=function(){L.style.width='';L.style.height='';try{if(V()){var h=+localStorage.getItem('orderSplitVV1');if(h>=120)L.style.height=h+'px';}else{var w=+localStorage.getItem('orderSplitV1');if(w>200)L.style.width=w+'px';}}catch(e){}
     ['#layBtn','#layBtn2'].forEach(function(id){var b=$(id);if(b){b.classList.toggle('on',V());b.textContent=V()?'◫':'⬒';b.title=V()?'원본 왼쪽 · 주문서 오른쪽으로 보기':'원본 위 · 주문서 아래로 보기';}});sp.title=V()?'끌어서 원본·표 높이 조절 (두 번 누르면 기본)':'끌어서 원본·표 폭 조절 (두 번 누르면 기본)';};
   try{if(localStorage.getItem('orderLayV1')==='v')document.body.classList.add('lay-v');}catch(e){}apply();
   $('#layBtn').addEventListener('click',function(){document.body.classList.toggle('lay-v');try{localStorage.setItem('orderLayV1',V()?'v':'h');}catch(e){}apply();setTimeout(function(){if(!ZOOM)fitZoom();try{drawBoxes();}catch(e){}},30);});
-  sp.addEventListener('pointerdown',function(ev){d={x:ev.clientX,y:ev.clientY,w:L.offsetWidth,h:L.offsetHeight};sp.setPointerCapture(ev.pointerId);sp.classList.add('on');ev.preventDefault();});
+  sp.addEventListener('pointerdown',function(ev){if(document.body.classList.contains('frlock'))return;d={x:ev.clientX,y:ev.clientY,w:L.offsetWidth,h:L.offsetHeight};sp.setPointerCapture(ev.pointerId);sp.classList.add('on');ev.preventDefault();});
   sp.addEventListener('pointermove',function(ev){if(!d)return;if(V()){var H=$('#work').offsetHeight,h=Math.max(120,Math.min(H-170,d.h+ev.clientY-d.y));L.style.height=h+'px';}else{var w=Math.max(220,Math.min(innerWidth-700,d.w+ev.clientX-d.x));L.style.width=w+'px';}});
   sp.addEventListener('pointerup',function(){if(!d)return;d=null;sp.classList.remove('on');try{if(V())localStorage.setItem('orderSplitVV1',L.offsetHeight);else localStorage.setItem('orderSplitV1',L.offsetWidth);}catch(e){}if(!ZOOM)fitZoom();});
-  sp.addEventListener('dblclick',function(){if(V()){L.style.height='';try{localStorage.removeItem('orderSplitVV1');}catch(e){}}else{L.style.width='';try{localStorage.removeItem('orderSplitV1');}catch(e){}}if(!ZOOM)fitZoom();});})();
+  sp.addEventListener('dblclick',function(){if(document.body.classList.contains('frlock'))return;if(V()){L.style.height='';try{localStorage.removeItem('orderSplitVV1');}catch(e){}}else{L.style.width='';try{localStorage.removeItem('orderSplitV1');}catch(e){}}if(!ZOOM)fitZoom();});})();
 $('#zIn').onclick=function(){ZOOM=(ZOOM||pxScale())*1.2;fitZoom();};
 $('#zOut').onclick=function(){ZOOM=(ZOOM||pxScale())/1.2;fitZoom();};
 $('#zFit').onclick=function(){ZOOM=0;fitZoom();};
