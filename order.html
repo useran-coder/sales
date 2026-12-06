@@ -353,7 +353,7 @@ td:has(>.mcode){white-space:normal;overflow:visible;text-overflow:clip;word-brea
 th{position:sticky;top:0;background:#e9eef5;color:#334155;font-weight:800;font-size:12px;z-index:2;white-space:nowrap}
 th.grpL{border-right:2px solid #cbd5e1}
 td.grpL{border-right:2px solid #cbd5e1}
-td.ntd input.e{color:#334155}td.ntd input.e[value^="길이"]{font-weight:700;color:#0f172a}
+td.ntd input.e{color:#334155}td.ntd input.e[value^="["]{font-weight:700;color:#0f172a}
 tr.hl td{background:#fffbeb}
 tr.op .mname,tr.op .mspec,tr.op .msub,tr.op td:has(>.mcode){white-space:normal!important;overflow:visible;text-overflow:clip;word-break:break-all}
 tr.op td{vertical-align:top}
@@ -580,7 +580,9 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v58';
+var VER='od-v59';
+/* 출고현황 제품번호 매칭 프로그램이 비고에 붙인 개별번호(내부보강 B1234 · 레이저 D1234 · S00012) 지우고 보여 줌 */
+function cmCut(t){return String(t||'').replace(/(^|[^A-Za-z0-9])[BDSbds]\d{3,6}(?![0-9])/g,'$1').replace(/\s{2,}/g,' ').replace(/[\s,·/]+$/,'').trim();}
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -616,7 +618,7 @@ async function loadData(){
     var code=String(r.code||'').trim(),name=String(r.name||'').trim(),spec=String(r.spec||'').trim();
     var key=code?code+'|'+spec:name+'|'+spec;
     var e=map.get(key); if(!e){e={key:key,code:code,name:name,spec:spec,n:0,last:'',custs:{},src:'출고',setPrice:{}};map.set(key,e);}
-    e.n++; if((r.d||'')>e.last)e.last=r.d||''; var bg=String(r.bigo||'').trim(); if(bg&&(r.d||'')>=(e.bgd||'')){e.bg=bg;e.bgd=r.d||'';}
+    e.n++; if((r.d||'')>e.last)e.last=r.d||''; var bg=cmCut(r.bigo); if(bg&&(r.d||'')>=(e.bgd||'')){e.bg=bg;e.bgd=r.d||'';}
     var cu=String(r.cust||'').trim(); if(cu){cs.add(cu);CCNT[cu]=(CCNT[cu]||0)+1;
       var c=e.custs[cu]||(e.custs[cu]={n:0,last:'',price:0,pd:''}); c.n++;
       if((r.d||'')>=c.last){c.last=r.d||'';if(r.qty>0)c.lq=+r.qty;}
@@ -634,7 +636,7 @@ async function loadData(){
         e={key:key,code:code,name:name,spec:spec,n:0,last:'',custs:{},src:'단가표',setPrice:{}};map.set(key,e);}
       var p=+String(it.price||'').replace(/,/g,'');
       if(cu&&p>0){var bd=s.baseDate||s.savedAt||s.at||'';var o=e.setPrice[cu];if(!o||String(bd)>=String(o.bd))e.setPrice[cu]={p:p,bd:String(bd),t:s.title||''};}
-      if(cu){e.sc=e.sc||{};e.sc[cu]=s.title||'단가표';var ib=String(it.bigo||'').trim();if(ib){e.sbg=e.sbg||{};e.sbg[cu]=ib;}} // 단가표 만들기에 들어간 품목 = 그 업체 품명규격(상하보강·이너프레임 규격화 표기 포함)
+      if(cu){e.sc=e.sc||{};e.sc[cu]=s.title||'단가표';var ib=cmCut(it.bigo);if(ib){e.sbg=e.sbg||{};e.sbg[cu]=ib;}} // 단가표 만들기에 들어간 품목 = 그 업체 품명규격(상하보강·이너프레임 규격화 표기 포함)
     });
   });
   CAT=Array.from(map.values()).filter(function(e){return e.name&&e.name!=='(미상)';});
@@ -756,7 +758,8 @@ function matchRow(row){
   // 상하보강·이너프레임: 단가표 만들기에서 정한 이 업체 품명규격(규격화 표기)이 비슷하게 맞으면 그것
   var ir=isIRrow(row,pick&&pick.e);row.ir=ir;
   if(ir&&cust&&!row.pinned){var sm=mine.filter(function(a){return a.e.sc&&a.e.sc[cust];});if(sm.length&&pick&&!(pick.e.sc&&pick.e.sc[cust])&&sm[0].s>=pick.s-.15)pick=sm[0];}
-  if(ir&&!row.lenSet){var Lg=irLen(row);row.lenSet=1;if(Lg){row.len=Lg;if(String(row.note||'').indexOf(String(Lg))<0)row.note=('길이 '+Lg+' '+(row.note||'')).trim();}}
+  if(ir&&!row.lenSet){var Lg=irLen(row);row.lenSet=1;if(Lg){row.len=Lg;if(String(row.note||'').indexOf(String(Lg))<0)row.note=('['+Lg+'] '+(row.note||'')).trim();}}
+  if(row.note&&/^길이 \d{3,4}\b/.test(row.note))row.note=String(row.note).replace(/^길이 (\d{3,4})\b/,'[$1]'); /* od-v59: 길이 2000 → [2000] (예전 줄도) */
   if(pick&&row.cands.indexOf(pick)<0)row.cands.unshift(pick);
   row.qv=qv;
   if(!row.pinned){row.sel=pick;}
