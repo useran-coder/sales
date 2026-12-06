@@ -580,7 +580,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v62';
+var VER='od-v63';
 /* 출고현황 제품번호 매칭 프로그램이 비고에 붙인 개별번호(내부보강 B1234 · 레이저 D1234 · S00012) 지우고 보여 줌 */
 /* od-v60: 내부보강(상하보강·이너프레임) 규격 = 단가표 규격화 표기 «규격 [길이] 옵션» (매출분석 v1920 stdFmtV1920 과 같은 규칙)
    - 규격 = 품목 규격 첫 «)»까지 · [길이] = 주문에서 확인된 길이(r.len 또는 비고 [2000]), 없으면 [길이]
@@ -595,8 +595,15 @@ function irStd(r,e,cust){if(!e||!isIRrow(r||{},e)||!/상\s*하\s*보\s*강|이\s
   var cu=cust&&e.custs&&e.custs[cust],bg=(cu&&cu.bg)||(e.sbg&&cust&&e.sbg[cust])||'';
   bg=String(bg).replace(/^\s*\[\s*\d{3,4}\s*\]\s*/,'').replace(/(^|\s)(?:L|길이)\s*\d{3,4}(?=\s|$)/g,' ').trim();
   var opt=irOptJoin((rest+' '+bg).trim());return {a:a,len:L||'길이',opt:opt,txt:a+' ['+(L||'길이')+']'+(opt?' '+opt:'')};}
-function specTxt(r,e,cust){var o=irStd(r,e,cust);return o?o.txt:(e?e.spec||'':'');}
-function specHtml(r,e,cust){var o=irStd(r,e,cust);if(!o)return esc(e&&e.spec||'-');return esc(o.a)+' <b class="irLn'+(o.len==='길이'?'':' v')+'">['+esc(o.len)+']</b>'+(o.opt?' '+esc(o.opt):'');}
+/* od-v63 [사용자 요청]: 규격 열 = 규격화 수정의 «종류» 고르기에 보이는 단면(첫 «)»까지), [길이]부터 옵션은 비고 열로 — 상하보강·이너프레임 같게 */
+function specTxt(r,e,cust){var o=irStd(r,e,cust);return o?o.a:(e?e.spec||'':'');}
+function specHtml(r,e,cust){var o=irStd(r,e,cust);if(!o)return esc(e&&e.spec||'-');return esc(o.a);}
+function irBgTxt(o){return '['+o.len+']'+(o.opt?' '+o.opt:'');}
+function irBgHtml(o){return '<b class="irLn'+(o.len==='길이'?'':' v')+'">['+esc(o.len)+']</b>'+(o.opt?' '+esc(o.opt):'');}
+/* 매칭 표 비고 = [길이] 옵션 + 사용자 비고(앞 [길이]·같은 옵션은 겹치지 않게) */
+function noteShow(r){var e=r.sel&&r.sel.e,o=e?irStd(r,e,custOf(r)):null,n=String(r.note||'').trim();if(!o)return n;
+  var rest=n.replace(/^\[\s*(?:\d{3,4}|길이)\s*\]\s*/,'').trim();if(o.opt&&rest.split(/[\s\/]+/).join('/').indexOf(o.opt)===0)rest=rest.slice(o.opt.length).replace(/^[\s\/]+/,'');
+  return (irBgTxt(o)+(rest?' '+rest:'')).trim();}
 function cmCut(t){return String(t||'').replace(/(^|[^A-Za-z0-9])[BDSbds]\d{3,6}(?![0-9])/g,'$1').replace(/\s{2,}/g,' ').replace(/[\s,·/]+$/,'').trim();}
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
@@ -1692,7 +1699,7 @@ function render(){
       +'<td class="u"><input class="e" spellcheck="false" autocomplete="off" data-f="unit" value="'+esc(r.unit)+'"></td>'
       +'<td class="q num"'+(r.qtyWarn?' title="수량 읽기 값이 서로 다름: '+esc(r.qtyWarn)+' → 원본 확인" style="background:#fef3c7"':'')+'><input class="e" spellcheck="false" autocomplete="off" data-f="qty" value="'+esc(r.qty?fmt(r.qty):'')+'"></td>'
       +'<td class="grpL du'+dueCls(rowDue(r))+'"><input class="e" spellcheck="false" autocomplete="off" data-f="due" value="'+esc(dueTxt(rowDue(r)))+'" title="'+esc(rowDue(r)?'납기요청일 '+rowDue(r)+(r.due?' (직접 고침)':' (주문서에서 읽음)'):'납기요청일 없음 → 12/08 처럼 넣기')+'" placeholder="-"></td>'
-      ;var NTD='<td class="ntd"><input class="e" spellcheck="false" autocomplete="off" data-f="note" value="'+esc(r.note)+'" title="'+esc(r.note||'')+'"><span class="ofull">'+esc(r.note)+'</span></td>';
+      ;var NTD='<td class="ntd"><input class="e" spellcheck="false" autocomplete="off" data-f="note" value="'+esc(noteShow(r))+'" title="'+esc(noteShow(r))+'"><span class="ofull">'+esc(noteShow(r))+'</span></td>';
     if(e){h+='<td><span class="mcode" title="눌러서 품번 복사">'+esc(e.code||'-')+'</span>'+(s.l?'<span class="lrn">기억</span>':'')+'</td>'
       +'<td><div class="mname" title="'+esc(e.name)+'">'+esc(e.name)+'</div><div class="msub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="'+esc('전체 출고 '+fmt(e.n)+'회 · ✓ 주문 글자가 이 품목에 있음 · ✗ 없음')+'">'+(e.sc&&e.sc[rc]?'<span class="scb" title="'+esc('단가표 만들기: '+e.sc[rc])+'">단가표</span>':'')+(e.custs[rc]?'<span class="cub" style="margin:0 3px 0 0">이 업체 '+e.custs[rc].n+'회</span>':(rc&&!(e.sc&&e.sc[rc])?'<span class="oth" style="margin-right:3px">다른 업체 품목</span>':''))+(e.n?'출고 '+fmt(e.n)+'회':'')+(e.src==='단가표'&&!e.n&&!(e.sc&&e.sc[rc])?' · 단가표에만 있음':'')+'</div>'+(s.l?'':'<div class="wyl'+(s.s<.8||(rc&&!e.custs[rc]&&!(e.sc&&e.sc[rc]))?' need':'')+'">'+whyHtml(r.qv||qVariants(r),e,rc)+'</div>')+'</td><td><div class="mspec" title="'+esc(specTxt(r,e,custOf(r))+(irStd(r,e,custOf(r))?' · 품목 규격: '+e.spec:''))+'">'+specHtml(r,e,custOf(r))+'</div>'+(packOf(e)?'<div class="msub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">포장 '+esc(packOf(e))+'</div>':'')+'</td>'
       +NTD+'<td class="pr">'+(pr?fmt(pr.p)+'<small>'+esc(pr.src)+'</small>':'<span style="color:#cbd5e1">-</span>')+'</td>'
@@ -1709,7 +1716,7 @@ var rmT=null,TSORT=null,OPENR=-1; // OPENR = 눌러서 펼친 줄(… 로 잘린
 /* 표 제목줄 누르면 정렬(업체 묶음 안에서): 오름 → 내림 → 원래 순서 */
 function th(k,t,st,gl){var on=TSORT&&TSORT.k===k;return '<th class="srt'+(on?' on':'')+(gl?' grpL':'')+'" data-s="'+k+'"'+(st?' style="'+st+'"':'')+' title="눌러서 정렬">'+t+'<i>'+(on?(TSORT.d>0?'▲':'▼'):'')+'</i></th>';}
 var TKEY={no:function(r,i){return i;},name:function(r){return r.name||'';},spec:function(r){return r.spec||'';},qty:function(r){return +r.qty||'';},due:function(r){return rowDue(r);},
-  code:function(r){return r.sel?r.sel.e.code||'':'';},mname:function(r){return r.sel?r.sel.e.name:'';},mspec:function(r){return r.sel?specTxt(r,r.sel.e,custOf(r)):'';},note:function(r){return String(r.note||'').trim();},
+  code:function(r){return r.sel?r.sel.e.code||'':'';},mname:function(r){return r.sel?r.sel.e.name:'';},mspec:function(r){return r.sel?specTxt(r,r.sel.e,custOf(r)):'';},note:function(r){return noteShow(r);},
   price:function(r){var p=r.sel&&priceOf(r.sel.e,custOf(r));return p?p.p:'';},score:function(r){return r.sel?r.sel.s:'';}};
 var TNUM={qty:1,price:1,score:1};
 $('#tblWrap').addEventListener('input',function(ev){var t=ev.target;if(!t.classList.contains('e'))return;var i=+t.closest('tr').dataset.i,r=ROWS[i],f=t.dataset.f;
@@ -1759,8 +1766,8 @@ function popList(){
     list=list.slice().sort(function(a,b){var x=pk(a),y=pk(b),c=(x===''||x==null)-(y===''||y==null);if(c)return c;c=(typeof x==='number'&&typeof y==='number')?x-y:String(x).localeCompare(String(y),'ko');return c*PSORT.d;});}
   else if(cust){var mk=function(a){return a.e.custs[cust]||(a.e.sc&&a.e.sc[cust])?0:1;};list=list.map(function(a,i){return [a,i];}).sort(function(x,y){return mk(x[0])-mk(y[0])||x[1]-y[1];}).map(function(x){return x[0];});} // 이 업체 출고 품목 맨 위
   popK=-1;var PQV=q?qv:(r.qv||qVariants(r));
-  $('#popL').innerHTML=list.length?list.map(function(a,k){var e=a.e,pr=priceOf(e,cust),cu=e.custs[cust];var bgv=(cu&&cu.bg)?[cu.bg,1,'이 업체 출고 비고 · '+cu.bgd]:((e.sbg&&e.sbg[cust])?[e.sbg[cust],1,'단가표 비고']:(e.bg?[e.bg,0,'다른 업체 출고 비고 · '+e.bgd]:['',0,'']));
-    return '<div class="it'+(r.sel&&r.sel.e===e?' cur':'')+'" data-k="'+k+'"><div><div class="c">'+esc(e.code||'(품번 없음)')+'</div>'+(cu?'<span class="cub">이 업체</span>':'')+(e.sc&&e.sc[cust]?'<span class="scb" title="'+esc('단가표 만들기: '+e.sc[cust])+'">단가표</span>':'')+'</div><div><b>'+esc(e.name)+'</b></div><div><span style="color:#334155" title="'+esc(e.spec)+'">'+specHtml(r,e,cust)+'</span>'+(packOf(e)?'<div class="s">포장 '+esc(packOf(e))+'</div>':'')+'</div><div class="bgc'+(bgv[1]?'':' z')+'" title="'+esc(bgv[2])+'">'+esc(bgv[0])+'</div><div class="cn'+(cu?'':' z')+'">'+(cu?fmt(cu.n)+'회'+(cu.last?'<small>'+String(cu.last).slice(2,10).replace(/-/g,'.')+'</small>':''):(cust?'-':''))+'</div><div class="tn">'+fmt(e.n)+'회'+(e.last?'<small>'+String(e.last).slice(2,10).replace(/-/g,'.')+'</small>':'')+'</div><div style="text-align:right;font-weight:700">'+(pr?fmt(pr.p):'')+'</div><div style="text-align:right"><span class="sc '+scCls(a.s)+'" title="일치 점수 '+Math.round(a.s*100)+'점 (100점 만점)">'+Math.round(a.s*100)+'</span></div></div>';}).join(''):'<div class="empty">'+(cust&&!popAll?esc(cust)+' 출고 품목 중 비슷한 것 없음 · 아래 더보기 또는 위 칸에 검색':'후보 없음 · 위 칸에 품번·품명으로 검색')+'</div>';
+  $('#popL').innerHTML=list.length?list.map(function(a,k){var e=a.e,pr=priceOf(e,cust),cu=e.custs[cust];var io=irStd(r,e,cust),bgv=io?[irBgHtml(io),1,'규격화 [길이]·옵션 (길이 = 주문서에서 확인)',1]:(cu&&cu.bg)?[cu.bg,1,'이 업체 출고 비고 · '+cu.bgd]:((e.sbg&&e.sbg[cust])?[e.sbg[cust],1,'단가표 비고']:(e.bg?[e.bg,0,'다른 업체 출고 비고 · '+e.bgd]:['',0,'']));
+    return '<div class="it'+(r.sel&&r.sel.e===e?' cur':'')+'" data-k="'+k+'"><div><div class="c">'+esc(e.code||'(품번 없음)')+'</div>'+(cu?'<span class="cub">이 업체</span>':'')+(e.sc&&e.sc[cust]?'<span class="scb" title="'+esc('단가표 만들기: '+e.sc[cust])+'">단가표</span>':'')+'</div><div><b>'+esc(e.name)+'</b></div><div><span style="color:#334155" title="'+esc(e.spec)+'">'+specHtml(r,e,cust)+'</span>'+(packOf(e)?'<div class="s">포장 '+esc(packOf(e))+'</div>':'')+'</div><div class="bgc'+(bgv[1]?'':' z')+'" title="'+esc(bgv[2])+'">'+(bgv[3]?bgv[0]:esc(bgv[0]))+'</div><div class="cn'+(cu?'':' z')+'">'+(cu?fmt(cu.n)+'회'+(cu.last?'<small>'+String(cu.last).slice(2,10).replace(/-/g,'.')+'</small>':''):(cust?'-':''))+'</div><div class="tn">'+fmt(e.n)+'회'+(e.last?'<small>'+String(e.last).slice(2,10).replace(/-/g,'.')+'</small>':'')+'</div><div style="text-align:right;font-weight:700">'+(pr?fmt(pr.p):'')+'</div><div style="text-align:right"><span class="sc '+scCls(a.s)+'" title="일치 점수 '+Math.round(a.s*100)+'점 (100점 만점)">'+Math.round(a.s*100)+'</span></div></div>';}).join(''):'<div class="empty">'+(cust&&!popAll?esc(cust)+' 출고 품목 중 비슷한 것 없음 · 아래 더보기 또는 위 칸에 검색':'후보 없음 · 위 칸에 품번·품명으로 검색')+'</div>';
   if(!popAll&&full>list.length)$('#popL').innerHTML+='<button type="button" class="pmore" id="popMore">더보기 · 이 품목 전체 후보 '+fmt(full)+'개 (모든 업체)</button>';
   else if(popAll)$('#popL').innerHTML+='<button type="button" class="pmore" id="popLess">▲ 접기 · '+(cust?esc(cust)+' 출고 품목만 보기':'처음 후보만 보기')+'</button>';
   document.querySelectorAll('#popHd [data-s]').forEach(function(x){var on=PSORT&&PSORT.k===x.dataset.s;x.classList.toggle('on',!!on);x.dataset.t=x.dataset.t||x.textContent;x.textContent=x.dataset.t+(on?(PSORT.d>0?' ▲':' ▼'):'');});
@@ -1789,7 +1796,7 @@ document.addEventListener('mousedown',function(ev){if($('#pop').style.display===
 
 /* ───────── 내보내기 ───────── */
 function outRows(){var ord=[];custGroups().forEach(function(g){ord=ord.concat(g.idx);});return ord.map(function(i){var r=ROWS[i];return r;}).map(function(r,i){var cust=custOf(r),e=r.sel&&r.sel.e,pr=priceOf(e,cust),q=+r.qty||0;
-  return [i+1,cust,rowDue(r),e?e.code:'',e?e.name:'',e?specTxt(r,e,cust):'',q||'',r.unit||'EA',pr?Math.round(pr.p):'',pr&&q?Math.round(pr.p*q):'',r.note||'',(r.name+' '+r.spec).trim(),e?Math.round(r.sel.s*100):''];});}
+  return [i+1,cust,rowDue(r),e?e.code:'',e?e.name:'',e?specTxt(r,e,cust):'',q||'',r.unit||'EA',pr?Math.round(pr.p):'',pr&&q?Math.round(pr.p*q):'',noteShow(r),(r.name+' '+r.spec).trim(),e?Math.round(r.sel.s*100):''];});}
 var OUTH=['No','발주업체','납기요청일','품번','품명','규격','수량','단위','단가','금액','비고','주문서 원문','일치'];
 function copyOld(s){var t=document.createElement('textarea');t.value=s;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy');}catch(e){}t.remove();}
 function copyText(s){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(s).catch(function(){copyOld(s);});return;}copyOld(s);}
