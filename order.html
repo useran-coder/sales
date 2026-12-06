@@ -390,6 +390,16 @@ td.u{width:52px}
 .mname{font-weight:700}
 .mspec{color:#111827}
 .msub{font-size:11px;color:#94a3b8}
+.omst .omb{display:inline-block;width:46px;height:6px;border-radius:3px;background:#bae6fd;vertical-align:middle;overflow:hidden;margin:0 2px}.omst .omb b{display:block;height:100%;background:#0284c7;transition:width .3s}
+#omProg{display:none;position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:90;background:#fff;border:1px solid #bae6fd;border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.18);padding:12px 16px;min-width:340px;font-size:13px;color:#0f172a}
+#omProg .bar{height:10px;border-radius:5px;background:#e0f2fe;overflow:hidden;margin:8px 0 6px}#omProg .bar b{display:block;height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8);transition:width .3s}#omProg .s{font-size:11.5px;color:#64748b}
+#omDw{position:relative;display:inline-block;margin-left:6px}
+.omdb{font:inherit;font-size:11.5px;font-weight:700;border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:2px 10px;cursor:pointer;color:#334155}.omdb:hover{background:#f1f5f9}
+body:not(.omon) #omDw{display:none}
+#omDd{display:none;position:absolute;left:0;top:28px;z-index:95;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,.2);width:300px;max-height:420px;overflow:auto;font-size:12.5px;padding:4px 0}#omDd.on{display:block}
+#omDd .h{padding:8px 12px 6px;font-weight:800;color:#1e3a5f;border-bottom:1px solid #f1f5f9}#omDd .h small{font-weight:600;color:#64748b;margin-left:4px}
+#omDd .r{display:flex;align-items:center;gap:6px;padding:7px 12px;cursor:pointer}#omDd .r:hover{background:#f8fafc}#omDd .r.on{background:#f0f9ff}#omDd .r span{margin-left:auto;color:#64748b;font-size:11.5px}#omDd .r i{font-style:normal;font-size:10.5px;background:#1e3a5f;color:#fff;border-radius:6px;padding:0 5px}
+#omDd .f{padding:8px 12px;border-top:1px solid #f1f5f9}#omDd .f button{font:inherit;font-size:12px;font-weight:700;border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}#omDd .s,#omDd .e{padding:2px 12px 8px;font-size:11px;color:#94a3b8}
 .omst{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;background:#f1f5f9;color:#64748b;cursor:pointer;white-space:nowrap}.omst:empty{display:none}.omst.ok{background:#dcfce7;color:#166534}.omst.run{background:#e0f2fe;color:#075985}.omst.bad{background:#fee2e2;color:#b91c1c}.omst.off{background:#fef3c7;color:#92400e}
 .wyl{display:none;white-space:normal;line-height:16px;margin-top:1px}.wyl.need,tr.op .wyl{display:none}
 .why{display:inline}.why i{font-style:normal;font-size:10.5px;font-weight:700;border-radius:4px;padding:0 4px;margin-right:2px;line-height:15px;display:inline-block}
@@ -462,7 +472,7 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
 <header>
   <img class="ci" src="ocr/ci.png" alt="">
   <h1>주문서 매칭</h1><span class="ver" id="ver"></span>
-  <span class="stat" id="dstat">자료 읽는 중</span><span id="omSt" class="omst" title="다른 PC 동기화 상태"></span>
+  <span class="stat" id="dstat">자료 읽는 중</span><span id="omSt" class="omst" title="다른 PC 동기화 상태"></span><span id="omDw"><button type="button" id="omDb" class="omdb" title="다른 PC 주문서 날짜별 불러오기">📅 날짜별 불러오기 ▾</button><div id="omDd"></div></span>
   <span class="sp"></span>
   <button class="btn pri" id="openBtn">📂 주문서 열기</button>
   <input type="file" id="fileIn" accept=".pdf,.png,.jpg,.jpeg,.gif,.bmp,.webp,.tif,.tiff,image/*,application/pdf" multiple hidden>
@@ -546,7 +556,7 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v48';
+var VER='od-v49';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -2237,6 +2247,10 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
 <script id="od-sync">/* 다른 PC 동기화 — 매출분석 서버(앱스스크립트) ordermatch.gs : 그림=구글드라이브 JPG, 내용=쪽 단위(나중 고친 것이 이김) */
 (function(){var CFG=null,REV=0,LASTH={},SIMG={},DELQ=[],FKMAP={},busy=false,again=false,T=0,ON=false,ERR='',LAST=0,NOTINST=false;
   function st(cls,t,tip){var e=$('#omSt');if(!e)return;e.className='omst '+cls;e.textContent=t;e.title=tip||'다른 PC 동기화';}
+  function prog(lbl,k,n){var pc=n?Math.min(100,Math.round(k/n*100)):0,e=$('#omSt');if(e){e.className='omst run';e.innerHTML=esc(lbl)+' <i class="omb"><b style="width:'+pc+'%"></b></i> '+pc+'%';e.title=lbl+' '+k+'/'+n+'장';}
+    var c=$('#omProg');if(!c){c=document.createElement('div');c.id='omProg';document.body.appendChild(c);}
+    c.innerHTML='<div class="t">🔄 '+esc(lbl)+' <b>'+k+'</b> / '+n+'장 · <b>'+pc+'%</b></div><div class="bar"><b style="width:'+pc+'%"></b></div><div class="s">다른 PC 주문서 그림·내용 · 끝나기 전에도 받은 것부터 볼 수 있음</div>';c.style.display='block';}
+  function progEnd(){var c=$('#omProg');if(c)c.style.display='none';}
   function hm(d){d=d||new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
   async function cfg(){if(CFG)return CFG;var url='',key='';try{url=localStorage.getItem('dpt_auth_url')||'';key=localStorage.getItem('dpt_auth_key')||localStorage.getItem('dpt_sync_key')||'';}catch(e){}
     if(!url||!key){try{var db=await idbOpen(),S=await idbGet(db,'settings')||{},g=S.gsync||{};url=url||String(g.url||'').trim();key=key||String(g.key||'').trim();}catch(e){}}
@@ -2262,19 +2276,28 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     P.qeGrid=(m.qeGrid||[]).map(function(x){var o={};for(var k in x)if(k!=='ek')o[k]=x[k];o.e=x.ek?(CAT.find(function(e){return e.key===x.ek;})||null):null;return o;});
     if(m.file){var fk=m.file.fk,id=fk?FKMAP[fk]:null;if(!id){id=++FILEN;if(fk)FKMAP[fk]=id;}P.file={id:id,name:m.file.name,k:m.file.k,n:m.file.n,fk:fk};}else P.file=null;}
   function idxUid(u){for(var i=0;i<PAGES.length;i++)if(PAGES[i].uid===u)return i;return -1;}
+  function ymd(t){var d=t?new Date(+t):new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+  var WK='orderSyncDatesV1',LASTS=null;function WANT(){var w={};try{w=JSON.parse(localStorage.getItem(WK)||'{}')||{};}catch(e){}if(w.__all)return w;w[ymd()]=1;return w;}
+  function setWant(w){try{localStorage.setItem(WK,JSON.stringify(w));}catch(e){}}
+  function sdk(S,u){var p=S.pages[u],m=p&&p.m||{};if(m.file&&m.file.fk){var f1=null,c={};Object.keys(S.pages).forEach(function(v){var q=S.pages[v].m||{};if(q.file&&q.file.fk===m.file.fk){if(q.file.k===1&&q.date)f1=q.date;if(q.date)c[q.date]=(c[q.date]||0)+1;}});
+      if(f1)return f1;var ks=Object.keys(c).sort(function(a,b){return c[b]-c[a];});if(ks[0])return ks[0];}return m.date||ymd(p&&p.at);}
+  function wanted(S,u){var w=WANT();return !!(w.__all||w[sdk(S,u)]);}
   function rmLocal(i){ROWS=ROWS.filter(function(r){return r.page!==i;});ROWS.forEach(function(r){if(r.page>i)r.page--;});PAGES.splice(i,1);if(CUR>=PAGES.length)CUR=Math.max(0,PAGES.length-1);else if(CUR>i)CUR--;}
   async function pull(){var d=await call({action:'omGet',since:REV},60000);if(d.same){REV=d.rev;return false;}
-    var S=d.st||{},ch=false,need=[];REV=d.rev;
+    var S=d.st||{},ch=false,need=[];REV=d.rev;LASTS=S;
     Object.keys(S.del||{}).forEach(function(u){var i=idxUid(u);if(i>=0&&(+PAGES[i].at||0)<=+S.del[u]){rmLocal(i);delete LASTH[u];ch=true;}});
     SIMG={};Object.keys(S.img||{}).forEach(function(u){SIMG[u]=1;});
     Object.keys(S.pages||{}).forEach(function(u){var p=S.pages[u],i=idxUid(u),h=hashOf({m:p.m,rows:p.rows});
-      if(i<0){if(DELQ.indexOf(u)<0)need.push(u);return;}
+      if(i<0){if(DELQ.indexOf(u)<0&&wanted(S,u))need.push(u);return;}
       var P=PAGES[i];if((+p.at||0)>(+P.at||0)&&LASTH[u]!==h){applyMeta(P,p.m);applyRows(i,p.rows);P.at=+p.at;LASTH[u]=hashOf(rec(P,i));ch=true;}
       else if(LASTH[u]==null&&h===hashOf(rec(P,i)))LASTH[u]=h;});
-    for(var b=0;b<need.length;b+=4){var part=need.slice(b,b+4),g=await call({action:'omImg',uids:part},120000),im=g.imgs||{};
+    if(need.length)prog('받는 중',0,need.length);
+    for(var b=0;b<need.length;b+=4){var part=need.slice(b,b+4),g=await call({action:'omImg',uids:part},120000),im=g.imgs||{},n0=PAGES.length;
       for(var j=0;j<part.length;j++){var u=part[j],p=S.pages[u];if(!im[u]||idxUid(u)>=0)continue;
         var bin=Uint8Array.from(atob(im[u]),function(c){return c.charCodeAt(0);}),bm=await createImageBitmap(new Blob([bin],{type:'image/jpeg'})),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;c.getContext('2d').drawImage(bm,0,0);
-        var P={cv:c,uid:u,remote:1};applyMeta(P,p.m);P.at=+p.at;PAGES.push(P);applyRows(PAGES.length-1,p.rows);LASTH[u]=hashOf(rec(P,PAGES.length-1));ch=true;}}
+        var P={cv:c,uid:u,remote:1};applyMeta(P,p.m);P.at=+p.at;PAGES.push(P);applyRows(PAGES.length-1,p.rows);LASTH[u]=hashOf(rec(P,PAGES.length-1));ch=true;}
+      prog('받는 중',Math.min(need.length,b+part.length),need.length);
+      try{if(!n0&&PAGES.length)showPage(0);else if(PAGES.length>n0)drawPgBtns();}catch(e){}}
     if(ch){var had=$('#stage').style.display!=='none';if(PAGES.length){if(!had||CUR>=PAGES.length)showPage(Math.min(CUR,PAGES.length-1));else{render();drawBoxes();drawPgBtns();}}else clearAll(true);}
     return ch;}
   async function push(){var pg={},imgs={},ni=0,any=false;
@@ -2288,12 +2311,27 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     return Object.keys(imgs).length>0||PAGES.some(function(P){return !SIMG[P.uid]&&(P.fin||P.remote);});}
   async function sync(){if(busy){again=true;return;}busy=true;
     try{if(!await cfg()){st('off','동기화 꺼짐','매출분석도구 로그인·서버 설정이 이 PC에 없음');busy=false;return;}
-      st('run','동기화 중…');await pull();var more=true,k=0;while(more&&k<30){more=await push();k++;}
-      ON=true;window.OM_ON=true;NOTINST=false;ERR='';LAST=Date.now();st('ok','동기화 '+hm(),'다른 PC와 같음 · 마지막 '+hm()+' · 누르면 지금 동기화');
+      st('run','동기화 중…');await pull();var more=true,k=0,upN=PAGES.filter(function(P){return P.cv&&!SIMG[P.uid]&&(P.fin||P.remote);}).length;
+      while(more&&k<40){if(upN>2)prog('올리는 중',Math.min(upN,k*3),upN);more=await push();k++;}
+      progEnd();ON=true;window.OM_ON=true;document.body.classList.add('omon');NOTINST=false;ERR='';LAST=Date.now();st('ok','동기화 '+hm(),'다른 PC와 같음 · 마지막 '+hm()+' · 누르면 지금 동기화');
       try{window.odSaveNow&&window.odSaveNow();}catch(e){}
-    }catch(e){ERR=e.message||String(e);if(e.unsup){NOTINST=true;st('off','동기화 서버 미설치','매출분석 앱스스크립트에 ordermatch.gs 설치·새 버전 배포 필요');}else st('bad','동기화 실패','눌러서 다시 시도 · '+ERR);console.warn('주문서 동기화',e);}
+    }catch(e){progEnd();ERR=e.message||String(e);if(e.unsup){NOTINST=true;st('off','동기화 서버 미설치','매출분석 앱스스크립트에 ordermatch.gs 설치·새 버전 배포 필요');}else st('bad','동기화 실패','눌러서 다시 시도 · '+ERR);console.warn('주문서 동기화',e);}
     busy=false;if(again){again=false;setTimeout(sync,500);}}
   window.odSync=sync;
+  function dTxt(d){if(!/^\d{4}-\d\d-\d\d$/.test(d))return d;var w='일월화수목금토'[new Date(d+'T00:00:00').getDay()];return d.slice(2).replace(/-/g,'.')+' ('+w+')';}
+  function ddDraw(){var dd=$('#omDd');if(!LASTS){dd.innerHTML='<div class="e">동기화 먼저 · 잠시 뒤 다시</div>';return;}var S=LASTS,w=WANT(),m={},t=ymd();
+    Object.keys(S.pages||{}).forEach(function(u){var k=sdk(S,u),x=m[k]||(m[k]={n:0,h:0});x.n++;if(idxUid(u)>=0)x.h++;});
+    if(!m[t])m[t]={n:0,h:0};var ks=Object.keys(m).sort().reverse(),tot=0,hv=0;ks.forEach(function(k){tot+=m[k].n;hv+=m[k].h;});
+    dd.innerHTML='<div class="h">다른 PC 주문서 · 발주일별 <small>이 PC '+hv+' / 전체 '+tot+'장</small></div>'+ks.map(function(k){var x=m[k],on=!!(w.__all||w[k]);return '<label class="r'+(on?' on':'')+'"><input type="checkbox" data-d="'+esc(k)+'"'+(on?' checked':'')+(k===t&&!w.__all?' disabled':'')+'> <b>'+dTxt(k)+'</b>'+(k===t?' <i>오늘</i>':'')+'<span>'+(x.h<x.n&&on?'받는 중 '+x.h+'/':(on?'':'안 받음 · '))+x.n+'장</span></label>';}).join('')
+      +'<div class="f"><button type="button" data-all="1">'+(w.__all?'오늘만 받기':'전체 받기 ('+tot+'장 · 느림)')+'</button></div><div class="s">체크 = 이 PC로 받기 · 체크 풀면 이 PC 화면에서만 뺌(서버·다른 PC 그대로)</div>';}
+  $('#omDb').addEventListener('click',function(ev){ev.stopPropagation();var dd=$('#omDd');var on=!dd.classList.contains('on');dd.classList.toggle('on',on);if(on)ddDraw();});
+  document.addEventListener('pointerdown',function(ev){if(!ev.target.closest('#omDw'))$('#omDd').classList.remove('on');});
+  $('#omDd').addEventListener('change',function(ev){var c=ev.target.closest('input[data-d]');if(!c)return;var w=WANT(),k=c.dataset.d;delete w.__all;
+    if(c.checked){w[k]=1;setWant(w);REV=0;toast(dTxt(k)+' 주문서 받는 중…');sync();}
+    else{delete w[k];setWant(w);var S=LASTS,n=0;for(var i=PAGES.length-1;i>=0;i--){var u=PAGES[i].uid;if(u&&S.pages[u]&&sdk(S,u)===k){rmLocal(i);delete LASTH[u];n++;}}
+      if(PAGES.length){showPage(Math.min(CUR,PAGES.length-1));}else{var ob=busy;busy=true;try{clearAll(true);}finally{busy=ob;}}toast(dTxt(k)+' '+n+'장 이 PC 화면에서 뺌');}
+    ddDraw();});
+  $('#omDd').addEventListener('click',function(ev){var b=ev.target.closest('[data-all]');if(!b)return;var w=WANT();if(w.__all){setWant({});toast('오늘 날짜만 받기 · 이미 받은 것은 그대로');}else{w.__all=1;setWant(w);REV=0;toast('전체 받는 중…');sync();}ddDraw();});
   function soon(ms){clearTimeout(T);T=setTimeout(sync,ms||3000);}
   ['render','drawPgBtns','exPage'].forEach(function(n){var f=window[n];if(typeof f!=='function')return;window[n]=function(){var r=f.apply(this,arguments);if(ON&&!busy)soon(4000);return r;};});
   var dp=window.delPage;window.delPage=function(i){var P=PAGES[i];if(P&&P.uid&&(SIMG[P.uid]||LASTH[P.uid]!=null))DELQ.push(P.uid);return dp.apply(this,arguments);};
