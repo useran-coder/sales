@@ -1,4 +1,4 @@
-/* wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
+/* wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
    → 서버에 ~q_<팩스번호> 요청 기록 → Aside 루틴(5분마다)이 그 PC로 받아 주문서 함에 올림.
    그림(파일)은 PC끼리 주고받지 않음. 읽고 고친 내용은 주문서 매칭이 서버로 동기화. */
 (function () {
@@ -57,14 +57,14 @@
     if (document.getElementById('wfpCss')) return;
     var s = document.createElement('style'); s.id = 'wfpCss';
     s.textContent = '#omDd .wfpB{display:flex;align-items:center;gap:6px;padding:0 12px 6px 34px;font-size:11.5px;color:#1d4ed8;font-weight:700;cursor:pointer;user-select:none}' +
-      '#omDd .wfpB:hover{text-decoration:underline}#omDd .wfpB small{color:#64748b;font-weight:600}' +
+      '#omDd .wfpB{border-radius:6px;transition:color .12s,background .12s}#omDd .wfpB:hover{text-decoration:none;color:#c2410c;background:#fff7ed}#omDd .wfpB:hover small{color:#c2410c}#omDd .wfpB small{color:#64748b;font-weight:600}' +
       '#omDd .wfpL{margin:0 10px 8px 28px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;padding:4px 0}' +
       '#omDd .wfpI{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:11.5px;cursor:pointer}#omDd .wfpI:hover{background:#eef2ff}' +
       '#omDd .wfpI input{margin:0;visibility:visible}#omDd .wfpI .t{color:#475569;font-variant-numeric:tabular-nums}#omDd .wfpI .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#0f172a}' +
       '#omDd .wfpI .p{color:#64748b}#omDd .wfpI.dis{opacity:.6;cursor:default}' +
       '#omDd .wfpS{font-size:10.5px;white-space:nowrap;border-radius:5px;padding:0 5px}#omDd .wfpS.ok{color:#15803d;background:#dcfce7}#omDd .wfpS.rq{color:#1d4ed8;background:#dbeafe}' +
       '#omDd .wfpS.bad{color:#b91c1c;background:#fee2e2}#omDd .wfpS.sv{color:#92400e;background:#fef3c7}#omDd .wfpS.z{color:#64748b;background:#e2e8f0}' +
-      '#omDd .wfpA{display:flex;gap:6px;align-items:center;padding:6px 8px 4px;border-top:1px solid #e2e8f0;margin-top:2px}' +
+      '#omDd .wfpA{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px 4px;border-top:1px solid #e2e8f0;margin-top:2px}' +
       '#omDd .wfpA button{font:inherit;font-size:11.5px;font-weight:700;border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:3px 8px;cursor:pointer}' +
       '#omDd .wfpA button.go{background:#1e3a5f;color:#fff;border-color:#1e3a5f}#omDd .wfpA button:disabled{opacity:.45;cursor:default}' +
       '#omDd .wfpM{font-size:10.5px;color:#475569;padding:2px 8px 4px;line-height:1.45}#omDd .wfpE{font-size:11px;color:#94a3b8;padding:6px 8px}';
@@ -84,8 +84,8 @@
     }).join('');
     var miss = I.list.filter(function (x) { return x.st.miss && x.f.id; }).length;
     if (MSG[day] && /요청됨/.test(MSG[day]) && !I.list.some(function (x) { return x.st.c === 'rq'; })) delete MSG[day];
-    h += '<div class="wfpA"><button data-wfa="miss" data-wday="' + esc(day) + '"' + (miss ? '' : ' disabled') + '>안 올린 것 ' + miss + '</button>' +
-      '<button data-wfa="none" data-wday="' + esc(day) + '">선택 해제</button>' +
+    var able = I.list.filter(function (x) { return !x.st.dis && x.f.id; }).length, allOn = able && n >= able;
+    h += '<div class="wfpA"><button data-wfa="' + (allOn ? 'none' : 'all') + '" data-wday="' + esc(day) + '"' + (able ? '' : ' disabled') + '>' + (allOn ? '전체 해제' : '전체 선택 ' + able) + '</button><button data-wfa="miss" data-wday="' + esc(day) + '"' + (miss ? '' : ' disabled') + '>안 올린 것 ' + miss + '</button>' +
       '<button class="go" data-wfa="go" data-wday="' + esc(day) + '"' + (n ? '' : ' disabled') + '>불러오기 ' + n + '건</button></div>';
     h += '<div class="wfpM">' + esc(MSG[day] || '고르면 Aside가 5분 안에 U+웹팩스에서 받아 이 PC 주문서 함에 올림 · 다른 PC와 그림은 안 주고받음') + '</div>';
     return '<div class="wfpL" data-wl="' + esc(day) + '">' + h + '</div>';
@@ -134,6 +134,7 @@
     if (a) {
       ev.preventDefault(); ev.stopPropagation(); var day = a.dataset.wday, P = PICK[day] || (PICK[day] = {});
       if (a.dataset.wfa === 'miss') { (info(day) || { list: [] }).list.forEach(function (x) { if (x.st.miss && x.f.id) P[x.f.id] = 1; }); inject(); }
+      else if (a.dataset.wfa === 'all') { (info(day) || { list: [] }).list.forEach(function (x) { if (!x.st.dis && x.f.id) P[x.f.id] = 1; }); inject(); }
       else if (a.dataset.wfa === 'none') { PICK[day] = {}; inject(); }
       else if (a.dataset.wfa === 'go') request(day);
     }
