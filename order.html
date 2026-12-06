@@ -529,7 +529,7 @@ td .mcode+.lrn{display:table;margin:2px 0 0}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v40';
+var VER='od-v41';
 document.getElementById('ver').textContent=VER;
 var $=function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -2265,39 +2265,49 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   var n=0,iv=setInterval(function(){n++;if((typeof CAT!=='undefined'&&CAT.length&&AUTH)||n>160){clearInterval(iv);setTimeout(sync,2500);}},250);
 })();</script>
 <script id="od-colw">/* 표 열 너비: 제목줄 경계 끌기 · 제목줄 오른쪽 마우스 = 저장 메뉴 · 잠금 */
-(function(){var LK='orderColLockV1',SK='orderColWV1',W=null,LOCK=false;
-  try{LOCK=localStorage.getItem(LK)==='1';var sv=JSON.parse(localStorage.getItem(SK)||'null');if(sv&&sv.w)W=sv.w.slice();}catch(e){}
+(function(){var LK='orderColLockV1',SK0='orderColWV1',WS={},LOCK=false,MINT=760;
+  function L(){return document.body.classList.contains('lay-v')?'v':'h';}
+  function SKL(l){return SK0+'_'+(l||L());}
+  try{LOCK=localStorage.getItem(LK)==='1';var o=localStorage.getItem(SK0);if(o&&!localStorage.getItem(SKL('h')))localStorage.setItem(SKL('h'),o);['h','v'].forEach(function(l){var sv=JSON.parse(localStorage.getItem(SKL(l))||'null');if(sv&&sv.w)WS[l]=sv.w.slice();});}catch(e){}
+  Object.defineProperty(window,'__cwW',{get:function(){return WS;}});
   var css=document.createElement('style');css.textContent='#tblWrap thead th{position:sticky}#tblWrap th .cwh{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;z-index:3}#tblWrap th .cwh:hover,#tblWrap th .cwh.on{background:linear-gradient(90deg,transparent 4px,#3b82f6 4px,#3b82f6 7px)}body.cwlock #tblWrap th .cwh{display:none}#cwLock.on{background:#1e3a5f;color:#fff;border-color:#1e3a5f}#cwMenu{position:fixed;z-index:80;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.2);padding:4px;min-width:190px;display:none;font-size:13px}#cwMenu div{padding:7px 12px;border-radius:6px;cursor:pointer;white-space:nowrap}#cwMenu div:hover{background:#eef2ff}#cwMenu div.dis{color:#94a3b8;pointer-events:none}#cwMenu hr{border:0;border-top:1px solid #e2e8f0;margin:3px 0}#cwMenu small{color:#64748b;margin-left:6px}';document.head.appendChild(css);
   var menu=document.createElement('div');menu.id='cwMenu';document.body.appendChild(menu);
   function tbl(){return document.querySelector('#tblWrap>table');}
   function cols(t){return t?Array.prototype.slice.call(t.querySelectorAll(':scope>colgroup>col')):[];}
   function apply(){var t=tbl();if(!t)return;var cs=cols(t),ths=t.querySelectorAll('thead tr:first-child>th');
     ths.forEach(function(h,i){if(i<ths.length-1&&!h.querySelector('.cwh')){var g=document.createElement('span');g.className='cwh';g.dataset.c=i;g.title='끌어서 열 너비 조절 · 오른쪽 마우스 = 저장';h.appendChild(g);}});
-    if(!W||W.length!==cs.length)return;var sum=0;cs.forEach(function(c,i){c.style.width=W[i]+'px';sum+=W[i];});t.style.width=sum+'px';t.style.minWidth='0';}
-  function measure(){var t=tbl();if(!t)return null;var ths=t.querySelectorAll('thead tr:first-child>th');return Array.prototype.map.call(ths,function(h){return Math.round(h.getBoundingClientRect().width);});}
+    var W=WS[L()];if(!W||W.length!==cs.length){if(t.dataset.cw){cs.forEach(function(c){c.style.width='';});t.removeAttribute('data-cw');t.style.width='';t.style.minWidth='';rd2(t);}return;}
+    var av=Math.max(MINT,avail()),fx=0,fl=0;W.forEach(function(x,i){if(x<=80||i===7)fx+=x;else fl+=x;});var k=fl?Math.max(.3,(av-fx)/fl):1;var px=W.map(function(x,i){return (x<=80||i===7)?x:Math.max(40,Math.floor(x*k));});
+    cs.forEach(function(c,i){c.style.width=px[i]+'px';});t.style.width=av+'px';t.style.minWidth='0';t.dataset.cw=1;}
+  function avail(){var w=document.getElementById('tblWrap');return w?w.clientWidth:1200;}
+  function rd2(t){/* 기본 colgroup 은 render 가 다시 그림 */try{render();}catch(e){}}
+  function measure(){var t=tbl();if(!t)return null;var cs=cols(t);if(!t)return null;var ths=t.querySelectorAll('thead tr:first-child>th');return Array.prototype.map.call(ths,function(h){return Math.round(h.getBoundingClientRect().width);});}
   function setLock(v){LOCK=!!v;try{localStorage.setItem(LK,LOCK?'1':'0');}catch(e){}document.body.classList.toggle('cwlock',LOCK);var b=document.getElementById('cwLock');if(b){b.classList.toggle('on',LOCK);b.textContent=(LOCK?'🔒':'🔓')+' 열 너비';}}
   setLock(LOCK);
   var rd=window.render;if(typeof rd==='function')window.render=function(){var r=rd.apply(this,arguments);try{apply();}catch(e){}return r;};
   var D=null;
   document.addEventListener('pointerdown',function(ev){var g=ev.target.closest&&ev.target.closest('#tblWrap th .cwh');if(!g||LOCK)return;ev.preventDefault();ev.stopPropagation();
-    var m=measure();if(!m)return;if(!W||W.length!==m.length)W=m;D={c:+g.dataset.c,x:ev.clientX,w0:W[+g.dataset.c],g:g};g.classList.add('on');try{g.setPointerCapture(ev.pointerId);}catch(e){}},true);
-  document.addEventListener('pointermove',function(ev){if(!D)return;W[D.c]=Math.max(24,Math.round(D.w0+ev.clientX-D.x));apply();});
+    var m=measure();if(!m)return;var l=L();if(!WS[l]||WS[l].length!==m.length)WS[l]=m;var W=WS[l],fx=0,fl=0;W.forEach(function(x,i){if(x<=80||i===7)fx+=x;else fl+=x;});var k=(W[+g.dataset.c]<=80||+g.dataset.c===7)?1:fl/Math.max(1,Math.max(MINT,avail())-fx);D={c:+g.dataset.c,x:ev.clientX,w0:W[+g.dataset.c],k:k,l:l,g:g};g.classList.add('on');try{g.setPointerCapture(ev.pointerId);}catch(e){}},true);
+  document.addEventListener('pointermove',function(ev){if(!D)return;WS[D.l][D.c]=Math.max(20,Math.round(D.w0+(ev.clientX-D.x)*D.k));apply();});
   document.addEventListener('pointerup',function(){if(!D)return;D.g.classList.remove('on');D=null;window.__cwJust=Date.now();try{window.opFix&&opFix();}catch(e){}});
-  document.addEventListener('click',function(ev){if(ev.target.closest&&ev.target.closest('.cwh')||(window.__cwJust&&Date.now()-window.__cwJust<300)){ev.stopPropagation();ev.preventDefault();}},true);
-  function saved(){try{return JSON.parse(localStorage.getItem(SK)||'null');}catch(e){return null;}}
+  document.addEventListener('click',function(ev){if(ev.target.closest&&(ev.target.closest('.cwh')||(window.__cwJust&&Date.now()-window.__cwJust<300&&ev.target.closest('#tblWrap thead')))){ev.stopPropagation();ev.preventDefault();}},true);
+  function saved(){try{return JSON.parse(localStorage.getItem(SKL())||'null');}catch(e){return null;}}
   function hide(){menu.style.display='none';}
   document.addEventListener('contextmenu',function(ev){var h=ev.target.closest&&ev.target.closest('#tblWrap thead');if(!h)return;ev.preventDefault();var sv=saved();
-    menu.innerHTML='<div data-a="save">💾 지금 열 너비 저장'+(sv&&sv.at?'<small>마지막 '+sv.at+'</small>':'')+'</div><div data-a="load" class="'+(sv?'':'dis')+'">↩ 저장한 너비로 되돌리기</div><div data-a="reset">↺ 기본 너비 (저장 지움)</div><hr><div data-a="lock">'+(LOCK?'🔓 잠금 풀기 (너비 조절 가능)':'🔒 잠금 (안 움직이게)')+'</div>';
+    menu.innerHTML='<div class="dis" style="font-size:11.5px;font-weight:800">'+(L()==='v'?'⬓ 세로 보기':'⬒ 가로 보기')+' 열 너비</div><div data-a="save">💾 지금 열 너비 저장'+(sv&&sv.at?'<small>마지막 '+sv.at+'</small>':'')+'</div><div data-a="load" class="'+(sv?'':'dis')+'">↩ 저장한 너비로 되돌리기</div><div data-a="reset">↺ 기본 너비 (저장 지움)</div><hr><div data-a="lock">'+(LOCK?'🔓 잠금 풀기 (너비 조절 가능)':'🔒 잠금 (안 움직이게)')+'</div>';
     menu.style.display='block';var x=Math.min(ev.clientX,innerWidth-menu.offsetWidth-6),y=Math.min(ev.clientY,innerHeight-menu.offsetHeight-6);menu.style.left=x+'px';menu.style.top=y+'px';});
   menu.addEventListener('click',function(ev){var a=ev.target.closest('[data-a]');if(!a)return;a=a.dataset.a;hide();
-    if(a==='save'){var m=W&&W.length===(measure()||[]).length?W:measure();if(!m)return;W=m.slice();var d=new Date(),at=(d.getMonth()+1)+'.'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);try{localStorage.setItem(SK,JSON.stringify({w:W,at:at}));}catch(e){}apply();toast&&toast('열 너비 저장 (이 PC)');}
-    else if(a==='load'){var sv=saved();if(sv&&sv.w){W=sv.w.slice();render();toast&&toast('저장한 열 너비로');}}
-    else if(a==='reset'){W=null;try{localStorage.removeItem(SK);}catch(e){}render();toast&&toast('기본 열 너비로');}
+    var l=L();if(a==='save'){var mm=measure()||[],m=WS[l]&&WS[l].length===mm.length?WS[l]:mm;if(!m.length)return;WS[l]=m.slice();var W=WS[l];var d=new Date(),at=(d.getMonth()+1)+'.'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);try{localStorage.setItem(SKL(l),JSON.stringify({w:W,at:at}));}catch(e){}apply();toast&&toast((l==='v'?'세로':'가로')+' 보기 열 너비 저장 (이 PC)');}
+    else if(a==='load'){var sv=saved();if(sv&&sv.w){WS[l]=sv.w.slice();render();toast&&toast('저장한 열 너비로');}}
+    else if(a==='reset'){delete WS[l];try{localStorage.removeItem(SKL(l));}catch(e){}render();toast&&toast((l==='v'?'세로':'가로')+' 보기 기본 열 너비로');}
     else if(a==='lock'){setLock(!LOCK);toast&&toast(LOCK?'열 너비 잠금':'열 너비 잠금 풀림');}});
   document.addEventListener('pointerdown',function(ev){if(!ev.target.closest('#cwMenu'))hide();});
   document.addEventListener('keydown',function(ev){if(ev.key==='Escape')hide();});
   document.getElementById('cwLock').addEventListener('click',function(){setLock(!LOCK);toast&&toast(LOCK?'열 너비 잠금':'열 너비 잠금 풀림 · 제목줄 경계 끌기');});
   setTimeout(apply,0);
+  var raf=0;function re(){cancelAnimationFrame(raf);raf=requestAnimationFrame(function(){try{apply();}catch(e){}});}
+  window.addEventListener('resize',re);try{new ResizeObserver(re).observe(document.getElementById('tblWrap'));}catch(e){}
+  new MutationObserver(re).observe(document.body,{attributes:true,attributeFilter:['class']});
 })();</script>
 <script id="od-hb-align">/* 왼쪽 위 3선 메뉴 버튼 = CI 세로 중심에 맞춤 */
 (function(){function al(){var b=document.querySelector('.dbfm-btn'),c=document.querySelector('header img.ci');if(!b||!c)return;var r=c.getBoundingClientRect();if(!r.height)return;var t=Math.max(2,Math.round(r.top+r.height/2-b.offsetHeight/2));if(b.style.top!==t+'px')b.style.setProperty('top',t+'px','important');}
