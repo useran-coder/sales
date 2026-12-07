@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1926';
+<script>window.APP_BUILD='v1927';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -53118,13 +53118,19 @@ function tag(){ var d=state.setDraft; if(!d||!Array.isArray(d.items))return; if(
   document.querySelectorAll('.setTblV1316 tbody tr').forEach(function(tr){ var ni=tr.querySelector('input.setNameSugV1109[data-i]'), td=tr.querySelector('td.c-spec'); if(!ni||!td)return; var it=d.items[+ni.dataset.i];
     var need=!!(it&&isIR(it.name)&&String(it.spec||'').trim()&&!/\bL\s*\d{2,5}\b/i.test(String(it.spec||''))&&!(window.setItemLenV1623&&setItemLenV1623(it))), t=td.querySelector('.noLenTagV1394');   /* v1623 : 옵션에서 길이 입력(비고 [길이])하면 배지 없음 */
     var obV=td.querySelector('.optBtnV1619');
+    /* v1927 : 규격이 «비규격»(레이저 비규격 등)이면 규격 칸 오른쪽에 «출고 N» 버튼 → 이전 출고 내역 창(품명·규격·비고) */
+    var lzB=td.querySelector('.lzHisV1927'), lzC=(it&&window.lzHisCntV1927)?lzHisCntV1927(it,d.cust):null;
+    if(lzC){ if(!lzB){ lzB=document.createElement('button'); lzB.type='button'; lzB.className='lzHisV1927'; td.appendChild(lzB); }
+      var lzT='출고 '+(lzC.n||lzC.all), lzTi=(lzC.n?(d.cust+' 출고 '+lzC.n+'건 · 전체 업체 '+lzC.all+'건'):('이 업체 출고 없음 · 전체 업체 '+lzC.all+'건'))+'\n누르면 이전 출고 내역(품명·규격·비고·수량·단가)';
+      if(lzB.textContent!==lzT)lzB.textContent=lzT; if(lzB.title!==lzTi)lzB.title=lzTi; if(lzB.dataset.i!==ni.dataset.i)lzB.dataset.i=ni.dataset.i; if(lzB.classList.contains('allV1927')!==!lzC.n)lzB.classList.toggle('allV1927',!lzC.n); }
+    else if(lzB){ lzB.remove(); lzB=null; }
     if(need&&!t){ t=document.createElement('span'); t.className='noLenTagV1394'; t.textContent='길이없음'; td.appendChild(t); }
     if(!need&&t)t.remove(); td.classList.toggle('noLenV1394',need);
     var ln=(it&&window.setItemLenV1623)?setItemLenV1623(it):0, lt=td.querySelector('.lenTagV1624'), sl=td.querySelector('select'); if(ln&&/\bL\s*\d{2,5}\b/i.test(String(it.spec||'')))ln=0;   /* v1624 : 기준 길이 → 규격 칸 맨 오른쪽 L길이 */
     var ox=window.setOptSpecV1671?setOptSpecV1671(it):'', lh=(ln?'<b>L'+ln+'</b>':'')+(ox?(ln?' ':'')+'<i>'+String(ox).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; })+'</i>':'');   /* v1671 : L길이 뒤에 옵션 글 */
     if(lh){ if(!lt){ lt=document.createElement('span'); lt.className='lenTagV1624'; td.appendChild(lt); } if(lt.__h!==lh){ lt.innerHTML=lh; lt.__h=lh; } lt.title=(ln?'기준 길이 '+ln+'mm':'')+(ox?(ln?' · ':'')+'옵션 '+ox:'')+' — 미리보기·인쇄·엑셀 규격에 «'+(ln?'L'+ln:'')+(ox?(ln?' ':'')+ox:'')+'»'; } else if(lt){ lt.remove(); lt=null; }
     /* v1680 : 배지(L길이·옵션 / 길이없음)와 «옵션» 버튼을 한 묶음(.spWV1680, 오른쪽 정렬 flex)에 넣음 — 너비를 재서 하나씩 자리 잡던 방식은 표가 그려지는 순간 너비가 0으로 재져 배지가 버튼 밑으로 숨었다가 돌아오던 문제 */
-    var w=td.querySelector('.spWV1680'), want=[need?t:null, obV].filter(Boolean);
+    var w=td.querySelector('.spWV1680'), want=[need?t:null, lzB, obV].filter(Boolean);
     if(want.length){ if(!w){ w=document.createElement('span'); w.className='spWV1680'; td.appendChild(w); } var same=w.children.length===want.length&&want.every(function(x,k){ return w.children[k]===x; }); if(!same)want.forEach(function(x){ x.style.right=''; w.appendChild(x); }); }
     else if(w){ w.remove(); w=null; }
     /* v1680 : L길이·옵션 글 = 규격명 바로 뒤(스페이스 1칸)에 이어서 — 선택칸 글자 폭을 재서 그 뒤에 놓음 */
@@ -53154,6 +53160,42 @@ setInterval(function(){ if(window.__uiBusyV1447&&__uiBusyV1447())return; if(docu
 })();
 </script>
 
+<style id="v1927-lz-his-css">
+/* v1927 : 비규격 규격 칸 «출고 N» 버튼 */
+.setTblV1316 td.c-spec .spWV1680>.lzHisV1927{pointer-events:auto}
+.setTblV1316 td.c-spec .lzHisV1927{position:absolute;right:28px;top:50%;margin-top:-11px;box-sizing:border-box;height:22px;padding:0 8px;border:1px solid #fcd9b6;border-radius:6px;background:#fff7ed;color:#c2410c;font:inherit;font-size:11.5px;font-weight:700;line-height:20px;cursor:pointer;white-space:nowrap;box-shadow:none!important;transform:none!important;z-index:2}
+.setTblV1316 td.c-spec .lzHisV1927:hover{border-color:#c2410c;background:#ffedd5}
+.setTblV1316 td.c-spec .lzHisV1927.allV1927{background:#f8fafc;color:#64748b;border-color:#e2e8f0}
+#shpPopV1663 .hd button.v1927All{height:28px;padding:0 12px;border:1px solid #fcd9b6;border-radius:7px;background:#fff7ed;color:#c2410c;font-size:12.5px;font-weight:700;margin-left:auto}
+#shpPopV1663 .hd button.v1927All+button{margin-left:6px}
+#shpPopV1663.v1927 .tw table td.bg{color:#0f172a;font-weight:600;white-space:normal}
+</style>
+<script id="v1927-lz-his">
+/* v1927 [사용자 요청] 단가표 규격이 «레이저 비규격»(비규격)일 때 규격 칸 오른쪽 «출고 N» 버튼 → 이전 출고 내역 창
+   - 같은 품번+규격(없으면 품명+규격) 출고, 이 단가표 업체 것 먼저(없으면 전체 업체), 창 위 «전체 업체 / 이 업체만» 전환
+   - 창은 단가계산 «출고내역» 창(#shpPopV1663) 그대로 — 원본보기(품명·규격·비고·창고·수량·단가·공급가) 로 열림, 길이별 묶기·정렬 그대로
+   - 개수는 CUR 이 바뀔 때만 다시 묶음(2.5초 tag 주기에 매번 훑지 않음) */
+(function(){
+var IX={src:null,n:-1,m:null};
+function nz(x){ return String(x==null?'':x).replace(/\s+/g,'').toLowerCase(); }
+function cn(x){ return String(x==null?'':x).replace(/\(주\)|㈜|주식회사|\s+/g,'').toLowerCase(); }
+function idx(){ var C=(typeof CUR!=='undefined'&&CUR)||[]; if(IX.src===C&&IX.n===C.length)return IX.m; var m=new Map();
+  C.forEach(function(r){ if(!r||!/비규격/.test(String(r.spec||'')))return; var ks=[]; if(r.code)ks.push('c|'+nz(r.code)+'|'+nz(r.spec)); ks.push('n|'+nz(r.name)+'|'+nz(r.spec)); ks.forEach(function(k){ var a=m.get(k); if(!a){ a=[]; m.set(k,a); } a.push(r); }); });
+  IX={src:C,n:C.length,m:m}; return m; }
+function rowsOf(it){ if(!it||!/비규격/.test(String(it.spec||'')))return []; var m=idx(); var a=it.code?m.get('c|'+nz(it.code)+'|'+nz(it.spec)):null; if(!a||!a.length)a=m.get('n|'+nz(it.name)+'|'+nz(it.spec)); return a||[]; }
+function mine(a,cust){ var c=cn(cust); if(!c)return []; return a.filter(function(r){ return cn(r.cust)===c; }); }
+window.lzHisCntV1927=function(it,cust){ var a=rowsOf(it); if(!a.length)return null; return {n:mine(a,cust).length,all:a.length}; };
+function open(btn,all){ var d=state.setDraft||{}, it=(d.items||[])[+btn.dataset.i]; if(!it)return; var a=rowsOf(it), my=mine(a,d.cust), useAll=all||!my.length;
+  if(!window.shpRowsPopV1927)return; shpRowsPopV1927((it.name||'')+' · '+(it.spec||''), useAll?a:my, btn, useAll?'전체 업체':(d.cust||''));
+  var w=document.getElementById('shpPopV1663'); if(!w)return; w.classList.add('v1927','rawOnV1683'); w.__k='v1927|'+btn.dataset.i+'|'+(useAll?'a':'m'); w.__b1927=btn;
+  var hd=w.querySelector('.hd'); if(hd&&d.cust&&my.length&&my.length<a.length){ var tb=document.createElement('button'); tb.type='button'; tb.className='v1927All'; tb.dataset.v1927all=useAll?'0':'1'; tb.textContent=useAll?('이 업체만 '+my.length+'건'):('전체 업체 '+a.length+'건'); tb.title=useAll?(d.cust+' 출고만 보기'):'모든 업체의 같은 품목 출고 보기'; var f=hd.querySelector('button'); hd.insertBefore(tb,f); }
+  var W=w.offsetWidth; if(w.getBoundingClientRect().right>innerWidth-8)w.style.left=Math.max(8,innerWidth-W-8)+'px'; }
+window.addEventListener('click',function(e){ var t=e.target; if(!t||!t.closest)return;
+  var b=t.closest('.setTblV1316 .lzHisV1927'); if(b){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); var w=document.getElementById('shpPopV1663'); if(w&&w.__b1927===b){ w.remove(); return; } open(b,false); return; }
+  var tg=t.closest('#shpPopV1663.v1927 [data-v1927all]'); if(tg){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); var w2=document.getElementById('shpPopV1663'), bb=w2&&w2.__b1927; if(bb&&document.body.contains(bb))open(bb,tg.dataset.v1927all==='1'); }
+},true);
+})();
+</script>
 <style id="v1626-bigo-pm-css">
 .setTblV1316 thead th .bgPmV1626{position:absolute;right:6px;top:50%;margin-top:-11px;width:22px;height:22px;padding:0;border:1px solid #94a3b8;border-radius:50%;background:#fff;color:#1e3a5f;font-size:15px;font-weight:800;line-height:19px;text-align:center;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.12);transform:none!important;z-index:3}
 .setTblV1316 thead th .bgPmV1626:hover{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
@@ -63855,6 +63897,8 @@ document.addEventListener('click',function(e){ var t=e.target; if(!t||!t.closest
 document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&document.getElementById('oneCuPopV1655')){ e.preventDefault(); e.stopPropagation(); oneCuPop(false); } },true);
 /* v1663 : 목록 «건수» 누르면 출고내역 팝업 — 출고건수·수량·월평균·연간·마지막 출고일 + 출고 줄 */
 var RWX={};
+/* v1927 : 단가표 «출고 N» 버튼에서 같은 출고내역 창 쓰기 */
+window.shpRowsPopV1927=function(title,rows,anchor,cf){ RWX['#v1927']=(rows||[]).slice(); window.__shpCfV1927=cf||''; shpPop(true,title,'#v1927',anchor); };
 /* v1686 : 출고내역·원본보기 표 제목 누르면 정렬 — 누를 때마다 내림차순 ▼ → 오름차순 ▲ → 원래 순서(최근 출고일 순). 숫자 칸은 숫자로, «-»·빈 칸은 맨 아래. 고른 정렬은 창을 다시 열어도 유지 */
 var SRT1686={};
 function srt1686(tb,ti,c,d){ var tbo=tb.tBodies[0]; if(!tbo)return; var rows=[].slice.call(tbo.rows).filter(function(r){ return !r.classList.contains('lgV1687'); });
@@ -63881,7 +63925,7 @@ function srt1686(tb,ti,c,d){ var tbo=tb.tBodies[0]; if(!tbo)return; var rows=[].
   [].forEach.call(tb.tHead.rows[0].cells,function(th,k){ var on=!!d&&k===c, a=th.querySelector('.sAV1686'); th.classList.toggle('srtV1686',on); if(on){ if(!a){ a=document.createElement('span'); a.className='sAV1686'; th.appendChild(a); } a.textContent=d>0?'▲':'▼'; } else if(a)a.remove(); th.title=on?(d>0?'오름차순 · 한 번 더 누르면 원래 순서':'내림차순 · 한 번 더 누르면 오름차순'):(k===BI?'누르면 [ ] 안 길이 순으로 정렬':'누르면 정렬'); }); }
 var OPEN1688={};   /* v1688 : 펼친 묶음만 기억(기본은 모두 접힘) */
 function LG1687(){ try{ return localStorage.getItem('shpLenGV1687')==='1'; }catch(_e){ return false; } }
-function shpPop(open,std,l,anchor){ var w=document.getElementById('shpPopV1663'); if(w)w.remove(); if(!open)return; OPEN1688={}; var AL=String(l||'').charAt(0)==='#', cf=l==='me'?(PSV.ec||''):(AL?custInp():''), rw=((AL?RWX[l]:RWX[cf+'\u0001'+std])||[]).slice(); if(!rw.length)return;   /* v1691 : 단가계산 표(키 #…)는 전체 기간 */
+function shpPop(open,std,l,anchor){ var w=document.getElementById('shpPopV1663'); if(w)w.remove(); if(!open)return; OPEN1688={}; var AL=String(l||'').charAt(0)==='#', cf=l==='#v1927'?(window.__shpCfV1927||''):l==='me'?(PSV.ec||''):(AL?custInp():''), rw=((AL?RWX[l]:RWX[cf+'\u0001'+std])||[]).slice(); if(!rw.length)return;   /* v1691 : 단가계산 표(키 #…)는 전체 기간 */
   rw.sort(function(a,b){ return (b.d?+b.d:0)-(a.d?+a.d:0); }); var mo=AL?allMonths1691():rgMonths(), lab=''; try{ lab=AL?'':(window.setRangeLabelV1348?window.setRangeLabelV1348():''); }catch(_e){}
   var tq=0, ta=0, cs=new Set(); rw.forEach(function(r){ tq+=(+r.qty||0); ta+=(+r.supply||0); var c=String(r.cust||'').trim(); if(c)cs.add(aliasOf(c)||c); }); var last=rw[0]&&rw[0].d, f8=function(d){ return d?d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0'):'-'; };
   var days=last?Math.floor((Date.now()-last)/864e5):null, MAX=500;
