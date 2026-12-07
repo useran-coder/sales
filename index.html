@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1929';
+<script>window.APP_BUILD='v1930';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -51450,14 +51450,49 @@ function fromSales(c){ var its=custItems(c); var tel=''; try{ tel=(setRcvContact
   try{ priceTable(); }catch(_e){} try{ if(typeof toast==='function')toast('«'+c+'» 출고 품목 '+its.length+'개를 채웠습니다 (단가 = 마지막 출고 단가)'); }catch(_e){} }
 async function guard(){ try{ if(window.setUnsavedV1336&&window.setUnsavedV1336())return await uiConfirm('지금 표에 저장하지 않은 내용이 있습니다.\n지우고 바꿀까요?'); }catch(_e){} return true; }
 function close(){ var w=document.getElementById('custLoadV1337'); if(w)w.remove(); }
+/* v1930 : 비슷한 이름 업체 — 입력한 업체명과 (주)·주식회사·띄어쓰기 뺀 이름이 같거나, 한쪽이 다른 쪽을 포함하거나, 글자 2개씩 묶음이 절반 이상 겹치면 */
+var SIMC={k:'',m:null};
+function nrm(v){ return String(v||'').toLowerCase().replace(/\(\s*(주|유|합|사|재|株)\s*\)|㈜|㈔|㈕|주식회사|유한회사|합자회사|co\.?,?\s*ltd\.?|inc\.?|corp\.?/g,'').replace(/[\s\-_.,·()\[\]{}'"&/]/g,''); }
+function bg(v){ var o={}; for(var i=0;i<v.length-1;i++)o[v.substr(i,2)]=1; return o; }
+function custStat(){
+  var k=''; try{ k=CUR.length+'|'+(state.priceSets||[]).length; }catch(_e){}
+  if(SIMC.k===k&&SIMC.m)return SIMC.m; var m=new Map();
+  try{ CUR.forEach(function(r){ var c=String(r.cust||'').trim(); if(!c)return; var o=m.get(c); if(!o){ o={c:c,n:0,t:0,s:0}; m.set(c,o); } o.n++; var t=tOf(r); if(t>o.t)o.t=t; }); }catch(_e){}
+  try{ (state.priceSets||[]).forEach(function(x){ var c=String(x&&x.cust||'').trim(); if(!c)return; var o=m.get(c); if(!o){ o={c:c,n:0,t:0,s:0}; m.set(c,o); } o.s++; }); }catch(_e){}
+  SIMC={k:k,m:m}; return m;
+}
+function simOf(c){
+  var cs=custSet(c), a=nrm(c); if(!a)return [];
+  var A=bg(a), na=Object.keys(A).length, out=[];
+  custStat().forEach(function(o){ if(cs.indexOf(o.c)>=0)return; var b=nrm(o.c); if(!b)return; var sc=0;
+    if(b===a)sc=3;
+    else if(Math.min(a.length,b.length)>=2&&(b.indexOf(a)>=0||a.indexOf(b)>=0))sc=2+Math.min(a.length,b.length)/Math.max(a.length,b.length);
+    else if(na&&b.length>=2){ var B=bg(b), nb=Object.keys(B).length, x=0; for(var g in A)if(B[g])x++; var dc=2*x/(na+nb); if(dc>=.5)sc=dc; }
+    if(sc>0)out.push({c:o.c,n:o.n,t:o.t,s:o.s,sc:sc}); });
+  out.sort(function(x,y){ return (y.sc-x.sc)||(y.n-x.n)||x.c.localeCompare(y.c,'ko'); });
+  return out.slice(0,8);
+}
+function ymd(t){ if(!t)return ''; var d=new Date(t); return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0'); }
+function simHtml(c,sim,none){
+  if(!sim.length)return '';
+  return '<div class="simV1930'+(none?' nd':'')+'"><div class="hd">🔎 비슷한 업체 '+sim.length+'곳'+(none?' <span>· 입력한 업체는 출고·저장 기록 없음</span>':'')+'</div>'
+    +sim.map(function(o,i){ return '<div class="r"><div class="t"><b>'+E(o.c)+'</b><small>'+(o.n?'출고 '+o.n.toLocaleString()+'건 · 마지막 '+ymd(o.t):'출고 기록 없음')+(o.s?' · 저장 단가표 '+o.s+'개':'')+'</small></div><button type="button" class="sim1930'+(none&&!i?' simF1930':'')+'" data-c="'+E(o.c)+'">이 업체로</button></div>'; }).join('')+'</div>';
+}
+function pickSim(n){
+  close(); var inp=document.getElementById('setCust');
+  if(inp){ inp.value=n; inp.__pickV1337=1; try{ inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true})); }catch(_e){} inp.__pickV1337=0; }
+  else { try{ var was=state.setDraft.cust; state.setDraft.cust=n; window.custPickedV1337(n,was); }catch(_e){} }
+}
 function ask(c,was){
-  close(); var sets=setsOf(c), its=custItems(c);
+  close(); var sets=setsOf(c), its=custItems(c), sim=simOf(c), none=!sets.length&&!its.length;
   var w=document.createElement('div'); w.id='custLoadV1337';
   w.style.cssText='position:fixed;inset:0;z-index:2147482600;background:rgba(15,23,42,.4);display:flex;align-items:center;justify-content:center;padding:16px';
   var srows=sets.map(function(s,i){ return '<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;margin-top:6px">'+(window.setBdPillV1717?setBdPillV1717(s):'')+'<div style="flex:1;min-width:0"><b style="font-size:13px">'+E(s.title)+'</b><div class="sub2" style="font-size:11.5px">'+((s.items||[]).filter(function(x){return x&&x.name;}).length)+'품목 · 저장 '+E(s.savedAt||'')+(s.by?' · '+E(s.by):'')+'</div></div><button type="button" class="btn cl1337" data-i="'+i+'" style="font-size:12px;padding:5px 12px;background:#eef2ff;color:#3730a3;border-color:#c7d2fe">📂 불러오기</button></div>'; }).join('');
   w.innerHTML='<div style="background:#fff;border-radius:14px;width:min(520px,96vw);max-height:86vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3);padding:18px 20px">'
     +'<div style="font-size:16px;font-weight:800;color:#1e3a5f">🏢 '+E(c)+' 선택됨</div><div class="sub2" style="font-size:12px;margin:4px 0 6px">이 업체 내용으로 표를 바꿀지 고르세요'+(window.setUnsavedV1336&&window.setUnsavedV1336()?' · <b style="color:#b45309">지금 표에 저장 안 된 내용 있음</b>':'')+'</div>'
+    +(none?simHtml(c,sim,true):'')
     +(sets.length?'<div style="font-size:12.5px;font-weight:700;color:#334155;margin-top:8px">📑 이 업체 저장된 단가표 ('+sets.length+')'+(sets.length>1?' <span class="sub2" style="font-weight:600">· 기준일 골라 불러오기</span>':'')+'</div>'+srows:'<div class="sub2" style="font-size:12px;margin-top:8px">이 업체로 저장된 단가표 없음</div>')
+    +(none?'':simHtml(c,sim,false))
     +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap"><button type="button" id="clKeep1337" class="btn">지금 표 유지 (업체만 바꿈)</button>'
     +'<button type="button" id="clSales1337" class="btn" style="background:#1e3a5f;color:#fff;border-color:#1e3a5f;font-weight:700"'+(its.length?'':' disabled title="출고 기록 없음"')+'>🧾 출고 품목 '+its.length+'개로 새로 만들기</button></div></div>';
   document.body.appendChild(w);
@@ -51465,13 +51500,14 @@ function ask(c,was){
   w.querySelector('#clKeep1337').onclick=function(){ close(); try{ var d=state.setDraft, t=String(d.title||'').trim(); if(was&&t===String(was).trim()+' 단가표'){ d.title=c+' 단가표'; var ti=document.getElementById('setTitle'); if(ti)ti.value=d.title; } }catch(_e){} };
   w.querySelector('#clSales1337').onclick=async function(){ close(); if(await guard())fromSales(c); };
   w.querySelectorAll('.cl1337').forEach(function(b){ b.onclick=async function(){ close(); if(await guard())loadSet(sets[+b.dataset.i]); }; });
+  w.querySelectorAll('.sim1930').forEach(function(b){ b.onclick=function(){ pickSim(b.getAttribute('data-c')); }; });
 }
 var prev=null;
 document.addEventListener('focusin',function(e){ if(e.target&&e.target.id==='setCust')prev=String(e.target.value||'').trim(); },true);
 window.custPickedV1337=function(c,was){
   c=String(c||'').trim(); if(!c||c===String(was||'').trim())return;
   var d=state.setDraft;
-  if(isEmpty(d)){ var sets=setsOf(c); if(sets.length>1){ ask(c,was); return; } if(sets.length)loadSet(sets[0]); else if(custItems(c).length)fromSales(c); return; }   /* v1717 : 저장본 여러 개면 기준일 골라 불러오기 */
+  if(isEmpty(d)){ var sets=setsOf(c); if(sets.length>1||(!sets.length&&!custItems(c).length&&simOf(c).length)){ ask(c,was); return; } if(sets.length)loadSet(sets[0]); else if(custItems(c).length)fromSales(c); return; }   /* v1717 : 저장본 여러 개면 기준일 골라 불러오기 */
   ask(c,was);
 };
 document.addEventListener('change',function(e){ if(!e.target||e.target.id!=='setCust')return; var c=String(e.target.value||'').trim(), was=prev; prev=c;
@@ -51564,6 +51600,16 @@ window.addEventListener('scroll',function(){ close(); },{passive:true});
 })();
 </script>
 <style id="v1899-pop-keys-css">
+#custLoadV1337 .simV1930{margin-top:10px;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;background:#f8fafc}
+#custLoadV1337 .simV1930.nd{border-color:#fcd34d;background:#fffbeb}
+#custLoadV1337 .simV1930 .hd{font-size:12.5px;font-weight:700;color:#334155;margin-bottom:4px}
+#custLoadV1337 .simV1930 .hd span{font-weight:600;color:#b45309}
+#custLoadV1337 .simV1930 .r{display:flex;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid #eef2f7}
+#custLoadV1337 .simV1930 .r:first-of-type{border-top:0}
+#custLoadV1337 .simV1930 .t{flex:1;min-width:0}
+#custLoadV1337 .simV1930 .t b{font-size:13px;color:#0f172a}
+#custLoadV1337 .simV1930 .t small{display:block;font-size:11.5px;color:#64748b}
+#custLoadV1337 .simV1930 button{font-size:12px;padding:5px 12px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:7px;font-weight:700;cursor:pointer;white-space:nowrap}
 #custLoadV1337 button,#bdAskV1717 button,#setClrV1336 button{transition:box-shadow .12s,transform .12s,filter .12s}
 .kfV1899{outline:0!important;box-shadow:0 0 0 3px #fbbf24!important}   /* v1900 : 모든 팝업 키보드 선택 표시 */
 .kHintV1899{margin-top:10px;font-size:11.5px;color:#94a3b8;text-align:right}
@@ -51590,7 +51636,7 @@ function mark(w,b){ btns(w).forEach(function(x){ x.classList.toggle('kfV1899',x=
 function txt(b){ return String(b.textContent||'').replace(/[←-⯿☀-➿️]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/g,'').trim(); }
 function def(w){ var L=btns(w); if(!L.length)return null;
   if(w.id==='bdAskV1717')return w.querySelector('button.p')||L[0];
-  if(w.id==='custLoadV1337')return w.querySelector('.cl1337')||w.querySelector('#clKeep1337')||L[0];   /* 저장본 있으면 첫(최근 기준일) 불러오기, 없으면 «지금 표 유지» */
+  if(w.id==='custLoadV1337')return w.querySelector('.cl1337')||w.querySelector('.simF1930')||w.querySelector('#clKeep1337')||L[0];   /* 저장본 있으면 첫(최근 기준일) 불러오기, 없으면 «지금 표 유지» */
   var y=w.querySelector('#_ucYes'); if(y&&vis(y))return y;
   var ok=L.filter(function(b){ return /^(확인|예|네|OK)$/i.test(txt(b)); }); if(ok.length)return ok[ok.length-1];
   var nc=L.filter(function(b){ return !CANCEL.test(txt(b)); }); return nc.length?nc[nc.length-1]:L[0]; }
