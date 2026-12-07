@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1928';
+<script>window.APP_BUILD='v1929';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -39835,6 +39835,29 @@ window.sgSyncCustMemoV617=syncMemo;
   var SVK=['price','lsViewV1160','lsCustV1160','irs','scrapViewV1255','pdelta','frameV1264'];
   function snap(){ var o={}; try{ SVK.forEach(function(k){ o[k]=(state[k]===undefined)?undefined:JSON.parse(JSON.stringify(state[k])); }); }catch(_e){} return o; }
   function unsnap(o){ if(!o)return; try{ SVK.forEach(function(k){ if(o[k]===undefined)delete state[k]; else state[k]=JSON.parse(JSON.stringify(o[k])); }); }catch(_e){} }
+  /* v1929 : 화면을 떠나기 직전(누르는 순간)의 검색어·정렬·스크롤을 그 칸에 적어 두고, 뒤로/앞으로·«← 목록» 때 되살림 */
+  function saveCur(){
+    if(!READY||POPPING||RESTORING)return;
+    try{ var e=STACK[IDX]; if(!e||typeof state==='undefined'||!state)return; var ld=state.lastData;
+      e.vw={q:String(state._search||''),t:String(ld&&ld.title||''),a:A(),sk:state.sortKey,sd:state.sortDir,y:window.scrollY||0}; }catch(_e){}
+  }
+  ['pointerdown','keydown'].forEach(function(ev){ window.addEventListener(ev,function(x){ if(x&&x.isTrusted===false)return; saveCur(); },true); });
+  function applyView(v){
+    if(!v)return false;
+    try{
+      var ld=state.lastData, same=!!(ld&&String(ld.title||'')===v.t&&A()===v.a), redraw=false;
+      if(same){
+        if(v.q&&String(state._search||'')!==v.q){ state._search=v.q; redraw=true; }
+        var sb=document.getElementById('searchBox'); if(sb&&v.q&&sb.value!==v.q)sb.value=v.q;
+        if(v.sk!=null&&ld.cols&&ld.cols.some&&ld.cols.some(function(c){ return c&&c.k===v.sk; })&&(state.sortKey!==v.sk||state.sortDir!==v.sd)){ state.sortKey=v.sk; state.sortDir=v.sd; redraw=true; }
+        if(redraw&&typeof drawTable==='function'){ if(ld.opts&&ld.opts.pageLimit)state._pageShown=ld.opts.pageLimit; drawTable(); }
+      }
+      var y=+v.y||0, go=function(){ try{ window.scrollTo({top:y,left:0,behavior:'auto'}); }catch(_s){} };
+      go(); setTimeout(go,80); setTimeout(go,350);
+      return true;
+    }catch(_e){ return false; }
+  }
+  window.__navApplyViewV1929=applyView;
   function A(){ try{ return (typeof state!=='undefined'&&state)?String(state.act||''):''; }catch(e){ return ''; } }
   function hasData(){ try{ return typeof CUR!=='undefined'&&CUR&&CUR.length>0; }catch(e){ return false; } }
   function labelOf(e){ return e&&e.k==='fn'?('상세:'+e.n):(e&&e.a||HOME); }
@@ -39859,8 +39882,19 @@ window.sgSyncCustMemoV617=syncMemo;
     a=String(a||''); if(!a)return;
     var t=STACK[IDX];
     if(t&&t.k==='act'&&t.a===a)return;
-    pushEntry({k:'act',a:a});
+    var ne={k:'act',a:a}, pd=PEND[a]; if(pd&&Date.now()-pd.at<3000){ ne.rk=pd.key; ne.sv=pd.sv; }
+    pushEntry(ne);
   }
+  /* v1929 : 자동으로 그려진 첫 화면(단가표 페이지 첫 «거래단가» 등)도 그 메뉴의 기본 화면으로 적어 둠
+     원인 : 기본 화면 표시가 비어 있으면, 사용자가 처음 누른 상세 화면이 메뉴 기본 화면으로 잘못 잡혀 뒤로가기 때 처음(이전 메뉴)으로 감 */
+  var PEND={};
+  window.__navPrimeV1929=function(key){
+    if(!READY||POPPING||RESTORING)return;
+    try{ var a=A(), t=STACK[IDX]; if(!a||!/^(irsRoot|r):/.test(key))return;
+      if(t&&t.k==='act'&&t.a===a){ if(!t.rk){ t.rk=key; t.sv=snap(); } return; }
+      PEND[a]={key:key,sv:snap(),at:Date.now()};
+    }catch(_e){}
+  };
   function navFn(n,args){
     var e={k:'fn',n:n,g:args,pa:A(),sv:snap()}, t=STACK[IDX];
     /* 메뉴로 연 품목규격화 대상 첫 화면은 이미 기록됨 */
@@ -39877,7 +39911,7 @@ window.sgSyncCustMemoV617=syncMemo;
       if(t&&t.k==='fn'&&t.n==='cb'&&t.g&&t.g[0]===key){ STACK[IDX]=e; stamp('replace'); return; }
       /* v1256 : 화면 안 «← 목록으로» 등으로 바로 앞 화면을 다시 그린 것은 한 칸 뒤로 간 것으로 */
       var pv=STACK[IDX-1];
-      if(/^r:/.test(key)&&pv&&((pv.k==='fn'&&pv.n==='cb'&&pv.g&&pv.g[0]===key)||(pv.k==='act'&&pv.rk===key&&pv.a===A()))){ IDX--; if(pv.k==='fn')STACK[IDX]=e; stamp('replace'); return; }
+      if(/^r:/.test(key)&&pv&&((pv.k==='fn'&&pv.n==='cb'&&pv.g&&pv.g[0]===key)||(pv.k==='act'&&pv.rk===key&&pv.a===A()))){ var vw0=pv.vw; IDX--; if(pv.k==='fn'){ e.vw=vw0; STACK[IDX]=e; } stamp('replace'); if(vw0)applyView(vw0); return; }
       pushEntry(e);
     }catch(_e){}
   };
@@ -39923,7 +39957,7 @@ window.sgSyncCustMemoV617=syncMemo;
       var g=function(){
         var r=cd.apply(this,arguments);
         if(READY&&!POPPING&&!RESTORING){
-          try{ if(STACK[IDX]&&STACK[IDX].k==='fn'&&IDX>0){ IDX--; stamp('replace'); } }catch(_e){}
+          try{ if(STACK[IDX]&&STACK[IDX].k==='fn'&&IDX>0){ IDX--; stamp('replace'); if(STACK[IDX].vw)applyView(STACK[IDX].vw); } }catch(_e){}
         }
         return r;
       };
@@ -39975,8 +40009,8 @@ window.sgSyncCustMemoV617=syncMemo;
             catch(_err){ try{console.warn('상세보기 복원 실패',f.n,_err)}catch(_){} }
           }
         }finally{ RESTORING=false; }
-        window.scrollTo({top:0,behavior:'smooth'});
-      }else{ if(e.sv)unsnap(e.sv); if(e.pre)try{ e.pre(); }catch(_p){} renderAct(e.a||HOME); window.scrollTo({top:0,behavior:'smooth'}); }
+        if(!applyView(e.vw))window.scrollTo({top:0,behavior:'smooth'});
+      }else{ if(e.sv)unsnap(e.sv); if(e.pre)try{ e.pre(); }catch(_p){} renderAct(e.a||HOME); if(!applyView(e.vw))window.scrollTo({top:0,behavior:'smooth'}); }
     }catch(err){ try{console.warn('뒤로가기 이동 실패',err)}catch(_){} }
     finally{ setTimeout(function(){POPPING=false;},150); }
   }
@@ -60993,7 +61027,8 @@ function extra(){ try{ if(act()==='scrap')return '|'+JSON.stringify(state.scrapV
 function rec(key,replay){
   try{
     if(typeof window.__navCbV1165!=='function')return;
-    if(Date.now()-lastIn>1500||silent()||VIEW[act()])return;
+    if(silent()||VIEW[act()])return;
+    if(Date.now()-lastIn>1500){ if(typeof window.__navPrimeV1929==='function')window.__navPrimeV1929('r:'+act()+'|'+key+extra()); return; }
     window.__navCbV1165('r:'+act()+'|'+key+extra(),replay);
     window.__navRecV1256=(window.__navRecV1256||0)+1;
   }catch(_e){}
