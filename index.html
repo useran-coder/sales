@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1932';
+<script>window.APP_BUILD='v1933';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -68486,7 +68486,8 @@ function tgtOf(Y){
   if(PLAN[Y])return {m:PLAN[Y].slice(),src:Y+' 사업계획 1안'};
   return {m:Array(13).fill(0),src:'목표 없음'};
 }
-function bepOf(Y){ var c=get('cfg_bep_'+Y); if(c&&+c.v>0)return +c.v; try{ var b=(state.bepYears||{})[String(Y)]; if(+b>1e7)return +b; if(+state.bep>1e7)return +state.bep; }catch(_e){} return BEP0; }
+function bepMo(v){ v=+v||0; return v>=3e9?Math.round(v/12):v; } /* 매출분석 BEP 는 연간 → 월 = /12 (직접 입력에 연간을 넣어도 /12) */
+function bepOf(Y){ var c=get('cfg_bep_'+Y); if(c&&+c.v>0)return bepMo(c.v); try{ var b=(state.bepYears||{})[String(Y)]; if(+b>1e7)return bepMo(b); if(+state.bep>1e7)return bepMo(state.bep); }catch(_e){} return BEP0; }
 function model(){
   var sg=sigNow(); if(M&&MSIG===sg)return M;
   var Y=+S.y, rows=(typeof CUR!=='undefined'&&CUR)||[];
@@ -68718,7 +68719,7 @@ function custMoves(m){
 function vPerf(m){
   var tg=get('tgt_'+S.y), man=!!(tg&&tg.on);
   var h='<div class="bzbar"><span class="bd">목표 출처 : '+esc(m.src)+'</span>'+(m.lastD?'<span class="mu" style="font-size:12px">실적 마지막 날짜 '+ymd(new Date(m.lastD))+'</span>':'')+'<span class="sp"></span>'
-    +'<label class="mu" style="font-size:12px;display:flex;align-items:center;gap:5px">BEP(월) <input type="text" class="num" data-bep="1" value="'+cm(m.bep)+'" style="width:120px;text-align:right;height:30px;border:1px solid var(--line);border-radius:7px;padding:0 8px"></label>'
+    +'<label class="mu" style="font-size:12px;display:flex;align-items:center;gap:5px">BEP(월) <input type="text" class="num" data-bep="1" title="월 BEP · 매출분석 BEP(연간) ÷ 12 · 연간 금액을 넣어도 자동 ÷12" value="'+cm(m.bep)+'" style="width:120px;text-align:right;height:30px;border:1px solid var(--line);border-radius:7px;padding:0 8px"></label>'
     +'<button type="button" class="btn sm '+(S.tedit?'on':'')+'" data-act="tedit">✎ 목표 직접 입력</button>'+(man?'<button type="button" class="btn sm" data-act="tauto" title="직접 입력한 목표를 지우고 매출 목표 화면 값 사용">↺ 자동 목표로</button>':'')+'</div>';
   var ct=0,ca=0,cp=0, rows={t:'',a:'',d:'',r:'',ct:'',ca:'',cr:'',p:'',py:'',b:'',mm:''}, now=today(), cm0=(S.y===now.getFullYear())?now.getMonth()+1:0;
   for(var i=1;i<=12;i++){ var t=m.tgt[i], a=m.act[i], isA=i<=m.lastM, cls=' class="r num'+(i===cm0?' now':'')+'"';
@@ -69069,7 +69070,7 @@ function onChange(e){ var t=e.target;
   if(t.hasAttribute('data-sel')){ S[t.getAttribute('data-sel')]=t.value; render(); return; }
   if(t.hasAttribute('data-tg')){ var o=get('tgt_'+S.y)||{id:'tgt_'+S.y,k:'tgt',y:S.y,t:S.y+'년 월별 목표'}; if(!o.on||!Array.isArray(o.m)){ o.m=model().tgt.slice(); o.on=1; } o.m[+t.getAttribute('data-tg')]=n0(String(t.value).replace(/[^\d.\-]/g,'')); put(o,S.y+'년 '+t.getAttribute('data-tg')+'월 목표 직접 입력'); M=null; render._lastH=''; render(); return; }
   if(t.hasAttribute('data-mgt')){ var g=get('mgt_'+S.y)||{id:'mgt_'+S.y,k:'mgt',y:S.y,t:S.y+'년 담당자 목표',map:{}}; g.map=g.map||{}; g.map[t.getAttribute('data-mgt')]=n0(String(t.value).replace(/[^\d.\-]/g,'')); put(g,S.y+'년 담당자 목표 · '+t.getAttribute('data-mgt')); render._lastH=''; render(); return; }
-  if(t.hasAttribute('data-bep')){ var v=n0(String(t.value).replace(/[^\d.\-]/g,'')); put({id:'cfg_bep_'+S.y,k:'cfg',t:S.y+'년 BEP',v:v},S.y+'년 BEP '+cm(v)); M=null; render._lastH=''; render(); return; }
+  if(t.hasAttribute('data-bep')){ var v=bepMo(n0(String(t.value).replace(/[^\d.\-]/g,''))); put({id:'cfg_bep_'+S.y,k:'cfg',t:S.y+'년 BEP',v:v},S.y+'년 BEP '+cm(v)); M=null; render._lastH=''; render(); return; }
 }
 function onInput(e){ var t=e.target;
   if(t.hasAttribute('data-q')){ S[t.getAttribute('data-q')]=t.value; clearTimeout(onInput._t); onInput._t=setTimeout(function(){ var k=t.getAttribute('data-q'), pos=t.selectionStart; render(); var n=$('#bizV1915 [data-q="'+k+'"]'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_e){} } },250); return; }
