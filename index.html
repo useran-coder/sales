@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1930';
+<script>window.APP_BUILD='v1931';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -55599,6 +55599,46 @@ html.embedWaitV1706:not(.embedOnV1706) body::after{content:'시장 자료 여는
   },250);
   /* 시장 화면이 아닌 곳으로 바뀌면(화면 안 링크 등) 다시 시장 화면으로 */
   setInterval(function(){ try{ if(H.classList.contains('embedOnV1706')&&!OK[state.act])show(want); }catch(_){} },800);
+})();
+</script>
+<style id="v1931-code-copy-css">
+td.pcpV1931{cursor:copy}
+td.pcpV1931:hover{background:#e0ecff!important;color:#1d4ed8!important}
+td.pcpV1931.cpV1931{background:#dcfce7!important;color:#15803d!important}
+</style>
+<script id="v1931-code-copy">
+/* v1931 : 모든 표의 «품번» 열 칸을 누르면 품번 글자 복사(단가표 만들기 v1898 과 같은 방식)
+   · 표 머리줄에서 글자가 «품번»인 칸 위치를 찾아 같은 열 칸만 대상(행 클릭 상세보기는 이때만 막음)
+   · 단가표 만들기 표(.setTblV1316)는 원래 v1898 이 처리, 입력칸·버튼·링크는 제외 */
+(function(){
+'use strict';
+var WC=new WeakMap();
+function colPos(c){ var n=0, x=c.previousElementSibling; while(x){ n+=(+x.colSpan||1); x=x.previousElementSibling; } return n; }
+function codeCols(t){
+  var hr=t.tHead&&t.tHead.rows.length?t.tHead.rows[t.tHead.rows.length-1]:null;
+  var sig=hr?hr.cells.length+'|'+hr.textContent.length:'';
+  var c=WC.get(t); if(c&&c.sig===sig)return c.cols;
+  var cols=[]; if(hr)Array.prototype.forEach.call(hr.cells,function(th){ var tx=String(th.textContent||'').replace(/[\s▲▼△▽↑↓⇅⬍↕]/g,''); if(tx==='품번')cols.push(colPos(th)); });
+  WC.set(t,{sig:sig,cols:cols}); return cols;
+}
+function cellOf(el){
+  if(!el||!el.closest)return null;
+  if(el.closest('input,select,textarea,button,a,[role=button],.setTblV1316'))return null;
+  var td=el.closest('td'); if(!td||!td.parentElement||td.parentElement.parentElement===null)return null;
+  var t=td.closest('table'); if(!t||!t.tHead||(td.parentElement.parentElement&&td.parentElement.parentElement.tagName==='THEAD'))return null;
+  if(codeCols(t).indexOf(colPos(td))<0)return null;
+  return valOf(td)?td:null;
+}
+function valOf(td){ var tx=String(td.textContent||'').trim(); if(!tx||tx==='-')return ''; var m=tx.match(/[A-Za-z0-9][A-Za-z0-9_\-.\/]*[A-Za-z0-9]/); return m?m[0]:(/\s/.test(tx)?'':tx); }
+document.addEventListener('mouseover',function(e){ var td=cellOf(e.target); if(td&&!td.classList.contains('pcpV1931')){ td.classList.add('pcpV1931'); if(!td.title)td.title='누르면 품번 복사'; } },true);
+document.addEventListener('click',function(e){
+  var td=cellOf(e.target); if(!td)return; var v=valOf(td); if(!v)return;
+  try{ var sel=window.getSelection&&window.getSelection(); if(sel&&String(sel).length>0&&td.contains(sel.anchorNode))return; }catch(_s){}
+  e.preventDefault(); e.stopPropagation(); if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+  var ok=function(){ td.classList.add('cpV1931'); setTimeout(function(){ td.classList.remove('cpV1931'); },700); try{ if(typeof toast==='function')toast('품번 복사 : '+v); }catch(_t){} };
+  var fb=function(){ try{ var ta=document.createElement('textarea'); ta.value=v; ta.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); }catch(_e){} };
+  try{ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(v).then(ok,fb); else fb(); }catch(_e){ fb(); }
+},true);
 })();
 </script>
 </body>
