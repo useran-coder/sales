@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1944';
+<script>window.APP_BUILD='v1945';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -68853,8 +68853,29 @@ function persist(cat,detail){
   try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){}
   try{ if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){}
 }
-function put(o,detail){ if(!o.id)o.id=o.k+'_'+uid(); o.at=Date.now(); o.by=me(); store()[o.id]=o; persist('영업추진',detail||((KN[o.k]||'항목')+' 저장 · '+(o.t||''))); return o; }
-function del(id){ var o=store()[id]; if(!o)return; store()[id]={id:id,k:o.k,del:1,at:Date.now(),by:me()}; persist('영업추진',(KN[o.k]||'항목')+' 삭제 · '+(o.t||'')); }
+function put(o,detail){ if(!o.id)o.id=o.k+'_'+uid(); o.at=Date.now(); o.by=me(); store()[o.id]=o; pendAdd(o); persist('영업추진',detail||((KN[o.k]||'항목')+' 저장 · '+(o.t||''))); return o; }
+function del(id){ var o=store()[id]; if(!o)return; store()[id]={id:id,k:o.k,del:1,at:Date.now(),by:me()}; pendAdd(store()[id]); persist('영업추진',(KN[o.k]||'항목')+' 삭제 · '+(o.t||'')); }
+/* v1944 : 서버로 아직 안 간 수정 보관(미전송 일지)
+   원인 : 매출분석 동기화는 수정 15초 뒤에 자동저장하고, 새로 연 창의 첫 받기는 서버 원본으로 통째로 맞춤(로컬 미전송 차이 버림).
+          그래서 저장 후 15초 안에 창을 닫거나 저장이 실패하면, 다음에 열 때 서버 옛 값으로 되돌아감(달력 표시 체크 등).
+   고침 : ① 저장 즉시(1.2초) 서버로 보냄 ② 서버 기준본(_gsBase)에 같은 시각 이상으로 들어갈 때까지 이 PC 에 따로 보관하고,
+          서버 값이 더 옛것이면 다시 얹고 다시 보냄 */
+var PENDK='dbfBizPendV1944';
+function pendGet(){ try{ var o=JSON.parse(localStorage.getItem(PENDK)||'{}'); return (o&&typeof o==='object')?o:{}; }catch(_e){ return {}; } }
+function pendSet(o){ try{ if(Object.keys(o).length)localStorage.setItem(PENDK,JSON.stringify(o)); else localStorage.removeItem(PENDK); }catch(_e){} }
+function pendAdd(o){ var P=pendGet(); try{ P[o.id]=JSON.parse(JSON.stringify(o)); }catch(_e){ return; } pendSet(P); pushSoon(1200); }
+var pushT=null, lastKick=0;
+function pushSoon(ms){ clearTimeout(pushT); pushT=setTimeout(function(){ try{ if(typeof _gsBusy!=='undefined'&&_gsBusy){ pushSoon(1500); return; } lastKick=Date.now(); if(typeof W.gsSave==='function')W.gsSave(true); else if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} },ms||1200); }
+function pendSync(){ var P=pendGet(), ids=Object.keys(P); if(!ids.length)return; var base=null; try{ base=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.bizPlanV1)||null; }catch(_e){}
+  var ch=false, need=false, now=Date.now();
+  ids.forEach(function(id){ var pv=P[id], pa=+pv.at||0; if(now-pa>14*86400000){ delete P[id]; return; }
+    var sv=base&&base[id]; if(sv&&(+sv.at||0)>=pa){ delete P[id]; return; }   /* 서버에 들어감 */
+    var cv=store()[id]; if(!cv||(+cv.at||0)<pa){ store()[id]=JSON.parse(JSON.stringify(pv)); ch=true; }   /* 서버 옛 값으로 덮였으면 다시 얹음 */
+    need=true; });
+  pendSet(P);
+  if(ch){ saveLocal(); M=null; render._lastH=''; if(!$('#bizV1915 .md'))render(); }
+  if(need&&now-lastKick>8000&&!(typeof _gsBusy!=='undefined'&&_gsBusy))pushSoon(300);
+}
 var KN={goal:'추진목표',task:'추진과제',dev:'개발품',ev:'일정',tgt:'월별 목표',mgt:'담당자 목표',mm:'월별 이슈',cfg:'설정'};
 
 /* ── 도움 함수 ── */
@@ -69606,7 +69627,7 @@ setInterval(function(){
   if(!ready()){ if(r&&r.classList.contains('on')&&D.getElementById('auGate'))r.classList.remove('on'); return; }
   if(!opened){ opened=true; shell().classList.add('on'); D.documentElement.classList.add('crmOnV1885'); render(); try{ history.replaceState({bizV1915:{t:S.tab}},''); }catch(_e){} lastSig=sigNow()+'|'+JSON.stringify(store()).length; setTimeout(function(){ pull(false); },4000); return; }
   if(!r.classList.contains('on'))r.classList.add('on');
-  paintSync();
+  paintSync(); try{ if(!pendSync._t||Date.now()-pendSync._t>2000){ pendSync._t=Date.now(); pendSync(); } }catch(_e){}
   var s=sigNow()+'|'+JSON.stringify(store()).length; if(s!==lastSig){ var a=D.activeElement, typing=a&&r.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName); if(!typing&&!GD&&!$('#bizV1915 .md')){ lastSig=s; M=null; saveLocal(); render(); } }
 },700);
 setInterval(function(){ if(opened&&!D.hidden)pull(false); },180000);
