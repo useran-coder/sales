@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1968';
+<script>window.APP_BUILD='v1969';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -69014,6 +69014,12 @@ html.bizOnlyV1915 body>header,html.bizOnlyV1915 body>.wrap{display:none!importan
 #bizV1915 .cal .ce.clg{display:flex;align-items:center;border-left:0!important}
 #bizV1915 .cal .ce.clg .lgi{margin-right:5px;vertical-align:0}
 #bizV1915 .cal .ce.clg .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bizV1915 .kpi.kq{cursor:pointer;transition:border-color .15s,box-shadow .15s}
+#bizV1915 .kpi.kq:hover{border-color:#93c5fd;box-shadow:0 2px 8px rgba(37,99,235,.08)}
+#bizV1915 .kpi.kq.on{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.18)}
+#bizV1915 .kqp{margin-bottom:14px}
+#bizV1915 .kqp h3{display:flex;align-items:center;gap:6px}
+#bizV1915 .kqp .kqx{margin-left:auto}
 </style>
 <script id="v1915-biz">
 /* v1915 : 영업추진 관리(영업본부장) 전용 화면 (https://useran-coder.github.io/sales/biz.html · 비상 주소 /sales/?biz=1)
@@ -69350,6 +69356,27 @@ function tipMove(e){ var t=e.target.closest&&e.target.closest('[data-tip]'), tp=
 function tipHide(){ var tp=$('#bzTip'); if(tp)tp.style.display='none'; }
 
 /* ── 종합 현황 ── */
+function kq(key,html){ return html.replace('<div class="kpi">','<div class="kpi kq'+(S.kq===key?' on':'')+'" data-kq="'+key+'" title="눌러서 관련 내용 보기">'); }
+function kqRows(arr){ return '<div class="tw"><table class="t wide kqt"><thead><tr><th style="width:86px">구분</th><th>내용</th><th style="width:90px">담당</th><th style="width:120px">기간</th><th style="width:84px">상태</th><th style="width:130px">진척</th><th style="width:84px">남은 날</th></tr></thead><tbody>'+arr.map(function(o){ var bd, sub='', st, pr, dd;
+    if(o.k==='dev'){ var si=Math.max(0,Math.min(5,+o.stage||0)), dn=si>=5; bd='<span class="bd vi">🧪 개발품</span>'; sub=[o.cust,o.cat].filter(Boolean).join(' · '); st=o.hold?'<span class="bd">보류</span>':'<span class="bd" style="background:'+STC[si]+'1a;color:'+STC[si]+'">'+STG[si]+'</span>'; pr=prog(dn?100:o.p,STC[si]); dd=ddTxt(o.e,dn); }
+    else { var ts=tstOf(o.st), dn2=o.st==='done', g=get(o.gid); bd='<span class="bd ac">✅ 과제</span>'; sub=g?('🎯 '+(+g.y!==+S.y?'['+g.y+'] ':'')+g.t):''; st='<span class="bd" style="background:'+ts[2]+'1a;color:'+ts[2]+'">'+ts[1]+'</span>'; pr=prog(dn2?100:o.p,ts[2]); dd=ddTxt(o.e,dn2); }
+    return '<tr data-edit="'+o.id+'" style="cursor:pointer"><td>'+bd+'</td><td><b style="font-weight:600">'+esc(o.t)+'</b>'+logBadge(o)+(sub?'<div class="mu" style="font-size:11.5px">'+esc(sub)+'</div>':'')+'</td><td>'+esc(o.owner||'')+'</td><td class="num">'+(o.s?md(o.s):'')+(o.e?' ~ '+md(o.e):'')+'</td><td>'+st+'</td><td>'+pr+'</td><td>'+dd+'</td></tr>'; }).join('')+'</tbody></table></div>'; }
+function kqPanel(m,gs){ var k=S.kq; if(!k)return ''; var t, body='', arr=null, tY=tasksY(), dv=devAll();
+  var byE=function(a,b){ return String(a.e||'9').localeCompare(String(b.e||'9')); };
+  if(k==='g_goal'){ t='추진목표 '+gs.length+'개'; body='<div class="tw"><table class="t wide kqt"><thead><tr><th>목표</th><th style="width:90px">담당</th><th style="width:80px">과제</th><th style="width:200px">달성</th></tr></thead><tbody>'+gs.map(function(g){ var p=goalPct(g,m), n=tY.filter(function(x){ return x.gid===g.id; }).length; return '<tr data-edit="'+g.id+'" style="cursor:pointer"><td><b style="font-weight:600">🎯 '+esc(g.t)+'</b></td><td>'+esc(g.owner||'')+'</td><td class="num">'+n+'건</td><td>'+prog(Math.min(100,p*100),p>=1?'#059669':'#2563eb')+'</td></tr>'; }).join('')+'</tbody></table></div>'; }
+  else if(k==='g_task'){ t='추진과제 전체'; arr=tY.slice().sort(byE); }
+  else if(k==='g_doing'){ t='진행 중 과제'; arr=tY.filter(function(x){ return x.st==='doing'||x.st==='review'; }).sort(byE); }
+  else if(k==='g_late'){ t='지연 과제 (마감일 지남·미완료)'; arr=tY.filter(late).sort(byE); }
+  else if(k==='g_done'){ t='완료·보류 과제'; arr=tY.filter(function(x){ return x.st==='done'||x.st==='hold'; }).sort(byE); }
+  else if(k==='d_all'){ t='전체 개발품'; arr=dv.slice().sort(byE); }
+  else if(k==='d_prog'){ t='개발 진행 (기획~고객 승인)'; arr=dv.filter(function(d){ return !d.hold&&+d.stage<5; }).sort(byE); }
+  else if(k==='d_mass'){ t='양산 전환'; arr=dv.filter(function(d){ return !d.hold&&+d.stage>=5; }).sort(byE); }
+  else if(k==='d_late'){ t='지연 개발품 (목표일 지남)'; arr=dv.filter(late).sort(byE); }
+  else if(k==='d_amt'){ t='양산 전 개발품 예상 연매출'; arr=dv.filter(function(d){ return !d.hold&&+d.stage<5; }).sort(function(a,b){ return n0(b.amt)-n0(a.amt); }); }
+  else if(k==='d_avg'){ t='개발품 진척 순'; arr=dv.slice().sort(function(a,b){ return n0(a.p)-n0(b.p); }); }
+  else return '';
+  if(arr)body=arr.length?kqRows(arr):'<div class="empty">해당 없음</div>';
+  return '<div class="card kqp"><h3>'+esc(t)+' <small>'+(arr?arr.length+'건':'')+'</small><button type="button" class="btn sm kqx" data-kq="'+k+'" title="닫기">✕</button></h3>'+body+'</div>'; }
 function kpi(l,v,s,p,mk,col){ return '<div class="kpi"><div class="l">'+l+'</div><div class="v num">'+v+'</div><div class="s">'+(s||'&nbsp;')+'</div>'+(p!=null?'<div class="pb"><i style="width:'+Math.max(0,Math.min(100,p*100))+'%;'+(col?'background:'+col:'')+'"></i>'+(mk!=null?'<em style="left:'+Math.max(0,Math.min(100,mk*100))+'%" title="경과율"></em>':'')+'</div>':'')+'</div>'; }
 function vDash(m){
   var ach=m.cumTc>0?m.cumA/m.cumTc:null, prg=m.ann>0?m.cumA/m.ann:null;
@@ -69454,11 +69481,12 @@ function vGoal(m){
   /* 요약 */
   var tc={todo:0,doing:0,review:0,done:0,hold:0}, lt=0; tasksY().forEach(function(t){ tc[t.st||'todo']=(tc[t.st||'todo']||0)+1; if(late(t))lt++; });
   var avg=0; gs.forEach(function(g){ avg+=Math.min(1,goalPct(g,m)); }); avg=gs.length?avg/gs.length:0;
-  h+='<div class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">'+kpi('추진목표',gs.length+'<small>개</small>','평균 달성 '+pc(avg,0),avg)
-    +kpi('추진과제',tasksY().length+'<small>건</small>','완료 '+tc.done+' · 진행 '+(tc.doing+tc.review))
-    +kpi('진행 중',(tc.doing+tc.review)+'<small>건</small>','검토 '+tc.review)
-    +kpi('지연','<span class="'+(lt?'dn':'')+'">'+lt+'</span><small>건</small>','마감일 지남·미완료')
-    +kpi('완료율',pc(tasksY().length?tc.done/tasksY().length:0,0),'보류 '+tc.hold,tasksY().length?tc.done/tasksY().length:0,null,'#059669')+'</div>';
+  if(S.kq&&S.kq.charAt(0)!=='g')S.kq='';
+  h+='<div class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">'+kq('g_goal',kpi('추진목표',gs.length+'<small>개</small>','평균 달성 '+pc(avg,0),avg))
+    +kq('g_task',kpi('추진과제',tasksY().length+'<small>건</small>','완료 '+tc.done+' · 진행 '+(tc.doing+tc.review)))
+    +kq('g_doing',kpi('진행 중',(tc.doing+tc.review)+'<small>건</small>','검토 '+tc.review))
+    +kq('g_late',kpi('지연','<span class="'+(lt?'dn':'')+'">'+lt+'</span><small>건</small>','마감일 지남·미완료'))
+    +kq('g_done',kpi('완료율',pc(tasksY().length?tc.done/tasksY().length:0,0),'보류 '+tc.hold,tasksY().length?tc.done/tasksY().length:0,null,'#059669'))+'</div>'+kqPanel(m,gs);
   gs.forEach(function(g,i){ h+=goalCard(g,i,m,q,tAll,false); });
   if(gx.length){ var tY=tAll.filter(function(t){ return inYr(t,S.y); }); h+='<div class="note" style="margin:14px 0 8px">↪ 다른 연도 추진목표 중 '+S.y+'년에 기간이 걸친 과제 · 목표 달성률은 해당 연도에서 확인</div>'; gx.forEach(function(g,i){ h+=goalCard(g,i,m,q,tY,false,g.y); }); }
   var orphan=tAll.filter(function(t){ return !t.gid||!get(t.gid); }).filter(function(t){ return !q||String(t.t).toLowerCase().indexOf(q)>=0; });
@@ -69508,8 +69536,9 @@ function devFiltered(){ var q=String(S.dq||'').trim().toLowerCase();
 function vDev(m){
   var dv=devAll(), cnt=STG.map(function(){ return 0; }), hold=0, sumA=0, lt=dv.filter(late).length;
   dv.forEach(function(d){ if(d.hold){ hold++; return; } cnt[Math.max(0,Math.min(5,+d.stage||0))]++; if(+d.stage<5)sumA+=n0(d.amt); });
-  var h='<div class="kpis">'+kpi('전체 개발품',dv.length+'<small>건</small>','보류 '+hold)+kpi('개발 진행',(dv.length-hold-cnt[5])+'<small>건</small>','기획~고객 승인')+kpi('양산 전환',cnt[5]+'<small>건</small>',S.y+'년 '+dv.filter(function(d){ return +d.stage>=5&&String(d.dd||d.e||'').slice(0,4)===String(S.y); }).length+'건')
-    +kpi('지연','<span class="'+(lt?'dn':'')+'">'+lt+'</span><small>건</small>','목표일 지남')+kpi('진행 중 예상 연매출',eok(sumA,2),'양산 전 개발품 합')+kpi('평균 진척',pc(dv.length?dv.reduce(function(s,d){ return s+(+d.stage>=5?100:n0(d.p)); },0)/dv.length/100:0,0),'')+'</div>';
+  if(S.kq&&S.kq.charAt(0)!=='d')S.kq='';
+  var h='<div class="kpis">'+kq('d_all',kpi('전체 개발품',dv.length+'<small>건</small>','보류 '+hold))+kq('d_prog',kpi('개발 진행',(dv.length-hold-cnt[5])+'<small>건</small>','기획~고객 승인'))+kq('d_mass',kpi('양산 전환',cnt[5]+'<small>건</small>',S.y+'년 '+dv.filter(function(d){ return +d.stage>=5&&String(d.dd||d.e||'').slice(0,4)===String(S.y); }).length+'건'))
+    +kq('d_late',kpi('지연','<span class="'+(lt?'dn':'')+'">'+lt+'</span><small>건</small>','목표일 지남'))+kq('d_amt',kpi('진행 중 예상 연매출',eok(sumA,2),'양산 전 개발품 합'))+kq('d_avg',kpi('평균 진척',pc(dv.length?dv.reduce(function(s,d){ return s+(+d.stage>=5?100:n0(d.p)); },0)/dv.length/100:0,0),''))+'</div>'+kqPanel(m,[]);
   var os=people(), ownersDev={}; dv.forEach(function(d){ if(d.owner)ownersDev[d.owner]=1; });
   h+='<div class="bzbar"><button type="button" class="btn pri" data-new="dev">＋ 개발품</button><div class="seg">'+['<button type="button" data-dst="" class="'+(S.dst===''?'on':'')+'">전체 '+dv.length+'</button>'].concat(STG.map(function(s,i){ return '<button type="button" data-dst="'+i+'" class="'+(String(S.dst)===String(i)?'on':'')+'">'+s+' '+cnt[i]+'</button>'; })).concat(['<button type="button" data-dst="hold" class="'+(S.dst==='hold'?'on':'')+'">보류 '+hold+'</button>']).join('')+'</div>'
     +'<select data-sel="dow"><option value="">담당 전체</option>'+Object.keys(ownersDev).sort().map(function(o){ return '<option'+(S.dow===o?' selected':'')+'>'+esc(o)+'</option>'; }).join('')+'</select><span class="sp"></span><input type="search" placeholder="품명·고객사·메모 검색" data-q="dq" value="'+esc(S.dq)+'">'
@@ -69774,6 +69803,7 @@ function mSave(){ var o=readForm(); if(!o)return; if(!o.t){ toast('이름을 입
 /* ── 이벤트 ── */
 function onClick(e){
   var t=e.target, a;
+  if((a=t.closest('[data-kq]'))){ var kk=a.getAttribute('data-kq'); S.kq=S.kq===kk?'':kk; render._lastH=''; render(); return; }
   if((a=t.closest('[data-tab]'))){ go(a.getAttribute('data-tab')); return; }
   if((a=t.closest('[data-goy]'))){ e.stopPropagation(); S.y=+a.getAttribute('data-goy'); S.calY=0; keepUi(); M=null; render(); return; }
   if((a=t.closest('[data-yr]'))){ S.y=+S.y+(+a.getAttribute('data-yr')); S.calY=0; keepUi(); M=null; render(); return; }
