@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1986';
+<script>window.APP_BUILD='v1987';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -69364,6 +69364,7 @@ function goalPct(g,m){ var r=goalVal(g,m); if(g.lower&&r.v>0)return Math.max(0,M
 function fmtU(v,u){ if(u==='원')return eok(v); if(u==='%')return Math.round(v)+'%'; return cm(v)+(u?' '+u:''); }
 function goalsHeld(){ return all('goal').filter(function(g){ return +g.y===+S.y&&g.hold; }).sort(function(a,b){ return n0(a.ord)-n0(b.ord); }); }
 function tasksHid(){ return all('task',1).filter(function(t){ if(!t.hid)return false; var g=t.gid&&get(t.gid); return g?(+g.y===+S.y||inYr(t,S.y)):inYr(t,S.y); }).sort(function(a,b){ return String(a.e||'9').localeCompare(String(b.e||'9')); }); }
+function tasksHeld(){ return all('task').filter(function(t){ if(t.st!=='hold')return false; var g=t.gid&&get(t.gid); if(g&&g.hold)return false; return g?(+g.y===+S.y||inYr(t,S.y)):inYr(t,S.y); }).sort(function(a,b){ return String(a.e||'9').localeCompare(String(b.e||'9')); }); }
 function goalsHid(){ return all('goal').filter(function(g){ return +g.y===+S.y&&g.hid&&!g.hold; }).sort(function(a,b){ return n0(a.ord)-n0(b.ord); }); }
 function goalsY(){ return all('goal').filter(function(g){ return +g.y===+S.y&&!g.hold&&!g.hid; }).sort(function(a,b){ return n0(a.ord)-n0(b.ord)||String(a.t).localeCompare(String(b.t)); }); }
 function inYr(t,Y){ var a=String(t.s||t.e||'').slice(0,10), b=String(t.e||t.s||'').slice(0,10); if(!a)return false; if(b<a){ var x=a; a=b; b=x; } return a<=Y+'-12-31'&&b>=Y+'-01-01'; }
@@ -69623,10 +69624,10 @@ function vPerf(m){
 function vGoal(m){
   var gs=goalsY(), h='<div class="bzbar"><button type="button" class="btn pri" data-new="goal">＋ 추진목표</button><button type="button" class="btn" data-new="task">＋ 추진과제</button>';
   if(!gs.length&&+S.y===2027)h+='<button type="button" class="btn" data-act="seed2027">📋 2027 사업계획 목표 불러오기</button>';
-  var gH=goalsHeld(); if(gH.length||S.gh)h+='<button type="button" class="hbtn'+(S.gh?' on':'')+'" data-act="ghold" title="'+(S.gh?'보류 목표 닫기':'보류 목표 보기')+' ('+gH.length+'개)" aria-label="보류 목표"><i></i><i></i>'+(gH.length?'<b class="num">'+gH.length+'</b>':'')+'</button>';
+  var gH=goalsHeld(), tH=tasksHeld(), nH=gH.length+tH.length; if(nH||S.gh)h+='<button type="button" class="hbtn'+(S.gh?' on':'')+'" data-act="ghold" title="'+(S.gh?'보류 항목 닫기':'보류 항목 보기')+' (목표 '+gH.length+' · 과제 '+tH.length+')" aria-label="보류 항목"><i></i><i></i>'+(nH?'<b class="num">'+nH+'</b>':'')+'</button>';
   var gZ=goalsHid(), tZ=tasksHid(), nZ=gZ.length+tZ.length; if(nZ||S.gHL)h+='<button type="button" class="hbtn hz'+(S.gHL?' on':'')+'" data-act="ghl" title="'+(S.gHL?'숨긴 항목 닫기':'숨긴 항목 보기')+' (목표 '+gZ.length+' · 과제 '+tZ.length+')" aria-label="숨긴 목표"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 4l16 16"/></svg>'+(nZ?'<b class="num">'+nZ+'</b>':'')+'</button>';
   h+='<span class="sp"></span><input type="search" placeholder="목표·과제 검색" data-q="tq" value="'+esc(S.tq)+'"></div>';
-  if(S.gh)return h+heldList(m,gH);
+  if(S.gh)return h+heldList(m,gH,tH);
   if(S.gHL)return h+hidList(m,gZ,tZ);
   var gx=goalsX();
   if(!gs.length&&!gx.length)return h+'<div class="card"><div class="empty">'+S.y+'년 추진목표 없음<br><span style="font-size:12px">매출·신규 개척·개발품 등 핵심 목표를 등록하고, 아래에 실행 과제를 붙여 관리'+(+S.y===2027?' · 2027 사업계획 main point 를 불러와 시작 가능':'')+'</span></div></div>';
@@ -69653,12 +69654,14 @@ function hidList(m,gZ,tZ){ var tAll=all('task'), q=String(S.tq||'').trim().toLow
   if(tZ.length)h+='<div class="card"><h3>숨긴 추진과제 <small>'+tZ.length+'건</small></h3><div class="ls">'+tZ.map(function(t){ var g=get(t.gid), ts=tstOf(t.st); return '<div class="li" data-edit="'+t.id+'"><span class="x"><b style="font-weight:600">'+esc(t.t)+'</b>'+(g?' <span class="mu" style="font-size:11.5px">🎯 '+esc(g.t)+'</span>':'')+'</span><span class="bd" style="background:'+ts[2]+'1a;color:'+ts[2]+'">'+ts[1]+'</span><span class="mu num" style="font-size:12px">'+(t.s?md(t.s):'')+(t.e?' ~ '+md(t.e):'')+'</span><button type="button" class="btn sm" data-unhid="'+t.id+'">👁 다시 보이기</button></div>'; }).join('')+'</div></div>';
   if(gZ.length&&tZ.length)h+='<div class="note" style="margin:14px 0 8px">숨긴 추진목표</div>';
   gZ.forEach(function(g,i){ h+=goalCard(g,i,m,q,tAll,'hid'); }); return h; }
-function heldList(m,gH){ var tAll=all('task'), q=String(S.tq||'').trim().toLowerCase();
-  var h='<div class="note" style="margin:0 0 10px">⏸ 보류한 추진목표 '+gH.length+'개 · 종합 현황·간트·일정표·칸반에서 빠짐 · 목표 누르고 «▶ 보류 해제» 하면 다시 진행 목록으로</div>';
-  if(!gH.length)return h+'<div class="card"><div class="empty">보류한 목표 없음</div></div>';
+function heldList(m,gH,tH){ var tAll=all('task'), q=String(S.tq||'').trim().toLowerCase(); tH=tH||[];
+  var h='<div class="note" style="margin:0 0 10px">⏸ 보류한 추진목표 '+gH.length+'개 · 보류한 추진과제 '+tH.length+'건 · 목표 목록·종합 현황·간트·일정표에서 빠짐 · «▶ 보류 해제» 하면 다시 진행 목록으로</div>';
+  if(!gH.length&&!tH.length)return h+'<div class="card"><div class="empty">보류한 항목 없음</div></div>';
+  if(tH.length)h+='<div class="card"><h3>보류한 추진과제 <small>'+tH.length+'건</small></h3><div class="ls">'+tH.map(function(t){ var g=get(t.gid); return '<div class="li" data-edit="'+t.id+'"><span class="x"><b style="font-weight:600">'+esc(t.t)+'</b>'+(g?' <span class="mu" style="font-size:11.5px">🎯 '+esc(g.t)+'</span>':'')+'</span><span class="bd wn">보류'+(t.holdAt?' '+esc(t.holdAt):'')+'</span><span class="mu num" style="font-size:12px">'+(t.s?md(t.s):'')+(t.e?' ~ '+md(t.e):'')+'</span><button type="button" class="btn sm" data-unholdt="'+t.id+'">▶ 보류 해제</button></div>'; }).join('')+'</div></div>';
+  if(gH.length&&tH.length)h+='<div class="note" style="margin:14px 0 8px">보류한 추진목표</div>';
   gH.forEach(function(g,i){ h+=goalCard(g,i,m,q,tAll,true); }); return h; }
 function goalCard(g,i,m,q,tAll,held,xy){ var h='';
-    var ts=tAll.filter(function(t){ return t.gid===g.id; }).sort(function(a,b){ return String(a.e||'9').localeCompare(String(b.e||'9')); });
+    var ts=tAll.filter(function(t){ return t.gid===g.id&&(held||t.st!=='hold'); }).sort(function(a,b){ return String(a.e||'9').localeCompare(String(b.e||'9')); });
     if(q&&String(g.t+' '+(g.kpi||'')+' '+(g.owner||'')).toLowerCase().indexOf(q)<0){ ts=ts.filter(function(t){ return String(t.t+' '+(t.owner||'')).toLowerCase().indexOf(q)>=0; }); if(!ts.length)return ''; }
     var r=goalVal(g,m), p=goalPct(g,m), col=p>=1?'#059669':(p>=m.el*.9?'#2563eb':'#ef4444');
     var dn=ts.filter(function(t){ return t.st==='done'; }).length;
@@ -69757,8 +69760,8 @@ function txW(t){ var c=txW.c||(txW.c=D.createElement('canvas').getContext('2d'))
 var GZ={m:{dw:3.2,lab:'1년'},q:{dw:9,lab:'분기'},w:{dw:22,lab:'월'}};
 function ganItems(){
   var g=[], gs=goalsY(), tAll=all('task'), dv=devAll();
-  if(S.gn!=='dev'){ gs.filter(function(G){ return S.gHid||!G.hid; }).forEach(function(G){ var ts=tAll.filter(function(t){ return t.gid===G.id; }).sort(function(a,b){ return String(a.s||a.e||'9').localeCompare(String(b.s||b.e||'9')); }); g.push({grp:1,t:'🎯 '+G.t+(G.hid?' (숨김)':''),id:G.id,n:ts.length}); ts.forEach(function(t){ g.push({o:t}); }); });
-    goalsX().filter(function(G){ return S.gHid||!G.hid; }).forEach(function(G){ var ts=tAll.filter(function(t){ return t.gid===G.id&&inYr(t,S.y); }).sort(function(a,b){ return String(a.s||a.e||'9').localeCompare(String(b.s||b.e||'9')); }); g.push({grp:1,t:'↪ '+G.t,id:G.id,n:ts.length}); ts.forEach(function(t){ g.push({o:t}); }); });
+  if(S.gn!=='dev'){ gs.filter(function(G){ return S.gHid||!G.hid; }).forEach(function(G){ var ts=tAll.filter(function(t){ return t.gid===G.id&&t.st!=='hold'; }).sort(function(a,b){ return String(a.s||a.e||'9').localeCompare(String(b.s||b.e||'9')); }); g.push({grp:1,t:'🎯 '+G.t+(G.hid?' (숨김)':''),id:G.id,n:ts.length}); ts.forEach(function(t){ g.push({o:t}); }); });
+    goalsX().filter(function(G){ return S.gHid||!G.hid; }).forEach(function(G){ var ts=tAll.filter(function(t){ return t.gid===G.id&&t.st!=='hold'&&inYr(t,S.y); }).sort(function(a,b){ return String(a.s||a.e||'9').localeCompare(String(b.s||b.e||'9')); }); g.push({grp:1,t:'↪ '+G.t,id:G.id,n:ts.length}); ts.forEach(function(t){ g.push({o:t}); }); });
     var or=tAll.filter(function(t){ return (!t.gid||!get(t.gid))&&inYr(t,S.y); }); if(or.length){ g.push({grp:1,t:'목표 미지정 과제',n:or.length}); or.forEach(function(t){ g.push({o:t}); }); } }
   if(S.gn!=='task'){ var dl=dv.slice().sort(function(a,b){ return (n0(a.pri)||2)-(n0(b.pri)||2)||String(a.s||'9').localeCompare(String(b.s||'9')); }); if(dl.length){ g.push({grp:1,t:'🧪 개발품',n:dl.length}); dl.forEach(function(d){ g.push({o:d}); }); } }
   return g;
@@ -69884,7 +69887,7 @@ function closeMd(){ var m=$('#bizV1915 .md'); if(m)m.remove(); S.md=null; S.lEd=
 function openMd(title,body,o,isNew){
   closeMd(); var r=shell(), m=D.createElement('div'); m.className='md'; m.setAttribute('data-nodrag','1');
   m.innerHTML='<div class="mbox"><div class="mh"><b>'+esc(title)+'</b><span class="sp"></span>'+(o&&o.by&&!isNew?'<span class="mu" style="font-size:11.5px">최종 수정 '+esc(o.by)+' · '+esc(ymdhm(o.at))+'</span>':'')+'<button type="button" class="x" data-act="mclose">✕</button></div><div class="mc">'+body+'</div>'
-    +'<div class="mf">'+(!isNew?'<button type="button" class="btn dg" data-act="mdel">삭제</button>':'')+(!isNew&&o&&o.k==='task'?'<button type="button" class="btn" data-act="mhid" title="이 과제를 목록·간트·일정표·칸반에서 숨김(위 «숨긴 항목» 버튼에서 다시 봄)">'+(o.hid?'👁 다시 보이기':'🙈 숨기기')+'</button>':'')+(!isNew&&o&&o.k==='goal'?'<button type="button" class="btn" data-act="mhold">'+(o.hold?'▶ 보류 해제':'⏸ 보류')+'</button><button type="button" class="btn" data-act="mhid" title="이 목표와 과제를 목록·간트·일정표에서 숨김(위 «숨긴 목표» 버튼에서 다시 봄)">'+(o.hid?'👁 다시 보이기':'🙈 숨기기')+'</button>':'')+'<span class="sp"></span><button type="button" class="btn" data-act="mclose">취소</button><button type="button" class="btn pri" data-act="msave">저장</button></div></div>';
+    +'<div class="mf">'+(!isNew?'<button type="button" class="btn dg" data-act="mdel">삭제</button>':'')+(!isNew&&o&&o.k==='task'?'<button type="button" class="btn" data-act="mholdt">'+(o.st==='hold'?'▶ 보류 해제':'⏸ 보류')+'</button>':'')+(!isNew&&o&&o.k==='task'?'<button type="button" class="btn" data-act="mhid" title="이 과제를 목록·간트·일정표·칸반에서 숨김(위 «숨긴 항목» 버튼에서 다시 봄)">'+(o.hid?'👁 다시 보이기':'🙈 숨기기')+'</button>':'')+(!isNew&&o&&o.k==='goal'?'<button type="button" class="btn" data-act="mhold">'+(o.hold?'▶ 보류 해제':'⏸ 보류')+'</button><button type="button" class="btn" data-act="mhid" title="이 목표와 과제를 목록·간트·일정표에서 숨김(위 «숨긴 목표» 버튼에서 다시 봄)">'+(o.hid?'👁 다시 보이기':'🙈 숨기기')+'</button>':'')+'<span class="sp"></span><button type="button" class="btn" data-act="mclose">취소</button><button type="button" class="btn pri" data-act="msave">저장</button></div></div>';
   r.appendChild(m); S.md={o:o,isNew:isNew};
   m.addEventListener('mousedown',function(e){ if(e.target===m)m._dn=1; else m._dn=0; }); m.addEventListener('click',function(e){ if(e.target===m&&m._dn)mCloseAsk(); });
   m.addEventListener('keydown',function(e){ if(e.target.closest&&e.target.closest('.lr.led')){ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); logEdSave(); } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); S.lEd=null; if(S.md)logRe(S.md.o); } return; }
@@ -69985,6 +69988,7 @@ function onClick(e){
     if(ac==='pull'){ pull(true); return; }
     if(ac==='mclose'){ mCloseAsk(); return; }
     if(ac==='msave'){ mSave(); return; }
+    if(ac==='mholdt'){ var ot=S.md&&S.md.o; if(!ot)return; readForm(); if(!ot.t){ toast('과제명 입력'); return; } if(ot.st==='hold'){ ot.st=ot.stPrev&&ot.stPrev!=='hold'?ot.stPrev:'todo'; ot.holdAt=''; } else { ot.stPrev=ot.st||'todo'; ot.st='hold'; ot.holdAt=ymd(today()); } put(ot,'추진과제 '+(ot.st==='hold'?'보류':'보류 해제')+' · '+ot.t); closeMd(); toast(ot.st==='hold'?'보류함 · 영업추진목표 위 «⏸ 보류» 버튼에서 다시 봄':'보류 해제'); render._lastH=''; render(); return; }
     if(ac==='mhid'){ var oz=S.md&&S.md.o; if(!oz)return; readForm(); if(!oz.t){ toast('이름 입력'); return; } oz.hid=oz.hid?0:1; put(oz,(KN[oz.k]||'')+' '+(oz.hid?'숨김':'다시 보이기')+' · '+oz.t); closeMd(); toast(oz.hid?'숨김 · 영업추진목표 위 «숨긴 항목» 버튼에서 다시 봄':'다시 보이기'); render._lastH=''; render(); return; }
     if(ac==='ghid'){ S.gHid=!S.gHid; render._lastH=''; render(); return; }
     if(ac==='mhold'){ var oh=S.md&&S.md.o; if(!oh)return; readForm(); if(!oh.t){ toast('목표명 입력'); return; } oh.hold=oh.hold?0:1; oh.holdAt=oh.hold?ymd(today()):''; put(oh,'추진목표 '+(oh.hold?'보류':'보류 해제')+' · '+oh.t); closeMd(); toast(oh.hold?'보류함 · «⏸ 보류 목표»에서 다시 봄':'보류 해제'); render._lastH=''; render(); return; }
@@ -70012,8 +70016,9 @@ function onClick(e){
   if((a=t.closest('[data-logdel]'))){ var o3=S.md&&S.md.o; if(!o3)return; readForm(); var dl=o3.log[+a.getAttribute('data-logdel')]; if(dl){ o3.logDel=(o3.logDel||[]).concat([lkey(dl)]); o3.log.splice(+a.getAttribute('data-logdel'),1); logNow(o3,'이력 삭제'); } var L2=$('#bzLog'); if(L2){ var tmp2=D.createElement('div'); tmp2.innerHTML=logBox(o3); L2.parentNode.replaceWith(tmp2.firstChild); } return; }
   if((a=t.closest('[data-stg]'))){ var o4=S.md&&S.md.o; if(!o4)return; readForm(); var v=a.getAttribute('data-stg'); if(v==='hold'){ o4.hold=o4.hold?0:1; } else { o4.hold=0; setStage(o4,+v); var pv=$('#bizV1915 .md [data-f="p"]'); if(pv){ pv.value=o4.p; $('#bzPv').textContent=Math.round(o4.p)+'%'; } var ddf=$('#bizV1915 .md [data-f="dd"]'); if(ddf)ddf.value=o4.dd||''; if(+v!==+o4.stage){} var lb=$('#bzLog'); if(lb){ var tm=D.createElement('div'); tm.innerHTML=logBox(o4); lb.parentNode.replaceWith(tm.firstChild); } }
     $$('#bizV1915 .md [data-stg]').forEach(function(b){ var k=b.getAttribute('data-stg'); b.classList.toggle('on',k==='hold'?!!o4.hold:(!o4.hold&&+k===+o4.stage)); }); return; }
+  if((a=t.closest('[data-unholdt]'))){ e.stopPropagation(); var ut=get(a.getAttribute('data-unholdt')); if(ut){ ut.st=ut.stPrev&&ut.stPrev!=='hold'?ut.stPrev:'todo'; ut.holdAt=''; put(ut,'추진과제 보류 해제 · '+ut.t); toast('보류 해제 · '+ut.t); if(!goalsHeld().length&&!tasksHeld().length)S.gh=false; render._lastH=''; render(); } return; }
   if((a=t.closest('[data-unhid]'))){ e.stopPropagation(); var uz=get(a.getAttribute('data-unhid')); if(uz){ uz.hid=0; put(uz,(KN[uz.k]||'')+' 다시 보이기 · '+uz.t); toast('다시 보이기 · '+uz.t); if(!goalsHid().length&&!tasksHid().length)S.gHL=false; render._lastH=''; render(); } return; }
-  if((a=t.closest('[data-unhold]'))){ e.stopPropagation(); var ug=get(a.getAttribute('data-unhold')); if(ug){ ug.hold=0; ug.holdAt=''; put(ug,'추진목표 보류 해제 · '+ug.t); toast('보류 해제 · '+ug.t); if(!goalsHeld().length)S.gh=false; render(); } return; }
+  if((a=t.closest('[data-unhold]'))){ e.stopPropagation(); var ug=get(a.getAttribute('data-unhold')); if(ug){ ug.hold=0; ug.holdAt=''; put(ug,'추진목표 보류 해제 · '+ug.t); toast('보류 해제 · '+ug.t); if(!goalsHeld().length&&!tasksHeld().length)S.gh=false; render(); } return; }
   if((a=t.closest('[data-tdone]'))){ var tk=get(a.getAttribute('data-tdone')); if(tk){ var dn=tk.st!=='done'; tk.st=dn?'done':'doing'; if(dn)tk.p=100; put(tk,'추진과제 '+(dn?'완료':'다시 진행')+' · '+tk.t); render(); } return; }
   if((a=t.closest('[data-new]'))){ e.stopPropagation(); var k=a.getAttribute('data-new'); openNew(k,{gid:a.getAttribute('data-gid')||'',stage:a.getAttribute('data-stage'),st:a.getAttribute('data-st')||''}); return; }
   if((a=t.closest('[data-edit]'))){ if(GD)return; openEdit(a.getAttribute('data-edit')); return; }
