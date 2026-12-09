@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1979';
+<script>window.APP_BUILD='v1980';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -51269,6 +51269,20 @@ function edOpenV1596(key,anchor,ext){ edCloseV1596(); var o=null; if(ext)o={g:ex
   d.addEventListener('keydown',function(e){ if(e.key==='Enter'&&e.target.tagName==='INPUT'){ e.preventDefault(); save(false); } else if(e.key==='Escape'&&!PG){ e.preventDefault(); e.stopPropagation(); edCloseV1596(); } });
   /* v1932 : 목록 품명규격 바로 고치기 — 줄에 마우스 올리면 보이는 ✎ → 그 자리 입력칸, Enter 저장(그 규격만 새 이름으로, 같은 이름 있으면 합쳐짐) · Esc 취소 */
   var rnBox=null, rnClose=function(){ if(rnBox){ var b0=rnBox; rnBox=null; b0.remove(); } };
+  /* v1980 [사용자 요청 «비고란에 현재 제품의 비고 내용을 취합해서 패턴에 가장 맞는 예시»] :
+     원본 비고(x.raw) 에서 [길이]·현장명(숫자 없는 낱말) 빼고 비고 조각만 → 숫자를 0 으로 바꾼 모양(하000·상0000/좌00)별로 셈 → 많은 순, 모양마다 가장 많이 쓴 실제 값 */
+  var bgPatV1980=function(raws){ var OPT=/^(오타|끝쓰라|끝스라|키타공|오타공|가스홀|도장홀|국산오|국산|용접|옆타공|센터|리벳홀?|레이저|중간보강|세로보강|타공|무타|겸용)/;
+    var pm=new Map(), tot=0;
+    (raws||[]).forEach(function(rw){ var t=String(rw||'').replace(/\s+/g,' ').trim(); if(!t)return; t=t.replace(/^\[[^\]]*\]\s*/,''); if(!t||/^\d+(\.\d+)?\s*[x×*]\s*\d/i.test(t))return;
+      var tk=[]; t.split(/[\/,·]|\s+/).forEach(function(p){ p=p.trim(); if(!p)return; var bs=p.replace(/\(.*$/,'');
+        if(/^(상|하|좌|우)\d/.test(p)||OPT.test(bs)||(/\d/.test(bs)&&/[가-힣A-Za-z]/.test(bs)&&!/[가-힣]{3,}/.test(bs)))tk.push(p); });   /* 현장명(준우(마포)·거윤(미아역))·숫자만은 뺌 */
+      tk=tk.slice(0,4); if(!tk.length)return;
+      var ex=tk.join('/'), sg=ex.replace(/\d/g,'0'); tot++;
+      var o=pm.get(sg); if(!o)pm.set(sg,o={sg:sg,n:0,ex:new Map()}); o.n++; o.ex.set(ex,(o.ex.get(ex)||0)+1); });
+    var A=Array.from(pm.values()).sort(function(a,b){ return b.n-a.n||a.sg.length-b.sg.length; });
+    A.forEach(function(o){ var bx='',bn=-1; o.ex.forEach(function(v,k){ if(v>bn){ bn=v; bx=k; } }); o.top=bx; o.topN=bn; });
+    return {list:A,tot:tot}; };
+  window.bgPatV1980=bgPatV1980;
   var rnOpen=function(btn){ var src=btn.getAttribute('data-std'); if(!src)return; var bb=btn.querySelector('b'); if(!bb)return; rnClose();
     var r=bb.getBoundingClientRect(), x0=null; L.concat(LC).forEach(function(y){ if(y.std===src&&!x0)x0=y; });
     /* v1976 [사용자 요청 «비고란도 수정 가능하게»] : 규격 · [길이] · 비고 두 칸으로 나눠 고침. 길이 표기(L1990·(길이 없음))는 그대로 둠 */
@@ -51279,8 +51293,11 @@ function edOpenV1596(key,anchor,ext){ edCloseV1596(); var o=null; if(ext)o={g:ex
       var i0=s0.indexOf(')'); if(i0<0){ var j0=s0.indexOf(' '); i0=j0<0?s0.length-1:j0-1; } rawB=nz(s0.slice(i0+1)); }
     else { var bm=nz(src).match(/^(.*?)\s*\[([^\]]*)\]\s*(.*)$/);   /* v1979 : 규격 글자 안에 [길이]·[2100] 이 그대로 저장된 것도 규격·비고로 나눔 */
       if(bm&&nz(bm[1])){ two=true; P0={a:nz(bm[1]),len:nz(bm[2]),b:nz(bm[3])}; mid='['+bm[2]+']'; rawB=P0.b; } }
+    var BP=two?(window.bgPatV1980||bgPatV1980)(x0&&x0.raw):{list:[],tot:0}, PH='비고 없음 (예: 끝쓰라/오타)';
+    if(BP.list.length){ PH='비고 없음 (예: '+BP.list.slice(0,2).map(function(o){ return o.top; }).join(' · ')+')'; }   /* v1980 : 이 제품 원본 비고에서 가장 많은 모양의 실제 값 */
+    var CH=BP.list.length?'<div class="bpV1980"><b>원본 비고 패턴</b>'+BP.list.filter(function(o,i){ return i<3||o.n>1; }).slice(0,6).map(function(o){ return '<button type="button" data-bp="'+E(o.top)+'" title="'+E('모양 '+o.sg+' · 원본 '+o.n+'건 ('+Math.round(o.n*100/BP.tot)+'%)\n누르면 비고 칸에 «'+o.top+'» 넣음')+'">'+(o.sg!==o.top?'<u>'+E(o.sg)+'</u> ':'')+E(o.top)+' <em>'+o.n+'</em></button>'; }).join('')+'</div>':'';
     var w=document.createElement('div'); w.className='rnBoxV1932'+(two?' twoV1976':'');
-    w.innerHTML=(two?'<i class="cpV1976">규격</i><input class="a" value="'+E(P0.a)+'" spellcheck="false" autocomplete="off" placeholder="규격"><span class="lnV1976'+(P0.len==='길이'?'':' v')+'">['+E(P0.len)+']</span><i class="cpV1976">비고</i><input class="b" value="'+E(P0.b||'')+'" spellcheck="false" autocomplete="off" placeholder="비고 없음 (예: 끝쓰라/오타)">':'<input value="'+E(src)+'" spellcheck="false" autocomplete="off">')+'<button type="button" data-rk="ok">저장</button><button type="button" data-rk="no">취소</button><span>Enter 저장 · Esc 취소'+(two?' · Tab 규격↔비고':'')+' · 같은 이름이 있으면 합쳐짐'+(two?' · 비고 여러 개는 «/» 로 구분':'')+'</span>';
+    w.innerHTML=(two?'<i class="cpV1976">규격</i><input class="a" value="'+E(P0.a)+'" spellcheck="false" autocomplete="off" placeholder="규격"><span class="lnV1976'+(P0.len==='길이'?'':' v')+'">['+E(P0.len)+']</span><i class="cpV1976">비고</i><input class="b" value="'+E(P0.b||'')+'" spellcheck="false" autocomplete="off" placeholder="'+E(PH)+'">':'<input value="'+E(src)+'" spellcheck="false" autocomplete="off">')+'<button type="button" data-rk="ok">저장</button><button type="button" data-rk="no">취소</button>'+CH+'<span>Enter 저장 · Esc 취소'+(two?' · Tab 규격↔비고':'')+' · 같은 이름이 있으면 합쳐짐'+(two?' · 비고 여러 개는 «/» 로 구분':'')+'</span>';
     w.style.left=Math.max(8,r.left-4)+'px'; w.style.top=(r.top-5)+'px'; w.style.width=Math.min(innerWidth-16,Math.max(two?740:420,Math.min(innerWidth-r.left-16,r.width+(two?300:190))))+'px'; document.body.appendChild(w); rnBox=w;
     if(r.left-4+w.offsetWidth>innerWidth-8)w.style.left=Math.max(8,innerWidth-8-w.offsetWidth)+'px';
     var ins=w.querySelectorAll('input'), inp=ins[0]; inp.focus(); inp.select();
@@ -51295,7 +51312,8 @@ function edOpenV1596(key,anchor,ext){ edCloseV1596(); var o=null; if(ext)o={g:ex
       rnClose(); SEL.clear(); SEL.add(src); si.value=nv; pcMan=true; pi.value=hit?(hit.pc||''):((x0&&x0.pc)||''); d.__rnV1932=(src===g.std||!PG)?nv:g.std; save(false); };
     Array.prototype.forEach.call(ins,function(el){ el.addEventListener('keydown',function(e){ e.stopPropagation(); if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); go(); } else if(e.key==='Escape'){ e.preventDefault(); rnClose(); } }); });
     w.addEventListener('mousedown',function(e){ if(e.target.closest('button'))e.preventDefault(); });
-    w.addEventListener('click',function(e){ var k=e.target.closest('[data-rk]'); if(!k)return; if(k.dataset.rk==='ok')go(); else rnClose(); });
+    w.addEventListener('click',function(e){ var bp=e.target.closest('[data-bp]'); if(bp&&ins[1]){ ins[1].value=bp.getAttribute('data-bp'); ins[1].focus(); ins[1].select(); return; }   /* v1980 */
+      var k=e.target.closest('[data-rk]'); if(!k)return; if(k.dataset.rk==='ok')go(); else rnClose(); });
     Array.prototype.forEach.call(ins,function(el){ el.addEventListener('blur',function(){ setTimeout(function(){ if(rnBox===w&&!w.contains(document.activeElement))rnClose(); },150); }); }); };
   d.addEventListener('click',function(e){ var rn=e.target&&e.target.closest&&e.target.closest('[data-rn]'); if(!rn)return; e.preventDefault(); e.stopPropagation(); var it=rn.closest('.pkI'); if(it)rnOpen(it); },true);
   d.querySelectorAll('.pkL').forEach(function(bx){ bx.addEventListener('scroll',rnClose,{passive:true}); });
@@ -56273,6 +56291,14 @@ window.addEventListener('click',function(){ setTimeout(place,0); setTimeout(plac
 setInterval(function(){ if(document.querySelector('.pcGrpV1977:not(.slV1978)'))place(); },500);
 })();
 </script>
+<style id="v1980-bp-css">
+.rnBoxV1932 .bpV1980{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:2px 2px 0}
+.rnBoxV1932 .bpV1980>b{font-size:11px;font-weight:700;color:#475569;margin-right:2px}
+.rnBoxV1932 .bpV1980 button{height:22px!important;padding:0 8px!important;border-radius:999px!important;border:1px solid #c7d2fe!important;background:#eef2ff!important;color:#1e1b4b!important;font-size:11.5px!important;font-weight:600!important;cursor:pointer}
+.rnBoxV1932 .bpV1980 button:hover{background:#e0e7ff!important;border-color:#6366f1!important}
+.rnBoxV1932 .bpV1980 button u{text-decoration:none;color:#6366f1;font-weight:700}
+.rnBoxV1932 .bpV1980 button em{font-style:normal;font-size:10.5px;color:#64748b;margin-left:2px}
+</style>
 </body>
 <style id="v949-goal-title-and-receipt-date">
 /* v949 · 목표설정은 제목 바로 오른쪽에 고정하고 선택 메뉴도 같은 줄에 표시 */
