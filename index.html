@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1953';
+<script>window.APP_BUILD='v1954';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -55832,6 +55832,10 @@ function buyOf(it,s){ var m=(it.buy||{})[s]; if(m&&m.v!==''&&m.v!=null)return {v
 function sumGroups(specs){ var m={}, o=[]; (specs||[]).forEach(function(s){ var x=/\(\s*([A-Za-z])(?=[\s)])/.exec(String(s)); if(!x)return; var k=x[1].toUpperCase(); if(!m[k]){ m[k]=[]; o.push(k); } m[k].push(s); }); o=o.filter(function(k){ return m[k].length>=2; }); if(o.length<2)return null; return o.map(function(k){ return {k:k,S:m[k]}; }); }
 function sumAll(SG){ return SG?[].concat.apply([],SG.map(function(g){ return g.S; })):[]; }
 function sumOf(a){ if(!a.length||!a.every(function(v){ return v>0; }))return null; return a.reduce(function(x,y){ return x+y; },0); }
+/* v1954 : 방향 규격(«(D 우상)» 등)은 D 우상·D 우하·D 좌상·D 좌하·F 우상·F 우하·F 좌상·F 좌하 순, 그 밖의 규격은 고른 순서 그대로 */
+function spKey(s){ var x=/^(.*?)\(\s*([A-Za-z]*)\s*(우|좌)\s*(상|하)\s*\)(.*)$/.exec(String(s)); return x?{a:x[1].trim(),g:x[2].toUpperCase(),h:x[3]==='우'?0:1,v:x[4]==='상'?0:1,r:x[5]}:null; }
+function spSort(a){ a=(a||[]).slice(); if(!a.some(spKey))return a; var ix={}; a.forEach(function(s,i){ ix[s]=i; });
+  return a.sort(function(p,q){ var x=spKey(p), y=spKey(q); if(!x||!y)return (x?0:1)-(y?0:1)||ix[p]-ix[q]; return x.a.localeCompare(y.a,'ko')||x.g.localeCompare(y.g)||x.h-y.h||x.v-y.v||x.r.localeCompare(y.r,'ko')||ix[p]-ix[q]; }); }
 function median(a){ if(!a.length)return 0; a=a.slice().sort(function(x,y){ return x-y; }); var m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2; }
 function gradeFor(i,n){ if(n<=1)return 'A'; return GR[Math.min(4,Math.floor(i*5/n))]; }
 function autoLevels(it){ var base=it.base||(it.specs||[])[0]; if(!base)return; var cs=custStats(it), ps=new Map();
@@ -55873,7 +55877,7 @@ function render(){ var o=ov(), it=curItem(), L=items(); var sc=o.scrollTop;
     +(it?'<button type="button" class="hwB" data-a="xls">엑셀</button><button type="button" class="hwB" data-a="prt">인쇄</button>':'')+'</div>';
   if(!it){ o.innerHTML='<div class="hwIn">'+bar+'<div class="empty"><b>하드웨어를 추가하세요</b>스텐경첩·피봇힌지·2단경첩처럼 단가를 등급으로 관리할 하드웨어를 만들고, 들어가는 품명과 볼 규격을 고르면<br>업체별 판매단가·단가 등급표·마진율을 자동으로 정리함<div class="sg">'+['스텐경첩','피봇힌지','2단경첩'].map(function(n){ return '<button type="button" class="hwB add" data-a="add" data-n="'+n+'">＋ '+n+'</button>'; }).join('')+'</div></div></div>'; return; }
   try{ localStorage.setItem('hwSelV1944',it.id); }catch(_e){}
-  var base=it.base||(it.specs||[])[0]||'', specs=(it.specs||[]).slice(), cs=custStats(it), lv=it.levels||[], SG=sumGroups(specs), SGL=SG?SG.map(function(g){ return {lab:g.k+' 합계',S:g.S}; }).concat([{lab:SG.map(function(g){ return g.k; }).join('/')+' 합계',S:sumAll(SG),all:1}]):[];
+  var base=it.base||(it.specs||[])[0]||'', specs=spSort(it.specs), cs=custStats(it), lv=it.levels||[], SG=sumGroups(specs), SGL=SG?SG.map(function(g){ return {lab:g.k+' 합계',S:g.S}; }).concat([{lab:SG.map(function(g){ return g.k; }).join('/')+' 합계',S:sumAll(SG),all:1}]):[];
   var by={}; lv.forEach(function(l){ by[l.id]=[]; }); var noL=[];
   cs.forEach(function(c){ c.lv=levelOf(it,c); if(c.lv)by[c.lv.l.id].push(c); else noL.push(c); });
   var tq=0, ta=0, tn=0; cs.forEach(function(c){ tq+=c.q; ta+=c.a; tn+=c.n; }); var bb=buyOf(it,base), bp=null; var bps=cs.map(function(c){ return c.s[base]&&c.s[base].p; }).filter(Boolean); var avgp=bps.length?bps.reduce(function(a,b){ return a+b; },0)/bps.length:0;
@@ -55968,7 +55972,7 @@ function dlg(it,preset){ var old=document.getElementById('hwDlgV1944'); if(old)o
   w.addEventListener('keydown',function(e){ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); w.remove(); } },true);
   w.addEventListener('click',function(e){ var b=e.target.closest('[data-d]'); if(!b||b.tagName!=='BUTTON')return; if(b.dataset.d==='x'){ w.remove(); return; }
     var nm=D.name.trim(); if(!nm){ T('하드웨어 이름을 넣으세요'); return; } if(!D.names.size){ T('품명을 하나 이상 고르세요'); return; }
-    var SL=specList(Array.from(D.names)), sps=SL.filter(function(x){ return D.specs.has(x.s); }).map(function(x){ return x.s; }); if(!sps.length){ T('규격을 하나 이상 고르세요'); return; }
+    var SL=specList(Array.from(D.names)), sps=spSort(SL.filter(function(x){ return D.specs.has(x.s); }).map(function(x){ return x.s; })); if(!sps.length){ T('규격을 하나 이상 고르세요'); return; }
     var base=D.base&&sps.indexOf(D.base)>=0?D.base:sps[0];
     var x=it?JSON.parse(JSON.stringify(it)):{id:'h'+Date.now().toString(36),ord:items().length+1,levels:[],buy:{},cg:{}};
     var baseCh=x.base!==base; x.name=nm; x.names=Array.from(D.names); x.specs=sps; x.base=base; RC={k:'',v:null};
@@ -56012,7 +56016,7 @@ document.addEventListener('keydown',function(e){ var t=e.target, o=document.getE
 document.addEventListener('input',function(e){ var t=e.target, o=document.getElementById('hwOvV1944'); if(!o||!o.contains(t))return; if(t.dataset.a==='gq'){ UI.gq=t.value; gqApply(o,true); return; } if(t.dataset.a!=='q')return; UI.q=t.value; UI.qf=true; clearTimeout(UI.qt); UI.qt=setTimeout(render,150); },true);
 document.addEventListener('keydown',function(e){ var t=e.target, o=document.getElementById('hwOvV1944'); if(!o||!o.contains(t)||t.tagName!=='INPUT')return; e.stopPropagation(); if(e.key==='Enter'&&(t.dataset.lp||t.dataset.buy!=null)){ e.preventDefault(); t.blur(); } },true);
 /* ── 공유 : 엑셀·인쇄 ── */
-function sheetAoa(it){ var base=it.base, specs=it.specs||[], cs=custStats(it), lv=it.levels||[], by={}; lv.forEach(function(l){ by[l.id]=[]; }); cs.forEach(function(c){ c.lv=levelOf(it,c); if(c.lv)by[c.lv.l.id].push(c); });
+function sheetAoa(it){ var base=it.base, specs=spSort(it.specs), cs=custStats(it), lv=it.levels||[], by={}; lv.forEach(function(l){ by[l.id]=[]; }); cs.forEach(function(c){ c.lv=levelOf(it,c); if(c.lv)by[c.lv.l.id].push(c); });
   var bb=buyOf(it,base), A=[[it.name+' 단가 등급표','','기준 규격 : '+base,'','',rngLabel()+' 출고 기준 · '+fd(Date.now())],[]];
   A.push(['구분','매입가'].concat(lv.map(function(l){ return (l.g==='기타'?'기타':l.g+'등급')+(l.std?' (기본)':''); })));
   A.push(['마진율',''].concat(lv.map(function(l){ return pctTxt(pct(+l.p[base],bb.v)); })));
