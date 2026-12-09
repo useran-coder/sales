@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1983';
+<script>window.APP_BUILD='v1984';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -69148,6 +69148,21 @@ html.bizOnlyV1915 body>header,html.bizOnlyV1915 body>.wrap{display:none!importan
 #bizV1915 .hbtn.hz{border-color:#cbd5e1;background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#475569;box-shadow:0 1px 2px rgba(15,23,42,.12);margin-left:6px}
 #bizV1915 .hbtn.hz:hover{border-color:#64748b;box-shadow:0 4px 10px rgba(15,23,42,.15)}
 #bizV1915 .hbtn.hz.on{background:#475569;border-color:#475569;color:#fff}
+#bizV1915 .lgb[data-logpop]{cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+#bizV1915 .lgb.cm[data-logpop]:hover{background:#2563eb;color:#fff;box-shadow:0 2px 6px rgba(37,99,235,.3)}
+#bizV1915 .lgb.is[data-logpop]:hover{background:#dc2626;color:#fff;box-shadow:0 2px 6px rgba(220,38,38,.3)}
+#bizV1915 .lpop{width:440px;max-height:min(460px,80vh)}
+#bizV1915 .lpop .lph{font-size:12px;font-weight:700;color:var(--mut)}
+#bizV1915 .lpop .lpl{overflow:auto;min-height:0;flex:1}
+#bizV1915 .lpop .lr{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px dashed var(--line2);font-size:12.5px}
+#bizV1915 .lpop .lr:last-child{border-bottom:0}
+#bizV1915 .lpop .lr .d{flex:0 0 auto;color:var(--mut);font-size:12px}
+#bizV1915 .lpop .lr .x{flex:1;min-width:0}
+#bizV1915 .lpop .lr .by{flex:0 0 auto;color:var(--mut2);font-size:11px}
+#bizV1915 .lpop .lr.is .x{color:#b91c1c;font-weight:600}
+#bizV1915 .lpop .lr.ok .x{color:#94a3b8;text-decoration:line-through}
+#bizV1915 .lpop .gpf{display:flex;align-items:center}
+#bizV1915 .lpop .gpf .sp{flex:1}
 </style>
 <script id="v1915-biz">
 /* v1915 : 영업추진 관리(영업본부장) 전용 화면 (https://useran-coder.github.io/sales/biz.html · 비상 주소 /sales/?biz=1)
@@ -69645,7 +69660,14 @@ function goalCard(g,i,m,q,tAll,held,xy){ var h='';
 }
 function lty(l){ return l.ty||(/^단계 변경/.test(l.x||'')?'sys':'note'); }
 function logCnt(o){ var r={iss:0,ok:0,cm:0}; (o.log||[]).forEach(function(l){ var t=lty(l); if(t==='issue'){ if(l.ok)r.ok++; else r.iss++; } else if(t==='note')r.cm++; }); return r; }
-function logBadge(o){ var c=logCnt(o); return (c.iss?'<span class="lgb is" title="미해결 이슈 '+c.iss+'건">⚠ '+c.iss+'</span>':'')+(c.cm?'<span class="lgb cm" title="코멘트 '+c.cm+'건">💬 '+c.cm+'</span>':''); }
+function logBadge(o){ var c=logCnt(o); return (c.iss?'<span class="lgb is" data-logpop="'+o.id+'" title="미해결 이슈 '+c.iss+'건 · 눌러서 추진 이력 보기">⚠ '+c.iss+'</span>':'')+(c.cm?'<span class="lgb cm" data-logpop="'+o.id+'" title="코멘트 '+c.cm+'건 · 눌러서 추진 이력 보기">💬 '+c.cm+'</span>':''); }
+function lpClose(){ var g=$('#bzLp'); if(g)g.remove(); }
+D.addEventListener('keydown',function(e){ if(e.key==='Escape'&&$('#bzLp')){ lpClose(); e.stopPropagation(); } },true);
+function lpOpen(id,el){ var o=get(id); if(!o)return; lpClose(); var L=(o.log||[]).filter(function(l){ return lty(l)!=='sys'; }).slice().sort(function(a,b){ return String(b.d||'').localeCompare(String(a.d||'')); });
+  var g=D.createElement('div'); g.id='bzLp'; g.className='gpop lpop'; g.setAttribute('data-nodrag','1');
+  g.innerHTML='<div class="gph"><b>'+esc(o.t)+'</b><button type="button" class="x" data-lpx="1" title="닫기">✕</button></div><div class="lph">추진 이력 '+L.length+'건</div><div class="lpl">'+(L.map(function(l){ var t3=lty(l); return '<div class="lr'+(t3==='issue'?(l.ok?' ok':' is'):'')+'">'+logIco(l)+'<span class="d num">'+esc(l.d||'')+'</span><span class="x">'+esc(l.x||'')+'</span><span class="by">'+esc(l.by||'')+(l.edAt?' · 수정':'')+'</span></div>'; }).join('')||'<div class="empty">이력 없음</div>')+'</div><div class="gpf"><span class="sp"></span><button type="button" class="btn sm" data-lpe="'+o.id+'">✎ 편집 창 열기</button></div>';
+  shell().appendChild(g); var r=el.getBoundingClientRect(), W2=W.innerWidth, H2=W.innerHeight, gw=g.offsetWidth, gh=g.offsetHeight;
+  var x=Math.min(r.left,W2-gw-8), y=r.bottom+6; if(y+gh>H2-8)y=Math.max(8,r.top-gh-6); g.style.left=Math.max(8,x)+'px'; g.style.top=y+'px'; }
 function logIco(l){ var t=lty(l); return t==='issue'?(l.ok?'<span class="lgi ok" title="해결된 이슈">✓</span>':'<span class="lgi is" title="이슈">!</span>'):t==='sys'?'<span class="lgi sy">↻</span>':'<span class="lgi cm" title="코멘트">…</span>'; }
 function lTyNow(){ var b=$('#bizV1915 .md .lty .on'); return b?b.getAttribute('data-lty'):'note'; }
 function gpClose(){ var g=$('#bzGp'); if(g)g.remove(); }
@@ -69937,6 +69959,10 @@ function mSave(){ var o=readForm(); if(!o)return; if(!o.t){ toast('이름을 입
 /* ── 이벤트 ── */
 function onClick(e){
   var t=e.target, a;
+  if((a=t.closest('[data-logpop]'))){ e.stopPropagation(); e.preventDefault(); if($('#bzLp')&&$('#bzLp')._id===a.getAttribute('data-logpop')){ lpClose(); return; } lpOpen(a.getAttribute('data-logpop'),a); var lp=$('#bzLp'); if(lp)lp._id=a.getAttribute('data-logpop'); return; }
+  if((a=t.closest('[data-lpx]'))){ lpClose(); return; }
+  if((a=t.closest('[data-lpe]'))){ var le=a.getAttribute('data-lpe'); lpClose(); openEdit(le); return; }
+  if($('#bzLp')&&!t.closest('#bzLp'))lpClose();
   if((a=t.closest('[data-kq]'))){ var kk=a.getAttribute('data-kq'); S.kq=S.kq===kk?'':kk; render._lastH=''; render(); return; }
   if((a=t.closest('[data-tab]'))){ go(a.getAttribute('data-tab')); return; }
   if((a=t.closest('[data-goy]'))){ e.stopPropagation(); S.y=+a.getAttribute('data-goy'); S.calY=0; keepUi(); M=null; render(); return; }
