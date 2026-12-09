@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1961';
+<script>window.APP_BUILD='v1962';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -55809,7 +55809,7 @@ function specList(names){ var ns=new Set(names||[]), m=new Map(), c0=cut(); C().
 function sp(r){ return String(r.spec||'').trim()||'(규격 없음)'; }
 /* 업체별 집계 : 규격마다 최근 단가·이전 단가·그 단가 시작일, 기간 수량·금액, 마지막 출고 */
 function custStats(it){ var R=rowsOf(it), c0=cut(), M=new Map(), specs=new Set(it.specs||[]);
-  R.forEach(function(r){ var c=cn(r.cust); if(!c)return; var o=M.get(c); if(!o){ o={c:c,last:0,q:0,a:0,n:0,s:{},rows:[]}; M.set(c,o); } var t=tOf(r); o.rows.push(r); if(t>o.last)o.last=t; if(t>=c0){ o.q+=(+r.qty||0); o.a+=(+r.supply||0); o.n++; }
+  R.forEach(function(r){ var c=cn(r.cust); if(!c)return; if(!specs.has(sp(r)))return; /* v1962 : 표에 넣은 규격 출고만 (같은 품명 다른 규격 업체 빼기) */ var o=M.get(c); if(!o){ o={c:c,last:0,q:0,a:0,n:0,s:{},rows:[]}; M.set(c,o); } var t=tOf(r); o.rows.push(r); if(t>o.last)o.last=t; if(t>=c0){ o.q+=(+r.qty||0); o.a+=(+r.supply||0); o.n++; }
     var s=sp(r); if(!specs.has(s))return; var p=pr(r); if(!(p>0)||!((+r.qty||0)>0))return; (o.s[s]=o.s[s]||[]).push({t:t,p:p}); });
   var out=[]; M.forEach(function(o){ if(c0&&o.last<c0)return; Object.keys(o.s).forEach(function(s){ var L=o.s[s].sort(function(a,b){ return b.t-a.t; }), p=L[0].p, since=L[0].t, prev=null; for(var i=1;i<L.length;i++){ if(L[i].p===p)since=L[i].t; else { prev=L[i].p; break; } } o.s[s]={p:p,t:L[0].t,since:since,prev:prev}; }); out.push(o); });
   return out; }
@@ -56039,7 +56039,7 @@ document.addEventListener('click',function(e){ var t=e.target; if(!t||!t.closest
   var sk=t.closest('th[data-sk]'); if(sk){ var kk=sk.dataset.sk; if(UI.sk===kk)UI.sd=-UI.sd; else { UI.sk=kk; UI.sd=(kk==='q'||kk==='a'||kk==='t'||kk==='m')?-1:1; } render(); return; }
   var cu=t.closest('[data-cu]'); if(cu&&it&&window.shpRowsPopV1927){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); var c=cu.dataset.cu, rr=custStatsRows(it,c); window.shpRowsPopV1927(it.name+' · '+c,rr,cu,c); var pw=document.getElementById('shpPopV1663'); if(pw)pw.classList.add('rawOnV1683'); return; }
 },true);
-function custStatsRows(it,c){ return rowsOf(it).filter(function(r){ return cn(r.cust)===c; }); }
+function custStatsRows(it,c){ var ss=new Set(it.specs||[]); return rowsOf(it).filter(function(r){ return cn(r.cust)===c&&ss.has(sp(r)); }); }
 document.addEventListener('change',function(e){ var t=e.target, o=document.getElementById('hwOvV1944'); if(!o||!o.contains(t))return; var it=curItem();
   if(t.dataset.a==='rng'){ try{ localStorage.setItem('hwRangeV1944',t.value); }catch(_e){} render(); return; }
   if(!it)return; var x=JSON.parse(JSON.stringify(it));
