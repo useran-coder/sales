@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1954';
+<script>window.APP_BUILD='v1955';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -68906,6 +68906,9 @@ html.bizOnlyV1915 body>header,html.bizOnlyV1915 body>.wrap{display:none!importan
 #bizV1915 .bzbar .btn.on{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
 #bizV1915 .glt::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#2563eb;margin-right:5px;vertical-align:1px}
 #bizV1915 .glt.is::before{background:#dc2626} #bizV1915 .glt.ok::before{background:#94a3b8}
+#bizV1915 .calHid{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+#bizV1915 .calHid .ls{margin-top:6px} #bizV1915 .calHid .li{opacity:.75}
+#bizV1915 .calHid .calt{margin-left:auto}
 </style>
 <script id="v1915-biz">
 /* v1915 : 영업추진 관리(영업본부장) 전용 화면 (https://useran-coder.github.io/sales/biz.html · 비상 주소 /sales/?biz=1)
@@ -69521,25 +69524,27 @@ function calMain(Y,Mo,ms,me2,ev){
   var rows=[];
   ev.filter(function(e){ return e.d&&e.d<=me2&&(e.d2||e.d)>=ms; }).forEach(function(e){ rows.push({o:e,a:e.d,b:e.d2||e.d,ev:1}); });
   calTasks().concat(devAll()).forEach(function(o){ if(o.k==='dev'&&o.hold)return; if(o.k==='task'&&o.st==='hold')return; var a=String(o.s||o.e||'').slice(0,10), b=String(o.e||o.s||'').slice(0,10); if(!a)return; if(b<a){ var x=a; a=b; b=x; } if(a<=me2&&b>=ms)rows.push({o:o,a:a,b:b}); });
+  var hidR=rows.filter(function(r){ return !r.ev&&r.o.cal===0; }); rows=rows.filter(function(r){ return r.ev||r.o.cal!==0; });
   rows.sort(function(x,y){ var lx=x.ev?0:late(x.o)?1:0, ly=y.ev?0:late(y.o)?1:0; return ly-lx||x.a.localeCompare(y.a)||x.b.localeCompare(y.b); });
   var nT=0,nD=0,nE=0,nL=0; rows.forEach(function(r){ if(r.ev)nE++; else if(r.o.k==='dev')nD++; else nT++; if(!r.ev&&late(r.o))nL++; });
   var h='<div class="card cmain"><h3>'+(Mo+1)+'월 주요 내용 <small>일정 '+nE+' · 과제 '+nT+' · 개발품 '+nD+(nL?' · <span class="dn">지연 '+nL+'</span>':'')+'</small></h3>';
-  if(!rows.length)return h+'<div class="empty">이 달 일정·과제·개발품 없음</div></div>';
+  var hidH=hidR.length?'<div class="calHid"><button type="button" class="btn sm" data-act="calhid">'+(S.calHidOpen?'▾':'▸')+' 달력에서 숨긴 항목 '+hidR.length+'건</button>'+(S.calHidOpen?'<div class="ls">'+hidR.map(function(r){ var o=r.o; return '<div class="li" data-edit="'+o.id+'"><span class="d num">'+md(r.a)+(r.b!==r.a?'~'+md(r.b):'')+'</span><span class="x">'+(o.k==='dev'?'🧪 ':'✅ ')+esc(o.t)+'</span><button type="button" class="calt" data-calt="'+o.id+'" title="눌러서 달력에 다시 표시">숨김 → 📅 표시</button></div>'; }).join('')+'</div>':'')+'</div>':'';
+  if(!rows.length)return h+'<div class="empty">이 달 일정·과제·개발품 없음</div>'+hidH+'</div>';
   h+='<div class="tw"><table class="t wide"><thead><tr><th style="width:86px">구분</th><th>내용</th><th style="width:90px">담당</th><th style="width:110px">기간</th><th style="width:80px">상태</th><th style="width:130px">진척</th><th style="width:80px">남은 날</th><th style="width:64px;text-align:center" title="달력에 기간 막대 표시">달력</th></tr></thead><tbody>';
   rows.forEach(function(r){ var o=r.o, bd, sub='', st='', pr='', dd='';
     if(r.ev){ bd='<span class="bd" style="background:'+ecol(o.typ)+';color:#fff">'+esc(o.typ||'일정')+'</span>'; sub=[o.tm,o.place].filter(Boolean).join(' · '); var n=dDays(r.b); dd=n==null?'':n<0?'<span class="mu">지남</span>':n===0?'<span class="dd wn">오늘</span>':'<span class="mu">D-'+n+'</span>'; }
     else if(o.k==='dev'){ var si=Math.max(0,Math.min(5,+o.stage||0)), dn=si>=5; bd='<span class="bd vi">🧪 개발품</span>'; sub=[o.cust,o.cat].filter(Boolean).join(' · '); st='<span class="bd" style="background:'+STC[si]+'1a;color:'+STC[si]+'">'+STG[si]+'</span>'; pr=prog(dn?100:o.p,STC[si]); dd=ddTxt(o.e,dn); }
     else { var ts=tstOf(o.st), dn2=o.st==='done', g=get(o.gid); bd='<span class="bd ac">✅ 과제</span>'; sub=g?('🎯 '+(+g.y!==+S.y?'['+g.y+'] ':'')+g.t):''; st='<span class="bd" style="background:'+ts[2]+'1a;color:'+ts[2]+'">'+ts[1]+'</span>'; pr=prog(dn2?100:o.p,ts[2]); dd=ddTxt(o.e,dn2); }
     h+='<tr data-edit="'+o.id+'" style="cursor:pointer"><td>'+bd+'</td><td><b style="font-weight:600">'+esc(o.t)+'</b>'+(sub?'<div class="mu" style="font-size:11.5px">'+esc(sub)+'</div>':'')+'</td><td>'+esc(o.owner||o.who||'')+'</td><td class="num">'+md(r.a)+(r.b!==r.a?' ~ '+md(r.b):'')+'</td><td>'+st+'</td><td>'+pr+'</td><td>'+dd+'</td><td style="text-align:center">'+(r.ev?'':'<button type="button" class="calt'+(o.cal===0?'':' on')+'" data-calt="'+o.id+'" title="'+(o.cal===0?'달력에 숨김 · 눌러서 표시':'달력에 표시 중 · 눌러서 숨김')+'">'+(o.cal===0?'숨김':'📅 표시')+'</button>')+'</td></tr>'; });
-  return h+'</tbody></table></div></div>';
+  return h+'</tbody></table></div>'+hidH+'</div>';
 }
 function vCal(m){
   var t=today(); if(!S.calY){ S.calY=(+S.y===t.getFullYear())?t.getFullYear():+S.y; S.calM=(+S.y===t.getFullYear())?t.getMonth():0; }
-  var Y=S.calY, Mo=S.calM, f=new Date(Y,Mo,1), st=new Date(Y,Mo,1-f.getDay()), ev=all('ev'), dues=calTasks().concat(devAll()).filter(function(o){ return o.e; });
+  var Y=S.calY, Mo=S.calM, f=new Date(Y,Mo,1), st=new Date(Y,Mo,1-f.getDay()), ev=all('ev'), dues=calTasks().concat(devAll()).filter(function(o){ return o.e&&o.cal!==0; });
   var spans=S.calNoSp?[]:calTasks().concat(devAll()).filter(function(o){ if(!(o.s||o.e)||o.cal===0)return false; if(o.k==='dev')return !o.hold&&+o.stage<5; return o.st!=='done'&&o.st!=='hold'; }).map(function(o){ var a=String(o.s||o.e).slice(0,10), b=String(o.e||o.s).slice(0,10); if(b<a){ var x=a; a=b; b=x; } return {o:o,a:a,b:b}; })
     .sort(function(x,y){ return x.a.localeCompare(y.a)||x.b.localeCompare(y.b)||String(x.o.id).localeCompare(String(y.o.id)); });
   var spId={}; spans.forEach(function(x){ spId[x.o.id]=1; });
-  var calLogs={}, calLogL=[]; calTasks().concat(devAll()).forEach(function(o){ (o.log||[]).forEach(function(l){ if(!l.d||lty(l)==='sys')return; (calLogs[l.d]=calLogs[l.d]||[]).push({o:o,l:l}); calLogL.push({o:o,l:l}); }); });
+  var calLogs={}, calLogL=[]; calTasks().concat(devAll()).forEach(function(o){ if(o.cal===0)return; (o.log||[]).forEach(function(l){ if(!l.d||lty(l)==='sys')return; (calLogs[l.d]=calLogs[l.d]||[]).push({o:o,l:l}); calLogL.push({o:o,l:l}); }); });
   Object.keys(calLogs).forEach(function(d){ calLogs[d].sort(function(a,b){ var ia=lty(a.l)==='issue'&&!a.l.ok?0:1, ib=lty(b.l)==='issue'&&!b.l.ok?0:1; return ia-ib; }); });
   var h='<div class="bzbar"><button type="button" class="btn sm" data-cal="-1">◀</button><b style="font-size:16px;min-width:110px;text-align:center" class="num">'+Y+'년 '+(Mo+1)+'월</b><button type="button" class="btn sm" data-cal="1">▶</button><button type="button" class="btn sm" data-cal="0">이번 달</button>'
     +'<span class="sp"></span><div class="lgd">'+ETYP.map(function(e){ return '<span><i style="background:'+e[1]+'"></i>'+e[0]+'</span>'; }).join('')+'<span><i style="background:#dbeafe;border-left:3px solid #2563eb"></i>과제·개발품 기간</span><span><i style="background:#fff;border:1px solid #cbd5e1"></i>마감</span></div><button type="button" class="btn sm'+(S.calNoSp?'':' on')+'" data-act="calsp" title="달력의 과제·개발품 기간 막대 전체 켜기/끄기">'+(S.calNoSp?'▭ 기간 막대 꺼짐':'▬ 기간 막대 켜짐')+'</button><button type="button" class="btn pri sm" data-new="ev">＋ 일정</button></div>';
@@ -69611,7 +69616,7 @@ function edit(o,isNew){
     h='<div class="fm">'+fIn('t','과제명 *',o.t,'w3')+fSel('pri','우선순위',[[1,'상'],[2,'중'],[3,'하']],o.pri||2,'')
       +fSel('gid','추진목표',gs,o.gid,'w2','(목표 미지정)')+fSel('st','상태',TST.map(function(x){ return [x[0],x[1]]; }),o.st||'todo','')+fIn('owner','담당',o.owner,'','text','','bzPpl')
       +fIn('s','시작일',o.s,'','date')+fIn('e','마감일',o.e,'','date')+'<label class="w2">진척 <b class="num" id="bzPv">'+Math.round(n0(o.p))+'%</b><input data-f="p" type="range" min="0" max="100" step="5" value="'+Math.round(n0(o.p))+'"></label>'
-      +'<label class="w4 ckl"><input type="checkbox" data-fc="cal"'+(o.cal===0?'':' checked')+'> 📅 일정표 달력에 기간 막대 표시 <span class="mu">(끄면 달력에서 막대만 숨김 · 간트·목록·이슈 표시는 그대로)</span></label>'+fTx('memo','내용·메모',o.memo)+'</div>'+dl('bzPpl',ps)+logBox(o);
+      +'<label class="w4 ckl"><input type="checkbox" data-fc="cal"'+(o.cal===0?'':' checked')+'> 📅 일정표 달력에 표시 <span class="mu">(끄면 일정표 달력·마감·이슈·주요 내용에서 빠짐 · 간트·목표 목록은 그대로)</span></label>'+fTx('memo','내용·메모',o.memo)+'</div>'+dl('bzPpl',ps)+logBox(o);
     openMd(isNew?'추진과제 추가':'추진과제',h,o,isNew); return; }
   if(o.k==='dev'){
     var st=+o.stage||0;
@@ -69620,7 +69625,7 @@ function edit(o,isNew){
       +'<label class="w4">개발 단계<div class="stpick">'+STG.map(function(s,i){ return '<button type="button" data-stg="'+i+'" class="'+(!o.hold&&i===st?'on':'')+'">'+(i+1)+'. '+s+'</button>'; }).join('')+'<button type="button" data-stg="hold" class="'+(o.hold?'on':'')+'">보류</button></div></label>'
       +fIn('s','시작일',o.s,'','date')+fIn('e','목표 완료일',o.e,'','date')+fIn('dd','양산 전환일',o.dd,'','date')+fIn('amt','예상 연매출(원)',o.amt?cm(o.amt):'','')
       +'<label class="w2">진척 <b class="num" id="bzPv">'+Math.round(n0(o.p))+'%</b><input data-f="p" type="range" min="0" max="100" step="5" value="'+Math.round(n0(o.p))+'"></label>'
-      +fIn('spec','주요 사양·인증',o.spec,'w2','text','예) KS F 3109, 1시간 차열')+'<label class="w4 ckl"><input type="checkbox" data-fc="cal"'+(o.cal===0?'':' checked')+'> 📅 일정표 달력에 기간 막대 표시 <span class="mu">(끄면 달력에서 막대만 숨김 · 간트·목록·이슈 표시는 그대로)</span></label>'+fTx('memo','개발 배경·메모',o.memo)+'</div>'+dl('bzPpl',ps)+dl('bzCust',custList())+logBox(o);
+      +fIn('spec','주요 사양·인증',o.spec,'w2','text','예) KS F 3109, 1시간 차열')+'<label class="w4 ckl"><input type="checkbox" data-fc="cal"'+(o.cal===0?'':' checked')+'> 📅 일정표 달력에 표시 <span class="mu">(끄면 일정표 달력·마감·이슈·주요 내용에서 빠짐 · 간트·목표 목록은 그대로)</span></label>'+fTx('memo','개발 배경·메모',o.memo)+'</div>'+dl('bzPpl',ps)+dl('bzCust',custList())+logBox(o);
     openMd(isNew?'개발품 추가':'개발품 · '+(o.t||''),h,o,isNew); return; }
   if(o.k==='ev'){
     var refs=[['','(연결 없음)']].concat(tasksY().map(function(t){ return [t.id,'✅ '+t.t]; })).concat(devAll().map(function(d){ return [d.id,'🧪 '+d.t]; }));
@@ -69675,6 +69680,7 @@ function onClick(e){
     if(ac==='ghold'){ S.gh=!S.gh; render(); return; }
     if(ac==='mdel'){ var o=S.md&&S.md.o; if(o&&confirm('«'+(o.t||'')+'» 삭제?'+(o.k==='goal'?'\n(연결된 과제는 «목표 미지정»으로 남음)':''))){ del(o.id); closeMd(); toast('삭제됨'); render._lastH=''; render(); } return; }
     if(ac==='logadd'){ var o2=S.md&&S.md.o, x=$('#bzLx'); if(!o2||!x||!x.value.trim())return; readForm(); o2.log=(o2.log||[]).concat([{i:uid(),d:$('#bzLd').value||ymd(today()),x:x.value.trim(),by:me(),ty:lTyNow()}]); x.value=''; logNow(o2,'이력 기록'); var L=$('#bzLog'); if(L){ var tmp=D.createElement('div'); tmp.innerHTML=logBox(o2); L.parentNode.replaceWith(tmp.firstChild); } return; }
+    if(ac==='calhid'){ S.calHidOpen=!S.calHidOpen; render._lastH=''; render(); return; }
     if(ac==='glt'){ S.gltOff=!S.gltOff; try{ localStorage.setItem('dbfBizGltV1951',S.gltOff?'0':'1'); }catch(_e){} render._lastH=''; render(); return; }
     if(ac==='calsp'){ S.calNoSp=!S.calNoSp; try{ localStorage.setItem('dbfBizCalSpV1943',S.calNoSp?'0':'1'); }catch(_e){} render._lastH=''; render(); return; }
     if(ac==='tedit'){ S.tedit=!S.tedit; render(); return; }
