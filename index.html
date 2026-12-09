@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1959';
+<script>window.APP_BUILD='v1960';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -55922,7 +55922,7 @@ function render(){ var o=ov(), it=curItem(), L=items(); var sc=o.scrollTop;
   else{ var FD=fdGet(it.id), runs=[], cols=[]; lv.forEach(function(l){ var r=runs[runs.length-1]; if(r&&r.g===l.g)r.L.push(l); else runs.push({g:l.g,L:[l]}); });
     runs.forEach(function(r){ if(FD[r.g])cols.push({f:1,g:r.g,L:r.L}); else r.L.forEach(function(l){ cols.push({l:l}); }); });
     var mm=function(a){ a=a.filter(function(x){ return x!=null&&isFinite(x); }); return a.length?[Math.min.apply(null,a),Math.max.apply(null,a)]:null; };
-    var fTH=function(c){ var m=mm(c.L.map(function(l){ return pct(+((l.p||{})[base]),bb.v); })); return '<th class="fdd" data-fd="'+E(c.g)+'" title="눌러서 펼치기">'+c.L.length+'구간<div class="fdm">'+(m?(m[0]===m[1]?pctTxt(m[0]):pctTxt(m[0]).replace('%','')+'~'+pctTxt(m[1])):'-')+'</div></th>'; };
+    var fTH=function(c){ var m=mm(c.L.map(function(l){ return pct(+((l.p||{})[base]),bb.v); })); return '<th class="fdd" data-fd="'+E(c.g)+'" title="눌러서 펼치기">'+c.L.length+'구간'+(c.L.length===1?'<b class="fdXV1960" data-lx="'+E(c.L[0].id)+'" title="이 구간 삭제">✕</b>':'')+'<div class="fdm">'+(m?(m[0]===m[1]?pctTxt(m[0]):pctTxt(m[0]).replace('%','')+'~'+pctTxt(m[1])):'-')+'</div></th>'; };
     var fTD=function(c,s2){ var m=mm(c.L.map(function(l){ var v=(l.p||{})[s2]; return v?+v:null; })); return '<td class="fdd" data-fd="'+E(c.g)+'" title="눌러서 펼치기">'+(m?(m[0]===m[1]?W(m[0]):W(m[0])+'~'+W(m[1])):'-')+'</td>'; };
     var fCS=function(c){ var nm=[]; c.L.forEach(function(l){ by[l.id].forEach(function(x){ nm.push(x.c); }); }); return '<td class="cs fdd" data-fd="'+E(c.g)+'" data-nm="'+E(nm.join('\u0001'))+'" title="눌러서 펼치기"><b>업체 '+nm.length+'곳</b><i class="fq"></i></td>'; };
     var sumTr=function(G){ var bsum=sumPick(G,(function(s){ return +buyOf(it,s).v||0; })), cell=function(l){ return sumPick(G,(function(s){ return +((l.p||{})[s])||0; })); };
@@ -56027,11 +56027,15 @@ document.addEventListener('click',function(e){ var t=e.target; if(!t||!t.closest
     if(k==='edit'){ dlg(it); return; }
     if(k==='del'){ if(!confirm('«'+it.name+'» 하드웨어를 삭제할까요? (등급·단가 설정도 지워짐)'))return; var x=JSON.parse(JSON.stringify(it)); x.del=1; save(x); UI.id=''; render(); return; }
     if(k==='auto'){ if(it.levels&&it.levels.length&&!confirm('업체 최근 단가로 단가 구간을 다시 만들까요?\n(같은 단가 구간의 등급·다른 규격 단가는 그대로 유지)'))return; var y=JSON.parse(JSON.stringify(it)); autoLevels(y); save(y); render(); return; }
-    if(k==='lvadd'){ var v=prompt('새 단가 구간 — 기준 규격 «'+it.base+'» 단가를 넣으세요'); var p=num(v); if(!p)return; var z=JSON.parse(JSON.stringify(it)); z.levels=z.levels||[]; var L={id:'l'+Date.now().toString(36),g:'기타',std:false,p:{}}; L.p[z.base]=p; z.levels.push(L); z.levels.sort(function(a1,b1){ return (+a1.p[z.base]||0)-(+b1.p[z.base]||0); }); save(z); render(); return; }
+    if(k==='lvadd'){ var v=prompt('새 단가 구간 — 기준 규격 «'+it.base+'» 단가를 넣으세요'); var p=num(v); if(!p)return; var z=JSON.parse(JSON.stringify(it)); z.levels=z.levels||[]; var L={id:'l'+Date.now().toString(36),g:'기타',std:false,p:{}}; L.p[z.base]=p; z.levels.push(L); z.levels.sort(function(a1,b1){ return (+a1.p[z.base]||0)-(+b1.p[z.base]||0); });
+      /* v1960 : 새 구간 = 바로 아래(없으면 위) 구간 등급, 다른 규격 단가는 그 구간 차이만큼 · 그 등급 접혀 있으면 펼침 */
+      var li=z.levels.indexOf(L), nb=z.levels[li-1]||z.levels[li+1]; if(nb){ L.g=nb.g; var nbb=+((nb.p||{})[z.base])||0; (z.specs||[]).forEach(function(s3){ if(s3===z.base)return; var v3=+((nb.p||{})[s3])||0; if(v3&&nbb)L.p[s3]=p+(v3-nbb); }); }
+      var F4=fdGet(z.id); if(F4[L.g]){ delete F4[L.g]; fdSet(z.id,F4); } save(z); render(); T('구간 추가 : '+W(p)+' ('+(L.g==='기타'?'기타':L.g+'등급')+') · 지울 땐 칸 위 ✕'); return; }
     if(k==='xls'){ xls(it); return; } if(k==='prt'){ prt(it); return; } return; }
-  var fdx=t.closest('table.gt [data-fd]'); if(fdx&&it){ var F1=fdGet(it.id), g1=fdx.dataset.fd; if(F1[g1])delete F1[g1]; else F1[g1]=1; fdSet(it.id,F1); render(); return; }
+  if(t.closest('table.gt [data-lx]'))e.__lxV1960=1;
+  var fdx=!e.__lxV1960&&t.closest('table.gt [data-fd]'); if(fdx&&it){ var F1=fdGet(it.id), g1=fdx.dataset.fd; if(F1[g1])delete F1[g1]; else F1[g1]=1; fdSet(it.id,F1); render(); return; }
   var ls=t.closest('[data-ls]'); if(ls&&it){ var y2=JSON.parse(JSON.stringify(it)); y2.levels.forEach(function(l){ if(l.id===ls.dataset.ls)l.std=!l.std; }); save(y2); render(); return; }
-  var lx=t.closest('[data-lx]'); if(lx&&it){ if(!confirm('이 단가 구간을 삭제할까요?'))return; var y3=JSON.parse(JSON.stringify(it)); y3.levels=y3.levels.filter(function(l){ return l.id!==lx.dataset.lx; }); save(y3); render(); return; }
+  var lx=t.closest('[data-lx]'); if(lx&&it){ e.preventDefault(); var lv0=(it.levels||[]).filter(function(l){ return l.id===lx.dataset.lx; })[0], lp0=lv0?+((lv0.p||{})[it.base])||0:0; if(!confirm((lp0?'«'+W(lp0)+'» ':'이 ')+'단가 구간을 삭제할까요?'))return; var y3=JSON.parse(JSON.stringify(it)); y3.levels=y3.levels.filter(function(l){ return l.id!==lx.dataset.lx; }); save(y3); render(); return; }
   var sk=t.closest('th[data-sk]'); if(sk){ var kk=sk.dataset.sk; if(UI.sk===kk)UI.sd=-UI.sd; else { UI.sk=kk; UI.sd=(kk==='q'||kk==='a'||kk==='t'||kk==='m')?-1:1; } render(); return; }
   var cu=t.closest('[data-cu]'); if(cu&&it&&window.shpRowsPopV1927){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); var c=cu.dataset.cu, rr=custStatsRows(it,c); window.shpRowsPopV1927(it.name+' · '+c,rr,cu,c); var pw=document.getElementById('shpPopV1663'); if(pw)pw.classList.add('rawOnV1683'); return; }
 },true);
@@ -56157,6 +56161,10 @@ var sig=''; setInterval(function(){ try{ var s2=JSON.stringify(state[K]||{}); if
 #spAddPopV1959 .ls button:hover{background:#eff6ff;color:#1d4ed8}
 #spAddPopV1959 .ls small{font-size:10.5px;color:#94a3b8;white-space:nowrap}
 #spAddPopV1959 .em{padding:14px 8px;color:#94a3b8;font-size:12px;text-align:center}
+</style>
+<style id="v1960-hw-lvdel">
+#hwOvV1944 table.gt .fdXV1960{display:inline-block;margin-left:5px;width:16px;height:16px;line-height:15px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;color:#64748b;font-size:10px;cursor:pointer;vertical-align:1px}
+#hwOvV1944 table.gt .fdXV1960:hover,#hwOvV1944 .lt button.x:hover{color:#fff!important;background:#dc2626!important;border-color:#dc2626!important}
 </style>
 </body>
 <style id="v949-goal-title-and-receipt-date">
