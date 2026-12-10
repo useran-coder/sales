@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1998';
+<script>window.APP_BUILD='v1999';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -55072,6 +55072,63 @@ document.addEventListener('change',function(e){ var s=e.target; if(!s||!s.matche
   tmp.innerHTML=html; var nt=tmp.querySelector('td'); if(nt)td.parentNode.replaceChild(nt,td); });
 function cellFromN(dn){ if(dn==='')return '<td class="c ar-muted" data-dn="">-</td>'; var n=+dn, cls=n<0?' overdue':n<=30?' due-soon':'';
   return '<td class="ar-bill-days-left'+cls+'" data-dn="'+dn+'">'+(n<0?'경과 '+arMoney(Math.abs(n))+'일':n===0?'오늘 만기':arMoney(n)+'일')+'</td>'; }
+</script>
+<style id="v1999-ar-notdue-css">
+/* v1999 : 결제일 전(미도래) 미수 */
+.ar-dm-tbl th.ndV1999{color:#0369a1;background:#f0f9ff}
+.ar-dm-tbl th.ndV1999 small{display:block;font-size:10px;font-weight:600;color:#0284c7}
+.ar-dm-tbl td.ndV1999{color:#0369a1;font-weight:800;background:#f8fcff}
+.ar-dm-tbl td.ndSaleV1999{background:#e0f2fe!important;color:#075985;font-weight:800}
+.ar-dm-tbl td.ndSaleV1999::after{content:'결제 ' attr(data-due);display:block;font-size:10px;font-weight:700;color:#0284c7;line-height:1.1}
+.ar-dm-tbl tfoot td.ndV1999{background:#e0f2fe}
+.ndSumV1999{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:2px 9px;border-radius:999px;background:#e0f2fe;color:#075985;font-size:12px;font-weight:800;border:1px solid #bae6fd}
+.ndSumV1999 i{display:inline-block;width:10px;height:10px;border-radius:2px;background:#7dd3fc}
+</style>
+<script id="v1999-ar-notdue">
+/* v1999 : 업체별 상세 월별표 — 결제일이 아직 안 온(미도래) 매출을 따로 표시
+   · 열 «결제일 전 미수» = 현재 미수금(누계) − 결제일 기준 미수 (현재 미수 오른쪽, 결제일 기준 미수 왼쪽)
+   · 기준일에 결제일이 아직 안 된 달의 매출 칸 = 하늘색 + «결제 m/d»
+   · 표가 그려진 뒤 화면에서만 덧붙임(그리는 함수·다른 열 순서는 그대로) */
+(function(){
+  function P(td){ if(!td)return null; var t=(td.textContent||'').replace(/[^0-9\-]/g,''); return t&&t!=='-'?+t:null; }
+  function M(v){ return Math.round(v).toLocaleString('ko-KR'); }
+  function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function info(){ try{ var y=+state.ar.viewYear||+(state.ar.year)||new Date().getFullYear(), m=arModel(y), c=state.ar.selectedCust||'', o=(m.customers||[]).find(function(x){ return x.cust===c; });
+      if(!o)return null; var pre=!!(window.arPreV1794&&window.arPreV1794(c)); return {y:+m.year||y,end:String(m.end||''),pd:Math.max(0,+o.payDays||0),pre:pre}; }catch(_e){ return null; } }
+  function run(){
+    if(!(typeof state!=='undefined'&&state.ar&&state.ar.tab==='detail'))return;
+    var tbl=document.querySelector('#result table.ar-dm-tbl'); if(!tbl||tbl.__ndV1999)return;
+    var ths=[].slice.call(tbl.querySelectorAll('thead th')), iCur=-1, iOd=-1, iS=-1;
+    ths.forEach(function(th,i){ var x=(th.textContent||'').trim(); if(/^현재 미수금/.test(x))iCur=i; if(th.classList.contains('ar-od-v1220'))iOd=i; if(x==='매출')iS=i; });
+    if(iCur<0||iOd<0)return; tbl.__ndV1999=1;
+    var I=info();
+    var nth=document.createElement('th'); nth.className='ndV1999'; nth.innerHTML='결제일 전 미수<small>미도래</small>'; ths[iOd].before(nth);
+    var cg=tbl.querySelector('colgroup'); if(cg){ var cols=cg.querySelectorAll('col'); if(cols.length>iOd){ var w=(94/cols.length).toFixed(2)+'%'; for(var k=1;k<cols.length;k++)cols[k].style.width=w; var nc=document.createElement('col'); nc.style.width=w; cols[iOd].before(nc); } }
+    var last=0, notDueSales=0, nm=[];
+    tbl.querySelectorAll('tbody tr').forEach(function(tr){
+      var c=tr.children, td=document.createElement('td'); td.className='ndV1999';
+      if(tr.hasAttribute('data-rm1183')){
+        var cur=P(c[iCur]), od=P(c[iOd]); if(cur!=null&&od!=null){ var v=Math.max(0,cur-od); td.textContent=M(v); last=v; } else td.innerHTML='<span class="ar-muted">-</span>';
+        c[iOd].before(td);
+        /* 매출 칸 : 결제일이 기준일 뒤면 미도래 */
+        if(I&&!I.pre&&iS>=0&&I.end){ var mi=+tr.getAttribute('data-rm1183'), me=new Date(I.y,mi+1,0), due=new Date(me.getTime()); due.setDate(due.getDate()+I.pd);
+          var sv=P(c[iS]), lastM=+I.end.slice(0,4)===I.y?+I.end.slice(5,7)-1:(+I.end.slice(0,4)>I.y?11:-1); if(sv>0&&mi<=lastM){
+            if(ymd(due)>I.end){ c[iS].classList.add('ndSaleV1999'); c[iS].setAttribute('data-due',(due.getMonth()+1)+'/'+due.getDate()); c[iS].title='결제일 '+ymd(due)+' · 기준일 '+I.end+' 현재 아직 결제일 전'; notDueSales+=sv; nm.push((mi+1)+'월'); } } }
+        return; }
+      if(tr.classList.contains('ar-transfer-detail-row')){ var l=c[c.length-1]; l.colSpan=(l.colSpan||1)+1; return; }
+      if(c.length>iOd){ td.innerHTML='<span class="ar-muted">-</span>'; c[iOd].before(td); } else if(c.length>=2){ td.innerHTML='<span class="ar-muted">-</span>'; c[c.length-1].before(td); }
+    });
+    var ft=tbl.querySelector('tfoot tr'); if(ft){ var fc=ft.children, ftd=document.createElement('td'); ftd.className='ndV1999'; ftd.innerHTML='<b>'+M(last)+'</b>';
+      var odF=null; for(var q=0;q<fc.length;q++)if(fc[q].classList.contains('ar-od-v1220'))odF=fc[q]; (odF||fc[Math.max(0,fc.length-1)]).before(ftd); }
+    /* 제목 줄 요약 */
+    var card=tbl.closest('.ar-detail-months'), tt=card&&card.querySelector('.ar-card-title>span');
+    if(tt&&!tt.querySelector('.ndSumV1999')&&last>0){ var s=document.createElement('span'); s.className='ndSumV1999'; s.title='기준일 '+(I&&I.end||'')+' 현재 결제일이 아직 안 된 미수 (현재 미수 − 결제일 기준 미수)'+(nm.length?' · 미도래 매출 '+nm.join('·'):'');
+      s.innerHTML='<i></i>결제일 전(미도래) '+M(last)+'원'+(nm.length?' · '+nm.join('·')+' 매출':''); tt.appendChild(s); }
+  }
+  var pend=0; function req(){ if(pend)return; pend=1; requestAnimationFrame(function(){ pend=0; try{ run(); }catch(_e){} }); }
+  function boot(){ var r=document.getElementById('result'); if(!r){ setTimeout(boot,500); return; } new MutationObserver(req).observe(r,{childList:true,subtree:true}); req(); }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true}); else boot();
+})();
 </script>
 <style id="v1742-ar-menu-css">
 /* v1742 : 미수 전용 화면 — 🗓️ 달력보기 버튼(미수관리 바로 오른쪽) */
