@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v1996';
+<script>window.APP_BUILD='v1997';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -69308,6 +69308,7 @@ function keepUi(){ try{ localStorage.setItem(UIK,JSON.stringify({tab:S.tab,y:S.y
 
 /* ── 자료 저장소 ── */
 function store(){ if(!state.bizPlanV1||typeof state.bizPlanV1!=='object'||Array.isArray(state.bizPlanV1))state.bizPlanV1={}; return state.bizPlanV1; }
+var BOOTCOPY={}; try{ BOOTCOPY=JSON.parse(localStorage.getItem(LSK)||'{}')||{}; }catch(_e){}   /* v1988 : 첫 동기화가 덮기 전 이 PC 사본 */
 try{ if(!state.bizPlanV1){ var _l=JSON.parse(localStorage.getItem(LSK)||'null'); state.bizPlanV1=(_l&&typeof _l==='object')?_l:{}; } }catch(_e){ state.bizPlanV1={}; }
 (function(){   /* 서버 동기화 칸 추가 */
   var nf=W.gsFields; if(typeof nf!=='function'||nf.__bizV1915)return;
@@ -69316,7 +69317,8 @@ try{ if(!state.bizPlanV1){ var _l=JSON.parse(localStorage.getItem(LSK)||'null');
 })();
 function all(k,inclHid){ var o=store(), r=[]; for(var id in o){ var v=o[id]; if(v&&!v.del&&(!k||v.k===k)&&(inclHid||!(v.k==='task'&&v.hid))){ if(!v.id)v.id=id; r.push(v); } } return r; }
 function get(id){ var v=store()[id]; return v&&!v.del?v:null; }
-function saveLocal(){ try{ localStorage.setItem(LSK,JSON.stringify(store())); }catch(_e){} }
+function saveLocal(){ try{ var o=store(); if(!Object.keys(o).length){ var l0=JSON.parse(localStorage.getItem(LSK)||'null'); if(l0&&typeof l0==='object'&&Object.keys(l0).length)return; }   /* v1988 : 빈 자료로 이 PC 사본 덮지 않음 */
+  localStorage.setItem(LSK,JSON.stringify(o)); }catch(_e){} }
 function persist(cat,detail){
   saveLocal(); M=null;
   try{ if(typeof logEdit==='function')logEdit(cat||'영업추진',detail||''); }catch(_e){}
@@ -69474,6 +69476,8 @@ function tasksHeld(){ return all('task').filter(function(t){ if(t.st!=='hold')re
 function goalsHid(){ return all('goal').filter(function(g){ return +g.y===+S.y&&g.hid&&!g.hold; }).sort(function(a,b){ return n0(a.ord)-n0(b.ord); }); }
 function goalsY(){ return all('goal').filter(function(g){ return +g.y===+S.y&&!g.hold&&!g.hid; }).sort(function(a,b){ return n0(a.ord)-n0(b.ord)||String(a.t).localeCompare(String(b.t)); }); }
 function inYr(t,Y){ var a=String(t.s||t.e||'').slice(0,10), b=String(t.e||t.s||'').slice(0,10); if(!a)return false; if(b<a){ var x=a; a=b; b=x; } return a<=Y+'-12-31'&&b>=Y+'-01-01'; }
+/* v1988 : 이 연도에 목표가 없을 때 다른 연도 목표 바로가기(PC 마다 보는 연도가 따로 기억됨) */
+function yrOthers(){ var c={}; all('goal').forEach(function(g){ if(g.hold||g.hid||+g.y===+S.y||!g.y)return; c[g.y]=(c[g.y]||0)+1; }); var ks=Object.keys(c).sort(); if(!ks.length)return ''; return '<div style="margin-top:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap">'+ks.map(function(y){ return '<button type="button" class="btn sm" data-goy="'+y+'">📅 '+y+'년 목표 '+c[y]+'개 보기</button>'; }).join('')+'</div>'; }
 function goalsX(){ var Y=+S.y, tAll=all('task'); return all('goal').filter(function(g){ return +g.y!==Y&&!g.hold&&!g.hid&&tAll.some(function(t){ return t.gid===g.id&&inYr(t,Y); }); }).sort(function(a,b){ return n0(a.y)-n0(b.y)||n0(a.ord)-n0(b.ord); }); }
 function tasksY(){ var gs={}, gx={}; goalsY().forEach(function(g){ gs[g.id]=1; }); goalsX().forEach(function(g){ gx[g.id]=1; }); return all('task').filter(function(t){ return gs[t.gid]||(gx[t.gid]&&inYr(t,S.y))||((!t.gid||!get(t.gid))&&inYr(t,S.y)); }); }
 function devAll(){ return all('dev'); }
@@ -69652,7 +69656,7 @@ function vDash(m){
   /* 추진목표·개발품 파이프라인 */
   var gs=goalsY(), gxD=goalsX();
   var gh=gs.length||gxD.length?gs.slice(0,8).map(function(g,i){ var r=goalVal(g,m), p=goalPct(g,m); return '<div class="li" data-goal="'+g.id+'"><span class="pq" style="background:#111827">'+(i+1)+'</span><span class="x"><b>'+esc(g.t)+'</b> <span class="mu" style="font-size:11.5px">'+esc(g.cat||'')+'</span></span><span class="mu num" style="font-size:12px">'+esc(fmtU(r.v,r.u))+' / '+esc(fmtU(r.t,r.u))+'</span><span style="width:130px">'+prog(p*100,p>=1?'#059669':p>=m.el*.9?'#2563eb':'#ef4444')+'</span></div>'; }).join('')+gxD.map(function(g){ var n=all('task').filter(function(t){ return t.gid===g.id&&inYr(t,S.y); }).length; return '<div class="li" data-goal="'+g.id+'"><span class="pq" style="background:#64748b">↪</span><span class="x"><b>'+esc(g.t)+'</b> <span class="mu" style="font-size:11.5px">'+g.y+'년 목표 · '+S.y+'년 과제 '+n+'건</span></span></div>'; }).join('')
-    :'<div class="empty">'+S.y+'년 추진목표 없음<br><button type="button" class="btn sm" style="margin-top:8px" data-go="goal">목표 등록하기</button></div>';
+    :'<div class="empty">'+S.y+'년 추진목표 없음<br><button type="button" class="btn sm" style="margin-top:8px" data-go="goal">목표 등록하기</button>'+yrOthers()+'</div>';
   var dv=devAll(), cnt=STG.map(function(){ return 0; }), am=STG.map(function(){ return 0; }), hold=0;
   dv.forEach(function(d){ if(d.hold){ hold++; return; } var s=Math.max(0,Math.min(5,+d.stage||0)); cnt[s]++; am[s]+=n0(d.amt); });
   var mxC=Math.max.apply(null,cnt.concat([1]));
@@ -69736,7 +69740,7 @@ function vGoal(m){
   if(S.gh)return h+heldList(m,gH,tH);
   if(S.gHL)return h+hidList(m,gZ,tZ);
   var gx=goalsX();
-  if(!gs.length&&!gx.length)return h+'<div class="card"><div class="empty">'+S.y+'년 추진목표 없음<br><span style="font-size:12px">매출·신규 개척·개발품 등 핵심 목표를 등록하고, 아래에 실행 과제를 붙여 관리'+(+S.y===2027?' · 2027 사업계획 main point 를 불러와 시작 가능':'')+'</span></div></div>';
+  if(!gs.length&&!gx.length)return h+'<div class="card"><div class="empty">'+S.y+'년 추진목표 없음<br><span style="font-size:12px">매출·신규 개척·개발품 등 핵심 목표를 등록하고, 아래에 실행 과제를 붙여 관리'+(+S.y===2027?' · 2027 사업계획 main point 를 불러와 시작 가능':'')+'</span>'+yrOthers()+'</div></div>';
   var q=String(S.tq||'').trim().toLowerCase();
   var tAll=all('task');
   /* 요약 */
@@ -70185,12 +70189,54 @@ function paintSync(){
   var t=g.lastSync?new Date(g.lastSync):null, s=busy?'저장 중…':(t&&!isNaN(t)?('동기화 '+pad(t.getMonth()+1)+'/'+pad(t.getDate())+' '+pad(t.getHours())+':'+pad(t.getMinutes())):'동기화 대기');
   var i=e.querySelector('i'), sp=e.querySelector('span'); if(sp.textContent!==s)sp.textContent=s; var bc=busy?'busy':''; if(i.className!==bc)i.className=bc;
 }
+/* v1988 : 영업추진 자료 따로 받기
+   원인 : 매출분석·미수·고객관리 화면도 같은 서버 동기화를 쓰는데, 그 화면들은 영업추진 칸(bizPlanV1)을 받지도 보내지도 않음.
+          그래도 «마지막으로 받은 번호(revision)»는 최신으로 올라감 → 영업추진 화면을 처음 열면 서버가 «변경 없음»으로 답하고,
+          첫 받기는 영업추진 칸이 없는 옛 기준본으로 화면을 맞춤 → 다른 PC 에서 저장한 영업추진 자료가 이 PC 로 안 내려옴.
+   고침 : 번호 비교 없이 서버에서 bizPlanV1 만 직접 받아, 항목마다 저장 시각(at)이 최신인 쪽으로 합침(서버·이 화면·이 PC 사본).
+          이 PC 에만 있거나 더 최신인 항목은 서버로 다시 보냄. 처음 열 때·3분마다·창 복귀·«최신 받기» 때 실행 */
+var spBusy=false, spOk=0;
+function srvPull(loud){
+  if(spBusy)return Promise.resolve(false);
+  var g=state.gsync||{}, url=g.url||(typeof AU_URL!=='undefined'?AU_URL:''), key=g.key||'';
+  var busy=false; try{ busy=(typeof _gsBusy!=='undefined'&&_gsBusy); }catch(_e){}
+  var hasBase=false; try{ hasBase=(typeof _gsBase!=='undefined'&&!!_gsBase); }catch(_e){}
+  if(!url||busy||!hasBase)return Promise.resolve(false);
+  spBusy=true;
+  var u=url+(url.indexOf('?')>=0?'&':'?')+'action=get&key='+encodeURIComponent(key)+'&fields=bizPlanV1&_t='+Date.now();
+  return fetch(u,{method:'GET',cache:'no-store'}).then(function(r){ return r.text(); }).then(function(tx){
+    var d=JSON.parse(tx); if(!d||d.ok===false||d.unchanged)throw new Error((d&&d.error)||'응답 없음');
+    var data=(d.data&&typeof d.data==='object')?d.data:d, srv=data.bizPlanV1; if(!srv||typeof srv!=='object'||Array.isArray(srv))srv={};
+    try{ if(typeof _gsBusy!=='undefined'&&_gsBusy)throw new Error('busy'); }catch(e){ throw e; }
+    var cur=store(), lc={}; try{ lc=JSON.parse(localStorage.getItem(LSK)||'{}')||{}; }catch(_e){}
+    var P=pendGet(), got=0, need=false, ch=false, ids={};
+    var bc=spOk?{}:BOOTCOPY; [srv,cur,lc,bc].forEach(function(o){ for(var id in o)ids[id]=1; });
+    Object.keys(ids).forEach(function(id){
+      var sv=srv[id], cv=cur[id], lv=lc[id], bv=bc[id], best=null;
+      [sv,cv,lv,bv].forEach(function(v){ if(v&&typeof v==='object'&&(!best||(+v.at||0)>(+best.at||0)))best=v; });
+      if(!best)return;
+      var pv=P[id]; if(pv&&(+pv.at||0)>(+best.at||0))best=pv;
+      var nv=JSON.parse(JSON.stringify(best));
+      [cv,lv,bv,sv].forEach(function(v){ if(v&&v!==best&&!v.del&&!nv.del)logMerge(nv,v); });   /* 이력은 어느 쪽 것도 버리지 않음 */
+      if(!nv.id)nv.id=id;
+      if(JSON.stringify(nv)!==JSON.stringify(cv||null)){ cur[id]=nv; ch=true; if(!cv||(+nv.at||0)>(+cv.at||0))got++; }
+      if(!sv||JSON.stringify(nv)!==JSON.stringify(sv))need=true;
+    });
+    try{ _gsBase.bizPlanV1=JSON.parse(JSON.stringify(srv)); }catch(_e){}   /* 서버 실제 값 기준 → 다른 항목만 보냄 */
+    spOk=Date.now();
+    if(ch){ saveLocal(); M=null; render._lastH=''; if(!$('#bizV1915 .md'))render(); }
+    if(need)pushSoon(600);
+    if(loud||got)toast(got?('서버에서 영업추진 자료 '+got+'건 받음'):'영업추진 자료 최신');
+    return true;
+  }).catch(function(e){ if(loud)toast('영업추진 자료 받기 실패'); try{ console.warn('[biz] srvPull',e&&e.message); }catch(_e){} return false; })
+   .then(function(v){ spBusy=false; return v; });
+}
 var pulling=false;
 function pull(loud){
-  if(pulling)return; if(typeof W.fcCheckUpdateV1104!=='function'||typeof W.fcUpdateNowV1104!=='function'){ if(loud)toast('받기 기능 없음'); return; }
+  if(pulling)return; if(typeof W.fcCheckUpdateV1104!=='function'||typeof W.fcUpdateNowV1104!=='function'){ srvPull(loud); return; }
   pulling=true; if(loud)toast('최신 자료 확인 중…');
-  W.fcCheckUpdateV1104(true).then(function(has){ if(has)return W.fcUpdateNowV1104('crm').then(function(){ M=null; saveLocal(); render._lastH=''; if(!$('#bizV1915 .md'))render(); if(loud)toast('최신 자료 반영'); }); if(loud)toast('이미 최신'); })
-   .catch(function(){ if(loud)toast('받기 실패'); }).then(function(){ pulling=false; });
+  W.fcCheckUpdateV1104(true).then(function(has){ if(has)return W.fcUpdateNowV1104('crm').then(function(){ M=null; saveLocal(); render._lastH=''; if(!$('#bizV1915 .md'))render(); }); })
+   .catch(function(){}).then(function(){ return srvPull(loud); }).then(function(){ pulling=false; });
 }
 /* ── 뒤로·앞으로 ── */
 var hist={busy:false};
@@ -70208,13 +70254,13 @@ setInterval(function(){
   if(!ready()){ if(r&&r.classList.contains('on')&&D.getElementById('auGate'))r.classList.remove('on'); return; }
   if(!opened){ opened=true; shell().classList.add('on'); D.documentElement.classList.add('crmOnV1885'); render(); try{ history.replaceState({bizV1915:{t:S.tab}},''); }catch(_e){} lastSig=sigNow()+'|'+JSON.stringify(store()).length; setTimeout(function(){ pull(false); },4000); return; }
   if(!r.classList.contains('on'))r.classList.add('on');
-  paintSync(); try{ if(!pendSync._t||Date.now()-pendSync._t>2000){ pendSync._t=Date.now(); pendSync(); try{ oldRescue(); }catch(_e){} if(!logJCheck._t||Date.now()-logJCheck._t>6000){ logJCheck._t=Date.now(); try{ if(typeof _gsBase!=='undefined'&&_gsBase)logJCheck(); }catch(_e){} } } }catch(_e){}
+  paintSync(); try{ if(!spOk&&!spBusy&&W.__FC_GS_SETTLED_V860&&(!srvPull._t||Date.now()-srvPull._t>8000)){ srvPull._t=Date.now(); srvPull(false); } }catch(_e){} try{ if(!pendSync._t||Date.now()-pendSync._t>2000){ pendSync._t=Date.now(); pendSync(); try{ oldRescue(); }catch(_e){} if(!logJCheck._t||Date.now()-logJCheck._t>6000){ logJCheck._t=Date.now(); try{ if(typeof _gsBase!=='undefined'&&_gsBase)logJCheck(); }catch(_e){} } } }catch(_e){}
   var s=sigNow()+'|'+JSON.stringify(store()).length; if(s!==lastSig){ var a=D.activeElement, typing=a&&r.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName); if(!typing&&!GD&&!$('#bizV1915 .md')){ lastSig=s; M=null; saveLocal(); render(); } }
 },700);
 setInterval(function(){ if(opened&&!D.hidden)pull(false); },180000);
 W.addEventListener('resize',function(){ if(!opened||!/^(gan|dash|perf)$/.test(S.tab))return; clearTimeout(W.__bzRs); W.__bzRs=setTimeout(function(){ render._lastH=''; render(); },200); });
 D.addEventListener('visibilitychange',function(){ if(!D.hidden&&opened)setTimeout(function(){ pull(false); },800); });
-W.bizV1915={render:function(){ render._lastH=''; render(); },model:function(){ M=null; return model(); },go:go,S:S,store:store,put:put,openNew:openNew,openEdit:openEdit};
+W.bizV1915={srvPull:srvPull,render:function(){ render._lastH=''; render(); },model:function(){ M=null; return model(); },go:go,S:S,store:store,put:put,openNew:openNew,openEdit:openEdit};
 })();
 </script>
 </html>
