@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2010';
+<script>window.APP_BUILD='v2011';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -11737,6 +11737,14 @@ function rankCore(rows,keyFn,labelFn,dimLabel,metaPrefix,drillBy,drillByLabel,mo
   const opts={total:{label:'합 계',amt:yrTotAll,col:monOn?'yrTot':'amt'}};
   if(monOn && (isProductGroupRank || isCust)) opts.tableClass='rank-month-fit';
   if(isProductGroupRank)opts.tableClass=((opts.tableClass||'')+' rank-product-group-table').trim();
+  if(isProductGroupRank&&!monOn&&typeof rankTrendPartV2010==='function'){   /* v2011 : 품목군 매출순위 — 품목군 오른쪽에 1~12월 추이·최근3개월·최근1개월 증감 */
+    const _tY=rows.reduce((a,r)=>Math.max(a,r.d?r.d.getFullYear():0),0)||new Date().getFullYear();
+    const _P=o=>({label:'\u0001G:'+o.key,custs:null,byMon:o.byMon});
+    const _li=cols.findIndex(c=>c.k==='label'); const _m1=(typeof rankM1ColV2006==='function')?rankM1ColV2006(_tY):null;
+    const _add=[{k:'_trend',t:`<span class="rtThV2010">${_tY}년 1~12월 추이</span>`,nosort:true,cell:o=>rankTrendPartV2010(_P(o),_tY,0)},
+      {k:'_m3V2010',t:`<span class="rt3hV2008" style="font-weight:800;color:#0f172a;text-align:center;line-height:1.3">최근3개월<br>증감</span>`,cell:o=>rankTrendPartV2010(_P(o),_tY,1),sortVal:o=>rankTrendChgV1352(_P(o),_tY)}];
+    if(_m1)_add.push({..._m1,cell:o=>_m1.cell(_P(o)),sortVal:o=>_m1.sortVal(_P(o))});
+    if(_li>=0)cols.splice(_li+1,0,..._add); opts.tableClass=((opts.tableClass||'')+' pgTrendV2011').trim(); }
   if(drillBy&&!isProductGroupRank) opts.drill={by:drillBy,byLabel:drillByLabel,monthly:true,monRowsFor:o=>monSrc.filter(r=>keyFn(r)===o.key),rowsFor:o=>rows.filter(r=>keyFn(r)===o.key)};
   if(monAllowed){
     const yrBtns=monOn?` <span class="seg" id="rankYrSeg" style="margin-left:6px">`+years.slice().sort((a,b)=>a-b).map(y=>`<button data-y="${y}" class="${y===yr?'on':''}">${y}</button>`).join('')+`</span>`:'';
@@ -70425,5 +70433,19 @@ td .m1V2006.tag{display:block;width:max-content;margin:0 auto}
 /* v2009 : 품목군(품명) 매출순위 표 내용 13px (구분 배지·펼친 품목표는 그대로 12px) */
 #tbl.rank-product-group-table>tbody>tr>td:not(:nth-child(2)),#tbl.rank-product-group-table>tbody>tr>td:not(:nth-child(2)) *{font-size:13px!important}
 #tbl.rank-product-group-table tfoot td,#tbl.rank-product-group-table tfoot td *{font-size:13px!important}
+</style>
+<script id="v2011-pg-trend">
+/* v2011 : 품목군별 월 매출(추이·증감용). 이름 앞 \u0001G: 이면 품목군 기준 */
+(function(){ var base=window.rankCustMonthsV1354; if(typeof base!=='function'||base.__v2011)return; var IX={k:'',m:null};
+  function grpMap(){ var st=null; try{ st=dfEnsure(); }catch(_e){}
+    var k=CUR.length+'|'+((CUR[CUR.length-1]||{}).ym||'')+'|'+(st&&st.groupMap?Object.keys(st.groupMap).length:0)+'|'+(typeof _dfGroupSet!=='undefined'?_dfGroupSet.size:0);
+    if(IX.k!==k){ var m=new Map(); CUR.forEach(function(r){ if(!r.d)return; var g=''; try{ g=dfGroupOf(r); }catch(_e){} if(!g)return; var a=r.d.getFullYear()*12+r.d.getMonth(); var x=m.get(g); if(!x){ x={}; m.set(g,x); } x[a]=(x[a]||0)+(+r.supply||0); }); IX={k:k,m:m}; }
+    return IX.m; }
+  var w=function(c){ if(typeof c==='string'&&c.charCodeAt(0)===1&&c.slice(1,3)==='G:')return grpMap().get(c.slice(3))||{}; return base.apply(this,arguments); };
+  w.__v2011=true; window.rankCustMonthsV1354=w; })();
+</script>
+<style id="v2011-pg-trend-css">
+#tbl.pgTrendV2011>tbody>tr>td .m3V2010 .chg,#tbl.pgTrendV2011>tbody>tr>td .m1V2006{font-size:12px!important}
+#tbl.pgTrendV2011>tbody>tr>td .m3V2010 .chg.tagV1354,#tbl.pgTrendV2011>tbody>tr>td .m1V2006.tag{font-size:11px!important}
 </style>
 </html>
