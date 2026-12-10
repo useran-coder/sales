@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2004';
+<script>window.APP_BUILD='v2005';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -51187,9 +51187,19 @@ function edOpenV1596(key,anchor,ext){ edCloseV1596(); var o=null; if(ext)o={g:ex
   if(EC&&!custL.some(function(e){ return e[0]===EC; }))custL.unshift([EC,0]);
   var csHtml=function(){ return '<span class="csCbV1628"><input type="text" data-a="csq" autocomplete="off" placeholder="업체 검색·선택… ('+custL.length+'곳)" value="'+E(EC)+'" title="업체명 입력 → 목록에서 고름 (Enter = 맨 위 업체)"><button type="button" class="csXV1628" data-a="csx" title="업체 지우기"'+(EC?'':' style="display:none"')+'>✕</button><i class="csArV1628">▾</i></span> <span data-a="csi">'+(EC?'규격 '+LC.length+'개':'업체를 고르면 그 업체 규격')+'</span><span class="pkFV1689" data-a="pkf"></span>'; };
   var d=document.createElement('div'); d.id='irEdV1596';
+  /* v2005 [사용자 «우측 창에 보이는 내용 엑셀 내보내기, 저장 버튼 아래 심플하게»] : 오른쪽 업체 목록에 보이는 줄 그대로 */
+  d.__xlMe=function(){ try{ if(typeof XLSX==='undefined'){ alert('엑셀 모듈을 불러오지 못함 · 잠시 후 다시 시도'); return; } var F=d.__meF||[]; if(!EC||!F.length){ try{ toast(EC?'내보낼 규격 없음':'오른쪽에서 업체를 먼저 고름'); }catch(_e){} return; }
+    var spX=function(t){ t=String(t||'').replace(/\s+/g,' ').trim(); var i=t.indexOf(')'); return i>=0?t.slice(0,i+1).trim():t; }, bgX=function(t){ t=String(t||'').replace(/\s+/g,' ').trim(); var i=t.indexOf(')'); return i>=0?t.slice(i+1).trim():''; };
+    var h=['업체명','품명','규격','비고','규격화 표기','확정','기준','합친 수','품번','건수','수량','원본 규격'], a=[h];
+    F.forEach(function(x){ var fm=window.stdFmtV1920?stdFmtV1920(x.std):x.std, mc=x.chO&&x.chO.length?x.chO.length+(x.own?1:0):0;
+      a.push([EC,g.name||'',spX(fm),bgX(fm),x.std,isFx(x.std)?'확정':'',x.std===String((si&&si.value)||'').replace(/\s+/g,' ').trim()?'기준':'',mc>1?mc:'',x.pc||'',+x.n||0,x.q!=null?Math.round(x.q):'',(x.raw||[]).join(' · ')]); });
+    var ws=XLSX.utils.aoa_to_sheet(a); ws['!cols']=h.map(function(t,i){ var m=String(t).length*2+2; for(var j=1;j<a.length&&j<600;j++){ var s1=String(a[j][i]==null?'':a[j][i]), Ln=0; for(var k=0;k<s1.length;k++)Ln+=s1.charCodeAt(k)>255?2:1; if(Ln+2>m)m=Ln+2; } return {wch:Math.min(Math.max(m,6),70)}; });
+    ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:a.length-1,c:h.length-1}})};
+    var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'업체 규격'); var dt=new Date(), ds=dt.getFullYear()+String(dt.getMonth()+1).padStart(2,'0')+String(dt.getDate()).padStart(2,'0');
+    XLSX.writeFile(wb,'규격화_'+String(EC).replace(/[\\\/:*?"<>|]/g,'')+'_'+(g.name||'')+'_'+ds+'.xlsx'); try{ toast('엑셀 내보냄 : '+EC+' 규격 '+F.length+'개'); }catch(_e){} }catch(err){ console.warn('v2005 xls',err); alert('엑셀 내보내기 실패 : '+(err&&err.message||err)); } };
   d.innerHTML='<div class="hd"><b>규격화 표기 수정</b><span>'+E(g.name||'')+' · 출고 '+won((g.rows||[]).length)+'건'+(bases.length>1?' · 묶음 '+bases.length+'개':'')+'</span><button type="button" data-a="x" title="닫기">✕</button></div>'
    +'<div class="rowV1638"><label>기준 규격화 표기 <span class="lbV1636">목록에서 규격 이름을 누르면 기준 · 직접 입력도 됨</span><input data-a="std" value="'+E(g.std)+'" spellcheck="false" autocomplete="off"></label><label>규격 검색 <span class="lbV1636">왼쪽 전체 업체 · 오른쪽 업체 목록을 같이 거름 · 띄어쓰기로 여러 말</span><span class="qWV1638"><input data-a="q" placeholder="🔍 규격·품번 검색 (예: 가스홀 120)" spellcheck="false" autocomplete="off"><button type="button" data-a="qx" title="검색 지우기" style="display:none">✕</button></span></label></div><div class="selV1636" data-a="selbar"></div>'
-+'<div class="pkW"><div class="pkC"><div class="pkH">전체 업체 <span>'+E(g.name||'')+' 규격 '+L.length+'개</span><button type="button" class="fxCV1644" data-a="fxo" title="누르면 확정한 규격만 보기 / 전체 보기"></button></div><div class="pkL" data-l="all"></div></div><div class="pkC"><div class="pkH pkHcV1623">'+csHtml()+'</div><div class="pkL" data-l="me"></div></div></div>'
++'<div class="pkW"><div class="pkC"><div class="pkH">전체 업체 <span>'+E(g.name||'')+' 규격 '+L.length+'개</span><button type="button" class="fxCV1644" data-a="fxo" title="누르면 확정한 규격만 보기 / 전체 보기"></button></div><div class="pkL" data-l="all"></div></div><div class="pkC"><div class="pkH pkHcV1623">'+csHtml()+'<button type="button" class="xlMeV2005" data-a="xlme" title="오른쪽 목록에 지금 보이는 규격(검색·타입·규격·확정 거르기·정렬 그대로)을 엑셀로">엑셀</button></div><div class="pkL" data-l="me"></div></div></div>'
    
    +'<label>제안 품번<input data-a="pc" value="'+E(g.pcode||'')+'" spellcheck="false" autocomplete="off" class="pc"><span class="hint" data-a="hint"></span></label>'
    +'<div class="org">자동 제안 : '+origs.map(function(t){ return '<b>'+E(t)+'</b>'; }).join(' · ')+'</div>'
@@ -51204,7 +51214,7 @@ function edOpenV1596(key,anchor,ext){ edCloseV1596(); var o=null; if(ext)o={g:ex
     [['all',L],['me',LC]].forEach(function(e){ var box=d.querySelector('.pkL[data-l="'+e[0]+'"]'); if(!box)return; var A=e[1];
       var F=q?A.filter(function(x){ var h=nzq(x.std+' '+x.pc); return qT.every(function(t){ return h.indexOf(t)>=0; }); }):A; if(FXO)F=F.filter(function(x){ return isFx(x.std); }); else if(FXH)F=F.filter(function(x){ return !isFx(x.std); }); if(CHO)F=F.filter(isCh);
       if(e[0]==='me'){ var PF=pkF1689(A); F=F.filter(function(x){ return (!PF.t||pkTp1689(x.std)===PF.t)&&(!PF.s||pkSz1689(x.std)===PF.s); }); var ci2=d.querySelector('[data-a=csi]'); if(ci2&&EC)ci2.textContent='규격 '+((PF.t||PF.s)?F.length+' / ':'')+A.length+'개'; var pf=d.querySelector('[data-a=pkf]'); if(pf){ var ph=EC&&A.length?pkFHtml1689(A,PF):''; if(pf.__h!==ph){ pf.__h=ph; pf.innerHTML=ph; } } }   /* v1689 : 오른쪽 업체 목록 타입·규격 고르기 */
-      F=pkSortV1654(F);   /* v1654 : 머리줄 정렬 */
+      F=pkSortV1654(F);   /* v1654 : 머리줄 정렬 */ if(e[0]==='me')d.__meF=F;   /* v2005 : 오른쪽 목록 엑셀 */
       box.innerHTML=pkHdV1654(A)+(F.length?F.map(function(x){ var sl=SEL.has(x.std)&&x.std!==v; return '<button type="button" class="pkI'+(x.cu?' cuV':'')+(x.std===v?' on':'')+(x.std===g.std?' cur':'')+(sl?' sel':'')+'" data-std="'+E(x.std)+'" title="'+E(x.std)+'"><span class="ckV1636'+(sl?' on':'')+(x.std===v?' tg':'')+'" data-ck="'+E(x.std)+'" title="'+(x.std===v?'기준 규격':'체크 = 기준 규격으로 바꿀 대상 (여러 개 가능)')+'">'+(x.std===v?'★':(sl?'✓':''))+'</span><b>'+'<i class="rnV1932" data-rn="'+E(x.std)+'" title="규격·비고 고치기">✎</i>'+(window.stdHtmlV1920?stdHtmlV1920(x.std,E):E(x.std))+(x.chO&&(x.chO.length+(x.own?1:0))>1?'<em class="mcV1647" title="'+E('합친 품목 '+(x.chO.length+(x.own?1:0))+'개\n'+(x.own?x.std+' (기준)\n':'')+x.chO.join('\n'))+'">'+(x.chO.length+(x.own?1:0))+'</em>':'')+(x.std===v?'<em class="tgV1636">기준</em>':'')+'<em class="fxV1644'+(isFx(x.std)?' on':'')+'" data-fix="'+E(x.std)+'" title="'+(isFx(x.std)?'확정됨 (제품명으로 정함) — 누르면 확정 취소':'누르면 이 품명규격을 제품명으로 확정')+'">'+(isFx(x.std)?'✔':'확정')+'</em>'+((x.chO&&x.chO.length&&(x.chO.length+(x.own?1:0))<=1)||(x.chP&&!(x.chO&&x.chO.length))?'<em class="chgV1646" title="'+E((x.chO&&x.chO.length?'원래 규격 :\n'+x.chO.join('\n'):'')+(x.chP?(x.chO&&x.chO.length?'\n':'')+'품번 변경 : '+x.chP:''))+'">'+(x.chO&&(x.chO.length+(x.own?1:0))>1?'합침 '+(x.chO.length+(x.own?1:0))+'→1':(x.chO&&x.chO.length?'규격 변경':'품번 변경'))+'</em>':'')+((ext&&ext.raw&&ext.raw()&&x.raw&&x.raw.length)?'<small class="rwV1643" title="'+E(x.raw.join('\n'))+'">원본 : '+E(x.raw.slice(0,4).join(' · '))+(x.raw.length>4?' 외 '+(x.raw.length-4):'')+'</small>':'')+'</b>'+(x.cu&&window.cuHtmlV1652?window.cuHtmlV1652(x,e[0]):'')+'<code title="'+E(x.pc||'')+'">'+E(x.pc||'')+'</code><i'+(x.cu?' class="shpV1663" data-shp="'+E(x.std)+'" data-shl="'+e[0]+'" title="누르면 출고내역"':'')+'>'+won(x.n)+'건</i><u class="qV1695" title="출고 수량 합계">'+(x.q!=null?won(Math.round(x.q)):'-')+'</u></button>'; }).join(''):'<div class="pkN">'+(e[0]==='me'&&!EC?'열린 업체 없음':(q?'검색에 맞는 규격 없음':'규격 없음'))+'</div>');
       try{ var cmx=0; box.querySelectorAll('.pkI .cuV1652').forEach(function(c){ var w=c.scrollWidth; if(w>cmx)cmx=w; }); box.style.setProperty('--cuW',Math.max(70,Math.min(260,Math.ceil(cmx)+2))+'px'); }catch(_e){}   /* v1699 : 업체명 열 = 목록에서 가장 긴 업체명 폭(줄임표 없이) */
       var on=box.querySelector('.pkI.on'); if(on&&!box.__sc){ box.__sc=1; try{ on.scrollIntoView({block:'nearest'}); }catch(_e){} } });
@@ -56440,6 +56450,12 @@ setInterval(function(){ if(document.querySelector('.pcGrpV1977:not(.slV1978)'))p
 /* v2003 : «확정만 보기» 버튼 (꺼짐 = 연한 청록, 켜짐 = 청록 .onlyV1998) */
 #irEdV1596 .selActV1646 button.fxHV1701.fxVV2003{color:#0f766e;border-color:#99f6e4;background:#f0fdfa}
 #irEdV1596 .selActV1646 button.fxHV1701.fxVV2003:hover{border-color:#0f766e;background:#ccfbf1}
+</style>
+<script id="v2005-xl-me-js">document.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('#irEdV1596 [data-a=xlme]'); if(!b)return; e.preventDefault(); e.stopPropagation(); var d=document.getElementById('irEdV1596'); if(d&&d.__xlMe)d.__xlMe(); },true);</script>
+<style id="v2005-xl-me">
+/* v2005 : 오른쪽 업체 목록 머리 맨 오른쪽(저장 버튼 아래) 작은 «엑셀» 버튼 */
+#irEdV1596 .pkHcV1623 button.xlMeV2005{margin-left:auto;flex:none;height:28px;padding:0 12px 0 28px;border:1px solid #bbf7d0;border-radius:7px;background:#f0fdf4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.5' y='1.5' width='13' height='13' rx='2.5' fill='%23107c41'/%3E%3Cpath d='M5 4.5l6 7M11 4.5l-6 7' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 9px center/14px 14px;color:#15803d;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:none;transform:none}
+#irEdV1596 .pkHcV1623 button.xlMeV2005:hover{border-color:#16a34a;background-color:#dcfce7}
 </style>
 </body>
 <style id="v949-goal-title-and-receipt-date">
