@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2015';
+<script>window.APP_BUILD='v2016';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -11701,7 +11701,8 @@ function rankCore(rows,keyFn,labelFn,dimLabel,metaPrefix,drillBy,drillByLabel,mo
   const rankVisitCol=isMainCust?[{k:'_visit',t:'방문<br>필요',cls:'rankvisit',w:'40px',nosort:true,cell:o=>{const on=!!(state.retainVisit&&state.retainVisit[o.label]);return `<input type="checkbox" class="rankVisitChk" data-c="${esc(o.label)}" ${on?'checked':''} title="방문필요 체크" style="width:16px;height:16px;cursor:pointer;accent-color:#eab308">`;}}]:[];
   const rankCustLabel=o=>`<span class="rtvname${state.retainVisit&&state.retainVisit[o.label]?' vis':''}">${esc(o.label)}</span> ${catChip(o.label)}`;
   const isProductGroupRank=dimLabel==='품목군(품명)';
-  if(isProductGroupRank&&typeof rankPgCutV2013==='function'){ const _c=rankPgCutV2013(arr,tot); arr=_c.list; }   /* v2013 : 품목군 제품 표시 기준(핵심/나머지) */
+  if(isProductGroupRank&&typeof rankPgCutV2013==='function'){ const _c=rankPgCutV2013(arr,tot); arr=_c.list; }
+  if(isMainCust&&!state.rankVisitOnly&&typeof rankPgCutV2013==='function'){ const _c=rankPgCutV2013(arr,tot,'cu'); arr=_c.list; }   /* v2016 : 거래처 업체 표시 기준 */   /* v2013 : 품목군 제품 표시 기준(핵심/나머지) */
   const configuredGroupMix=new Map();if(isProductGroupRank)dfProductRows().forEach(p=>{const g=dfGroupOf(p);if(!g)return;let s=configuredGroupMix.get(g);if(!s){s=new Set();configuredGroupMix.set(g,s);}s.add(mixCatOf(p));});
   const rankGroupLabel=o=>`<span class="rank-group-toggle" data-rank-group="${esc(o.key)}"><span class="rank-group-toggle-caret">${state.rankGroupOpen===o.key?'▼':'▶'}</span>${esc(o.label)}</span>`;
   const rankMixCol={k:'mix',t:'구분',cell:o=>{const order=mixCats(),cats=[...new Set([...(configuredGroupMix.get(o.key)||[]),...(o.mixCats||[])])];if(!cats.length)order.forEach(k=>{if(Math.abs((o.mixA&&o.mixA[k])||0)>1e-9)cats.push(k);});cats.sort((a,b)=>order.indexOf(a)-order.indexOf(b));return (cats.length?cats:['기타']).map(c=>mixBadge(c)).join(' ');},sortVal:o=>{const order=mixCats(),cats=[...new Set([...(configuredGroupMix.get(o.key)||[]),...(o.mixCats||[])])];return cats.length?Math.min(...cats.map(c=>order.indexOf(c))):order.length;}};
@@ -11749,8 +11750,9 @@ function rankCore(rows,keyFn,labelFn,dimLabel,metaPrefix,drillBy,drillByLabel,mo
   if(drillBy&&!isProductGroupRank) opts.drill={by:drillBy,byLabel:drillByLabel,monthly:true,monRowsFor:o=>monSrc.filter(r=>keyFn(r)===o.key),rowsFor:o=>rows.filter(r=>keyFn(r)===o.key)};
   if(monAllowed){
     const yrBtns=monOn?` <span class="seg" id="rankYrSeg" style="margin-left:6px">`+years.slice().sort((a,b)=>a-b).map(y=>`<button data-y="${y}" class="${y===yr?'on':''}">${y}</button>`).join('')+`</span>`:'';
-    opts.controlsHtml=`<div class="ctrlbar"><button class="btn ghost" id="rankMonBtn" style="font-size:13px;padding:5px 12px;${monOn?'background:var(--navy);color:#fff;border-color:var(--navy)':''}">📅 ${isCust?'거래처 ':''}월별 매출액 ${monOn?'끄기':'보기'}</button>${isCust?`<button class="btn ghost" id="rankMixBtn" style="font-size:13px;padding:5px 12px;margin-left:4px;${state.rankMix?'background:#7c3aed;color:#fff;border-color:#7c3aed':''}">🎨 제품구분 ${state.rankMix?'끄기':'보기'}</button>`:''}${isCust&&!monOn?`<button class="btn ghost" id="rankArBtnV1214" title="기술개발 칸 대신 결제일·미수금(결제일 기준 남은 금액)을 표시합니다" style="font-size:13px;padding:5px 12px;margin-left:4px;${state.rankArV1214?'background:#b91c1c;color:#fff;border-color:#b91c1c':''}">💰 미수금관리${state.rankArV1214?' ✓':''}</button>`:''}${isMainCust?`<button class="btn ghost" id="rankVisitBtn" style="font-size:13px;padding:5px 12px;margin-left:4px;${state.rankVisitOnly?'background:#fef3c7;color:#713f12;border-color:#fcd34d':''}">🚩 방문필요 (${won(visitCount)})${state.rankVisitOnly?' ✓':''}</button>`:''}${isCust&&!monOn?`<button class="btn ghost" id="rankTrendBtnV1352" title="${state.rankMgrV1353?'다시 누르면 1~12월 추이그래프를 봅니다':'추이그래프 대신 고객관리·기술개발 담당자를 봅니다'}" style="font-size:13px;padding:5px 12px;margin-left:4px;${state.rankMgrV1353?'background:#0f766e;color:#fff;border-color:#0f766e':''}">👤 담당자${state.rankMgrV1353?' ✓':''}</button>`:''}${yrBtns} <span class="sub2">${monOn?`${yr}년 월별 금액 · 연도 버튼으로 전환(기본 올해)`:''}</span>${isProductGroupRank&&typeof rankPgCtlV2013==='function'?rankPgCtlV2013():''}</div>`;
-    opts.onMount=()=>{ const bb=$('#rankMonBtn'); bb&&bb.addEventListener('click',()=>{ state.rankMonthly=!state.rankMonthly; runAct(); }); { const mxb=$('#rankMixBtn'); if(mxb)mxb.addEventListener('click',()=>{ state.rankMix=!state.rankMix; runAct(); }); } const vb=$('#rankVisitBtn'); vb&&vb.addEventListener('click',()=>{ state.rankVisitOnly=!state.rankVisitOnly; runAct(); }); { const tvb=$('#rankTrendBtnV1352'); if(tvb)tvb.addEventListener('click',()=>{ state.rankMgrV1353=!state.rankMgrV1353; runAct(); }); } { const ab=$('#rankArBtnV1214'); if(ab)ab.addEventListener('click',async()=>{ state.rankArV1214=!state.rankArV1214; if(state.rankArV1214&&typeof arReady!=='undefined'){ try{ await arReady; }catch(_e){} } runAct(); }); } $('#result').querySelectorAll('.rankVisitChk').forEach(ch=>{ch.addEventListener('click',e=>e.stopPropagation());ch.addEventListener('change',async e=>{e.stopPropagation();const c=ch.dataset.c||'';if(!c)return;state.retainVisit=state.retainVisit||{};if(ch.checked)state.retainVisit[c]=true;else delete state.retainVisit[c];await saveSettings();runAct();});}); $('#result').querySelectorAll('#rankYrSeg button').forEach(b=>b.addEventListener('click',()=>{ state.rankMonYear=+b.dataset.y; runAct(); })); };
+    opts.controlsHtml=`<div class="ctrlbar"><button class="btn ghost" id="rankMonBtn" style="font-size:13px;padding:5px 12px;${monOn?'background:var(--navy);color:#fff;border-color:var(--navy)':''}">📅 ${isCust?'거래처 ':''}월별 매출액 ${monOn?'끄기':'보기'}</button>${isCust?`<button class="btn ghost" id="rankMixBtn" style="font-size:13px;padding:5px 12px;margin-left:4px;${state.rankMix?'background:#7c3aed;color:#fff;border-color:#7c3aed':''}">🎨 제품구분 ${state.rankMix?'끄기':'보기'}</button>`:''}${isCust&&!monOn?`<button class="btn ghost" id="rankArBtnV1214" title="기술개발 칸 대신 결제일·미수금(결제일 기준 남은 금액)을 표시합니다" style="font-size:13px;padding:5px 12px;margin-left:4px;${state.rankArV1214?'background:#b91c1c;color:#fff;border-color:#b91c1c':''}">💰 미수금관리${state.rankArV1214?' ✓':''}</button>`:''}${isMainCust?`<button class="btn ghost" id="rankVisitBtn" style="font-size:13px;padding:5px 12px;margin-left:4px;${state.rankVisitOnly?'background:#fef3c7;color:#713f12;border-color:#fcd34d':''}">🚩 방문필요 (${won(visitCount)})${state.rankVisitOnly?' ✓':''}</button>`:''}${isCust&&!monOn?`<button class="btn ghost" id="rankTrendBtnV1352" title="${state.rankMgrV1353?'다시 누르면 1~12월 추이그래프를 봅니다':'추이그래프 대신 고객관리·기술개발 담당자를 봅니다'}" style="font-size:13px;padding:5px 12px;margin-left:4px;${state.rankMgrV1353?'background:#0f766e;color:#fff;border-color:#0f766e':''}">👤 담당자${state.rankMgrV1353?' ✓':''}</button>`:''}${yrBtns} <span class="sub2">${monOn?`${yr}년 월별 금액 · 연도 버튼으로 전환(기본 올해)`:''}</span>${isProductGroupRank&&typeof rankPgCtlV2013==='function'?rankPgCtlV2013():''}${isMainCust&&!state.rankVisitOnly&&typeof rankPgCtlV2013==='function'?rankPgCtlV2013('cu'):''}</div>`;
+    opts.onMountV2016=1;
+    opts.onMount=()=>{ try{ if(isMainCust)rankMoveBtnsV2016(); }catch(_e){} const bb=$('#rankMonBtn'); bb&&bb.addEventListener('click',()=>{ state.rankMonthly=!state.rankMonthly; runAct(); }); { const mxb=$('#rankMixBtn'); if(mxb)mxb.addEventListener('click',()=>{ state.rankMix=!state.rankMix; runAct(); }); } const vb=$('#rankVisitBtn'); vb&&vb.addEventListener('click',()=>{ state.rankVisitOnly=!state.rankVisitOnly; runAct(); }); { const tvb=$('#rankTrendBtnV1352'); if(tvb)tvb.addEventListener('click',()=>{ state.rankMgrV1353=!state.rankMgrV1353; runAct(); }); } { const ab=$('#rankArBtnV1214'); if(ab)ab.addEventListener('click',async()=>{ state.rankArV1214=!state.rankArV1214; if(state.rankArV1214&&typeof arReady!=='undefined'){ try{ await arReady; }catch(_e){} } runAct(); }); } $('#result').querySelectorAll('.rankVisitChk').forEach(ch=>{ch.addEventListener('click',e=>e.stopPropagation());ch.addEventListener('change',async e=>{e.stopPropagation();const c=ch.dataset.c||'';if(!c)return;state.retainVisit=state.retainVisit||{};if(ch.checked)state.retainVisit[c]=true;else delete state.retainVisit[c];await saveSettings();runAct();});}); $('#result').querySelectorAll('#rankYrSeg button').forEach(b=>b.addEventListener('click',()=>{ state.rankMonYear=+b.dataset.y; runAct(); })); };
   }
   if(isCust && state.rankMix && !monOn){ /* v1215 : 제품구분 보기에서는 고객관리·기술개발 숨김, 거래처명 1줄 */ cols=cols.filter(c=>c.k!=='_s'&&c.k!=='_t'); opts.tableClass=((opts.tableClass||'')+' rank-mix-v1215').trim(); }
   if(isCust && !monOn && !state.rankMgrV1353){   /* v1353 : 추이그래프가 기본, «👤 담당자»를 누르면 담당자 칸 */ /* v1352 : 📈 추이그래프 — 고객관리·기술개발 숨기고 거래처 칸 오른쪽에 1~12월 추이선 */
@@ -70465,35 +70467,42 @@ td .m1V2006.tag{display:block;width:max-content;margin:0 auto}
 #result #tbl.pgTrendV2011 .df-sharebar,#result #tbl.pgTrendV2011 .bar{max-width:80px}
 </style>
 <script id="v2013-pg-core">
-/* v2013 : 품목군(품명) 매출순위 — «제품 표시 기준» (제품표시 기준 상위 N개 / 비중 기준 상위 N%) · 핵심/나머지 보기
-   설정은 이 PC(localStorage rankPgV2013) 에 보관 */
+/* v2013 : 품목군(품명) 매출순위 «제품 표시 기준» · v2016 : 거래처 매출순위 «업체 표시 기준»(k='cu') 같이 씀
+   설정은 이 PC(localStorage rankPgV2014 / rankCuV2016) — 기본 비중 100% */
 (function(){
- function st(){ var o=window.__rankPgStV2013; if(!o){ try{ o=JSON.parse(localStorage.getItem('rankPgV2014')||'null'); }catch(_e){} if(!o||typeof o!=='object')o={}; if(o.mode!=='count'&&o.mode!=='share')o.mode='share'; if(!(o.th>0&&o.th<=100))o.th=100; if(!(o.topN>=0))o.topN=0; o.rest=!!o.rest; window.__rankPgStV2013=o; } return o; }
- function save(){ try{ localStorage.setItem('rankPgV2014',JSON.stringify(st())); }catch(_e){} }
- window.rankPgCutV2013=function(arr,tot){ var o=st(), n=arr.length, core=n;
+ var LS={pg:'rankPgV2014',cu:'rankCuV2016'}, NM={pg:'제품',cu:'업체'};
+ window.__rankPgStsV2016=window.__rankPgStsV2016||{};
+ function st(k){ k=k||'pg'; var S=window.__rankPgStsV2016, o=S[k]; if(!o){ try{ o=JSON.parse(localStorage.getItem(LS[k])||'null'); }catch(_e){} if(!o||typeof o!=='object')o={}; if(o.mode!=='count'&&o.mode!=='share')o.mode='share'; if(!(o.th>0&&o.th<=100))o.th=100; if(!(o.topN>=0))o.topN=0; o.rest=!!o.rest; S[k]=o; if(k==='pg')window.__rankPgStV2013=o; } return o; }
+ function save(k){ try{ localStorage.setItem(LS[k],JSON.stringify(st(k))); }catch(_e){} }
+ window.__rankPgInfosV2016={};
+ window.rankPgCutV2013=function(arr,tot,k){ k=k||'pg'; var o=st(k), n=arr.length, core=n;
    if(o.mode==='count')core=o.topN>0?Math.min(n,Math.round(o.topN)):n;
    else if(o.th>=100)core=n;
    else { var acc=0, lim=(tot||0)*o.th/100; core=0; for(var i=0;i<n;i++){ core=i+1; acc+=arr[i].amt; if(acc>=lim-0.5)break; } }
    var coreAmt=0; for(var j=0;j<core;j++)coreAmt+=arr[j].amt;
-   window.__rankPgInfoV2013={core:core,total:n,share:tot?coreAmt/tot*100:0};
+   var I={core:core,total:n,share:tot?coreAmt/tot*100:0}; window.__rankPgInfosV2016[k]=I; if(k==='pg')window.__rankPgInfoV2013=I;
    return {list:o.rest?arr.slice(core):arr.slice(0,core)}; };
- window.rankPgCtlV2013=function(){ var o=st(), I=window.__rankPgInfoV2013||{core:0,total:0,share:0}, cm=o.mode==='count';
+ window.rankPgCtlV2013=function(k){ k=k||'pg'; var o=st(k), I=window.__rankPgInfosV2016[k]||{core:0,total:0,share:0}, cm=o.mode==='count', N=NM[k];
    var tops=[10,20,30,50,0], pcts=[100,90,80,70,60,50];
-   var sel=cm?'<select id="pgTopV2013">'+tops.concat(tops.indexOf(o.topN)<0?[o.topN]:[]).map(function(v){ return '<option value="'+v+'"'+(v===o.topN?' selected':'')+'>'+(v?'상위 '+v+'개':'전체')+'</option>'; }).join('')+'</select><input type="number" id="pgTopInV2013" value="'+(o.topN||'')+'" placeholder="전체" min="1" max="999" step="1">'
-     :'<select id="pgThV2013">'+pcts.concat(pcts.indexOf(o.th)<0?[o.th]:[]).map(function(v){ return '<option value="'+v+'"'+(v===o.th?' selected':'')+'>상위 '+v+'%</option>'; }).join('')+'</select><input type="number" id="pgThInV2013" value="'+o.th+'" min="1" max="100" step="1">';
-   return '<span class="pgCoreV2013"><b class="t">제품 표시 기준</b>'
-     +'<button type="button" class="m'+(cm?' on':'')+'" data-pgm="count">제품표시 기준</button><button type="button" class="m'+(!cm?' on':'')+'" data-pgm="share">비중 기준</button>'
+   var sel=cm?'<select data-f="top">'+tops.concat(tops.indexOf(o.topN)<0?[o.topN]:[]).map(function(v){ return '<option value="'+v+'"'+(v===o.topN?' selected':'')+'>'+(v?'상위 '+v+'개':'전체')+'</option>'; }).join('')+'</select><input type="number" data-f="topIn" value="'+(o.topN||'')+'" placeholder="전체" min="1" max="999" step="1">'
+     :'<select data-f="th">'+pcts.concat(pcts.indexOf(o.th)<0?[o.th]:[]).map(function(v){ return '<option value="'+v+'"'+(v===o.th?' selected':'')+'>상위 '+v+'%</option>'; }).join('')+'</select><input type="number" data-f="thIn" value="'+o.th+'" min="1" max="100" step="1">';
+   return '<span class="pgCoreV2013" data-k="'+k+'"><b class="t">'+N+' 표시 기준</b>'
+     +'<button type="button" class="m'+(cm?' on':'')+'" data-pgm="count">'+N+'표시 기준</button><button type="button" class="m'+(!cm?' on':'')+'" data-pgm="share">비중 기준</button>'
      +'<span class="l">'+(cm?'건수':'비중')+'</span>'+sel
      +'<span class="inf">표시 '+I.core+'개 / 전체 '+I.total+'개 · 비중 '+(+I.share).toFixed(1)+'%</span>'
      +'<span class="tg"><button type="button" data-pgr="0" class="'+(!o.rest?'on':'')+'">핵심 '+I.core+'개</button><button type="button" data-pgr="1" class="'+(o.rest?'on':'')+'">나머지 '+Math.max(0,I.total-I.core)+'개</button></span></span>'; };
- function go(){ save(); state.sortKey=null; try{ runAct(); }catch(_e){} }
- document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('.pgCoreV2013 button'); if(!b)return; var o=st();
-   if(b.dataset.pgm){ if(o.mode===b.dataset.pgm)return; o.mode=b.dataset.pgm; o.rest=false; go(); }
-   else if(b.dataset.pgr!=null){ var r=b.dataset.pgr==='1'; if(o.rest===r)return; o.rest=r; go(); } });
- document.addEventListener('change',function(e){ var t=e.target; if(!t||!t.closest||!t.closest('.pgCoreV2013'))return; var o=st(), v=Math.round(+t.value||0);
-   if(t.id==='pgThV2013'||t.id==='pgThInV2013'){ if(v>=1&&v<=100){ o.th=v; o.rest=false; go(); } }
-   else if(t.id==='pgTopV2013'||t.id==='pgTopInV2013'){ if(v>=0&&(v>=1||t.id==='pgTopV2013'||t.value==='')){ o.topN=v; o.rest=false; go(); } } });
- document.addEventListener('keydown',function(e){ if(e.key==='Enter'&&e.target&&(e.target.id==='pgThInV2013'||e.target.id==='pgTopInV2013'))e.target.blur(); });
+ function kOf(el){ var w=el.closest('.pgCoreV2013'); return w&&w.dataset.k||'pg'; }
+ function go(k){ save(k); state.sortKey=null; try{ runAct(); }catch(_e){} }
+ document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('.pgCoreV2013 button'); if(!b)return; var k=kOf(b), o=st(k);
+   if(b.dataset.pgm){ if(o.mode===b.dataset.pgm)return; o.mode=b.dataset.pgm; o.rest=false; go(k); }
+   else if(b.dataset.pgr!=null){ var r=b.dataset.pgr==='1'; if(o.rest===r)return; o.rest=r; go(k); } });
+ document.addEventListener('change',function(e){ var t=e.target; if(!t||!t.closest||!t.closest('.pgCoreV2013')||!t.dataset.f)return; var k=kOf(t), o=st(k), f=t.dataset.f, v=Math.round(+t.value||0);
+   if(f==='th'||f==='thIn'){ if(v>=1&&v<=100){ o.th=v; o.rest=false; go(k); } }
+   else if(f==='top'||(f==='topIn'&&(v>=1||t.value===''))){ if(v>=0){ o.topN=v; o.rest=false; go(k); } } });
+ document.addEventListener('keydown',function(e){ var t=e.target; if(e.key==='Enter'&&t&&t.closest&&t.closest('.pgCoreV2013')&&t.tagName==='INPUT')t.blur(); });
+ /* v2016 : 거래처 매출순위 — 💰 미수금관리·🚩 방문필요 버튼을 «표 검색» 왼쪽으로 */
+ window.rankMoveBtnsV2016=function(){ var tools=document.querySelector('#result .rhead .rhead-tools'); if(!tools)return; var lab=tools.querySelector('.rhead-search-label')||tools.firstChild;
+   ['rankArBtnV1214','rankVisitBtn'].forEach(function(id){ var bs=document.querySelectorAll('#'+id); for(var i=0;i<bs.length;i++){ var b=bs[i]; if(b.closest('.rhead-tools')&&bs.length>1){ b.remove(); continue; } b.classList.add('rkMvV2016'); b.style.marginLeft='0'; tools.insertBefore(b,lab); } }); };
 })();
 </script>
 <style id="v2013-pg-core-css">
@@ -70508,5 +70517,9 @@ td .m1V2006.tag{display:block;width:max-content;margin:0 auto}
 .pgCoreV2013 .tg{display:inline-flex;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden}
 .pgCoreV2013 .tg button{font-family:inherit;font-size:13px;font-weight:700;padding:7px 14px;border:0;background:#fff;color:#334155;cursor:pointer}
 .pgCoreV2013 .tg button.on{background:#1e3a5f;color:#fff}
+</style>
+<style id="v2016-rank-cu-css">
+#result .rhead-tools .rkMvV2016{font-size:13px;padding:6px 12px;white-space:nowrap}
+#result .ctrlbar .pgCoreV2013[data-k="cu"]{margin-left:6px}
 </style>
 </html>
