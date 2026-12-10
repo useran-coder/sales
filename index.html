@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2013';
+<script>window.APP_BUILD='v2014';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -70467,17 +70467,18 @@ td .m1V2006.tag{display:block;width:max-content;margin:0 auto}
 /* v2013 : 품목군(품명) 매출순위 — «제품 표시 기준» (제품표시 기준 상위 N개 / 비중 기준 상위 N%) · 핵심/나머지 보기
    설정은 이 PC(localStorage rankPgV2013) 에 보관 */
 (function(){
- function st(){ var o=window.__rankPgStV2013; if(!o){ try{ o=JSON.parse(localStorage.getItem('rankPgV2013')||'null'); }catch(_e){} if(!o||typeof o!=='object')o={}; if(o.mode!=='count'&&o.mode!=='share')o.mode='share'; if(!(o.th>0&&o.th<=100))o.th=80; if(!(o.topN>0))o.topN=20; o.rest=!!o.rest; window.__rankPgStV2013=o; } return o; }
- function save(){ try{ localStorage.setItem('rankPgV2013',JSON.stringify(st())); }catch(_e){} }
+ function st(){ var o=window.__rankPgStV2013; if(!o){ try{ o=JSON.parse(localStorage.getItem('rankPgV2014')||'null'); }catch(_e){} if(!o||typeof o!=='object')o={}; if(o.mode!=='count'&&o.mode!=='share')o.mode='share'; if(!(o.th>0&&o.th<=100))o.th=100; if(!(o.topN>=0))o.topN=0; o.rest=!!o.rest; window.__rankPgStV2013=o; } return o; }
+ function save(){ try{ localStorage.setItem('rankPgV2014',JSON.stringify(st())); }catch(_e){} }
  window.rankPgCutV2013=function(arr,tot){ var o=st(), n=arr.length, core=n;
-   if(o.mode==='count')core=Math.min(n,Math.max(1,Math.round(o.topN)));
+   if(o.mode==='count')core=o.topN>0?Math.min(n,Math.round(o.topN)):n;
+   else if(o.th>=100)core=n;
    else { var acc=0, lim=(tot||0)*o.th/100; core=0; for(var i=0;i<n;i++){ core=i+1; acc+=arr[i].amt; if(acc>=lim-0.5)break; } }
    var coreAmt=0; for(var j=0;j<core;j++)coreAmt+=arr[j].amt;
    window.__rankPgInfoV2013={core:core,total:n,share:tot?coreAmt/tot*100:0};
    return {list:o.rest?arr.slice(core):arr.slice(0,core)}; };
  window.rankPgCtlV2013=function(){ var o=st(), I=window.__rankPgInfoV2013||{core:0,total:0,share:0}, cm=o.mode==='count';
-   var tops=[10,20,30,50], pcts=[90,80,70,60,50];
-   var sel=cm?'<select id="pgTopV2013">'+tops.concat(tops.indexOf(o.topN)<0?[o.topN]:[]).map(function(v){ return '<option value="'+v+'"'+(v===o.topN?' selected':'')+'>상위 '+v+'개</option>'; }).join('')+'</select><input type="number" id="pgTopInV2013" value="'+o.topN+'" min="1" max="999" step="1">'
+   var tops=[10,20,30,50,0], pcts=[100,90,80,70,60,50];
+   var sel=cm?'<select id="pgTopV2013">'+tops.concat(tops.indexOf(o.topN)<0?[o.topN]:[]).map(function(v){ return '<option value="'+v+'"'+(v===o.topN?' selected':'')+'>'+(v?'상위 '+v+'개':'전체')+'</option>'; }).join('')+'</select><input type="number" id="pgTopInV2013" value="'+(o.topN||'')+'" placeholder="전체" min="1" max="999" step="1">'
      :'<select id="pgThV2013">'+pcts.concat(pcts.indexOf(o.th)<0?[o.th]:[]).map(function(v){ return '<option value="'+v+'"'+(v===o.th?' selected':'')+'>상위 '+v+'%</option>'; }).join('')+'</select><input type="number" id="pgThInV2013" value="'+o.th+'" min="1" max="100" step="1">';
    return '<span class="pgCoreV2013"><b class="t">제품 표시 기준</b>'
      +'<button type="button" class="m'+(cm?' on':'')+'" data-pgm="count">제품표시 기준</button><button type="button" class="m'+(!cm?' on':'')+'" data-pgm="share">비중 기준</button>'
@@ -70490,7 +70491,7 @@ td .m1V2006.tag{display:block;width:max-content;margin:0 auto}
    else if(b.dataset.pgr!=null){ var r=b.dataset.pgr==='1'; if(o.rest===r)return; o.rest=r; go(); } });
  document.addEventListener('change',function(e){ var t=e.target; if(!t||!t.closest||!t.closest('.pgCoreV2013'))return; var o=st(), v=Math.round(+t.value||0);
    if(t.id==='pgThV2013'||t.id==='pgThInV2013'){ if(v>=1&&v<=100){ o.th=v; o.rest=false; go(); } }
-   else if(t.id==='pgTopV2013'||t.id==='pgTopInV2013'){ if(v>=1){ o.topN=v; o.rest=false; go(); } } });
+   else if(t.id==='pgTopV2013'||t.id==='pgTopInV2013'){ if(v>=0&&(v>=1||t.id==='pgTopV2013'||t.value==='')){ o.topN=v; o.rest=false; go(); } } });
  document.addEventListener('keydown',function(e){ if(e.key==='Enter'&&e.target&&(e.target.id==='pgThInV2013'||e.target.id==='pgTopInV2013'))e.target.blur(); });
 })();
 </script>
