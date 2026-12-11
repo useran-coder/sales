@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2036';
+<script>window.APP_BUILD='v2037';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -3311,6 +3311,8 @@ function salesDupItems(dup){var out=[];(dup||salesDupRows()).forEach(function(m)
    예전 자료는 품번 PDCOVER… 또는 고객 'PD회계입고'로 보조 판정합니다.
    상단 '매출 구분' 버튼에서 [PD포함]을 누르면 합쳐서 볼 수 있습니다.
    ══════════════════════════════════════════════════════════ */
+/* v2037 : 기계장치(설비) 매각 판정 — 품명이 «기계장치»로 시작(ERP 품번 MAIN00040·MAIN00041 등) */
+function isAssetSaleV2037(r){ return /^\s*기계\s*장치/.test(String((r&&r.name)||'')); }
 function isPdRecV680(r){
   try{
     var wh=String((r&&r.wh)||'').trim();
@@ -3338,6 +3340,7 @@ function rebuildCUR(){ CUR=[];
         _po.n++; _po.amt+=(+r.supply||0); _po.qty+=(+r.qty||0); if(r.d>_po.last)_po.last=r.d; PD_EXCL_V680.prod.set(_pk,_po);
       }catch(_e2){}
       if(!_pdOn)return; }
+    if(isAssetSaleV2037(r))return;   /* v2037 : 기계장치(설비) 매각은 매출 아님 */
     const [Y,M,D]=r.d.split('-').map(Number); const d=new Date(Y,M-1,D);
     CUR.push({ d, ym:`${Y}-${String(M).padStart(2,'0')}`, y:String(Y), wk:weekKey(d), half:`${Y}-H${M<=6?1:2}`, q:`${Y}-Q${Math.ceil(M/3)}`,
       cust:custAlias(r.cust), code:r.code, name:r.name, spec:r.spec, bigo:r.bigo||'', wh:r.wh||'', pd:isPdRecV680(r),
@@ -3432,7 +3435,7 @@ function buildSummary(){
     const bi=$('#bepInput'); if(bi&&document.activeElement!==bi) bi.value=_bv?_bv.toLocaleString('en-US'):''; const bm=$('#bepInputM'); if(bm&&document.activeElement!==bm) bm.value=_bv?Math.round(_bv/12).toLocaleString('en-US'):''; }
   if(document.getElementById('mgrChipsS')) mountMgrFilter('mgr', rerun); setTimeout(()=>mountFilters2(rerun),0);
   $('#summary').innerHTML=`
-    <div class="kpi"><div class="lab">총 매출 <small>(${state.basis}·${plab})</small></div><div class="val">${won(amt)}<small> 원</small></div><div class="sub2" style="margin-top:3px;font-size:10px;color:#b0b8c4">임대료 · PD사업부 기성 제외</div></div>
+    <div class="kpi"><div class="lab">총 매출 <small>(${state.basis}·${plab})</small></div><div class="val">${won(amt)}<small> 원</small></div><div class="sub2" style="margin-top:3px;font-size:10px;color:#b0b8c4">PD사업부 출고 · 기계장치 매각 제외</div></div>
     <div class="kpi"><div class="lab">거래처 수</div><div class="val">${cust.toLocaleString()}<small> 개 · ${pr.length.toLocaleString()}건</small></div></div>
     <div class="kpi"><div class="lab">품목 구성</div><div class="compose">품목군 <b>${grp.toLocaleString()}</b>종 · 품목 <b>${itemN.toLocaleString()}</b>개</div></div>
     ${homeSpecKindKpi(pr)}
@@ -70983,5 +70986,75 @@ td .m1V2006.tag{display:block;width:max-content;margin:0 auto}
 .wrExV2036 .xtb tr.e td{color:#94a3b8;text-align:left!important;font-size:11.5px}
 .wrExV2036 .xn{margin-top:6px;font-size:11px;color:#64748b}
 @media print{.wrExV2036 .xt{display:none}}
+</style>
+<script id="v2037-wr-excl2">
+/* v2037 : 주간보고 «🚫 매출실적 제외 항목» 세분화 — 원본 출고(datasets)부터 다시 따져 단계별로 표시
+   매출에서 빠짐: ① PD사업부 출고(출고창고 PD) ② 기계장치 매각 ③ 제외 거래처 ④ 고철 차감(반영률 밖)
+   참고: ⑤ 중복 올림 줄(같은 출고가 두 파일) / 포함 중·확인 필요: 임대료·차량운반구·매각 표기 */
+(function(){
+ function E(x){ return String(x==null?'':x).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+ function N(v){ v=Math.round(+v||0); return v?v.toLocaleString('ko-KR'):'<span class="wr-zero">-</span>'; }
+ function G(key,label,cls,note){ return {key:key,label:label,cls:cls,note:note,m:Array(13).fill(0),t:0,n:0,items:new Map()}; }
+ function add(g,k,m,v,tip){ if(!v)return; g.m[m]+=v; g.t+=v; g.n++; var o=g.items.get(k); if(!o){ o={k:k,m:Array(13).fill(0),t:0,n:0,tip:tip||''}; g.items.set(k,o); } o.m[m]+=v; o.t+=v; o.n++; }
+ var CHK=/임대료|차량운반구|매각|양도/;
+ window.wrExclNoteV2036=function(model){ try{
+   var y=+model.y, bk=state.basis==='공급가'?'supply':'total', pct=(typeof scrapRatePct==='function')?scrapRatePct():80, pdOn=!!state.pdInclude;
+   var gPd=G('pd','PD사업부 출고','g4','출고창고 PD — 상단 «매출 구분 PD포함»을 누르면 합산'),
+       gAs=G('as','기계장치 매각','g5','설비 판매 · 영업 매출 아님 — 전 화면 공통 제외'),
+       gEx=G('ex','제외 거래처','g1','매출 목표 «거래처 제외» 또는 거래처 담당자 «제외»'),
+       gSc=G('sc','고철 차감 ('+(100-pct)+'%)','g2','고철업체 또는 품명 고철·스크랩·부산물·비철·폐기물 → '+pct+'%만 반영'),
+       gDu=G('du','중복 올림 줄 (참고)','g6','같은 출고가 두 파일에 있어 한 번만 셈 — 원래 매출 아님'),
+       gCk=G('ck','확인 필요 (포함 중)','g7','매출실적에 들어가 있음 — 영업 매출이 아니면 알려주면 제외');
+   var plan=(typeof salesDupPlan==='function')?salesDupPlan():null, rawT=0;
+   (datasets||[]).forEach(function(ds,di){ (ds&&ds.recs||[]).forEach(function(r){ var ds0=String(r&&r.d||''); if(+ds0.slice(0,4)!==y)return; var m=+ds0.slice(5,7); if(!(m>=1&&m<=12))return;
+     var v=+r[bk]||0, cu=(typeof custAlias==='function')?custAlias(r.cust):r.cust, nm=String(r.name||'');
+     if(typeof salesDupShouldSkip==='function'&&salesDupShouldSkip(plan,ds,di,r)){ add(gDu,cu+' · '+nm,m,v); return; }
+     rawT+=v;
+     if(!pdOn&&typeof isPdRecV680==='function'&&isPdRecV680(r)){ add(gPd,cu,m,v); return; }
+     if(typeof isAssetSaleV2037==='function'&&isAssetSaleV2037(r)){ add(gAs,cu+(r.bigo?' · '+String(r.bigo).slice(0,40):''),m,v,String(r.d||'')+' '+String(r.bigo||'')); return; }
+     var rr={cust:cu,name:nm,supply:r.supply,total:r.total};
+     if(fcIsExcludedCust(cu)){ add(gEx,cu,m,v); return; }
+     if(isScrapSale(rr)){ var d=rawAmtOf(rr)-amtOf(rr); add(gSc,isScrapVendor(cu)?cu:(cu+' · '+(nm||'고철')),m,d,'고철 매출 '+Math.round(v).toLocaleString('ko-KR')+'원'); }
+     if(CHK.test(nm)||CHK.test(String(r.bigo||'')))add(gCk,cu+' · '+nm,m,isScrapSale(rr)?amtOf(rr):v,String(r.d||'')+' '+String(r.bigo||'')); }); });
+   var outG=[gPd,gAs,gEx,gSc].filter(function(g){ return !(g===gPd&&pdOn); }), exS=outG.reduce(function(a,g){ return a+g.t; },0), tt=Array(13).fill(0);
+   outG.forEach(function(g){ for(var i=1;i<=12;i++)tt[i]+=g.m[i]; });
+   var open=true; try{ open=localStorage.getItem('wrExclV2036')!=='0'; }catch(_e){}
+   var chip=function(g){ return '<span class="xc '+g.cls+'" title="'+E(g.note)+'">'+E(g.label.replace(/ \(.*\)$/,''))+' <em>'+N(g.t)+'원</em></span>'; };
+   var head='<div class="wrExV2036 wrEx2V2037"><div class="xh"><b>🚫 매출실적 제외 항목</b>'+outG.map(chip).join('')
+     +'<span class="xc c3">제외 합계 <em>'+N(exS)+'원</em></span>'
+     +(gCk.t?'<span class="xc g7">확인 필요 <em>'+N(gCk.t)+'원</em></span>':'')
+     +'<span class="xs">'+y+'년 · 원본 출고 '+N(rawT)+'원 − 제외 = 매출실적</span>'
+     +'<button type="button" class="xt" data-wrex="1">'+(open?'상세 접기 ▴':'상세 보기 ▾')+'</button></div>';
+   if(!open)return head+'</div>';
+   var cols=function(a){ var h=''; for(var i=1;i<=12;i++)h+='<td>'+N(a[i])+'</td>'; return h; };
+   var grp=function(g,lim){ var r='<tr class="g '+g.cls+'"><td title="'+E(g.note)+'">'+E(g.label)+' <small>'+g.items.size+'곳·'+g.n+'건</small></td><td class="wr-total-col">'+N(g.t)+'</td>'+cols(g.m)+'</tr>';
+     var L=[...g.items.values()].sort(function(a,b){ return b.t-a.t; });
+     if(!L.length)return r+'<tr class="e"><td colspan="14">해당 없음</td></tr>';
+     L.slice(0,lim).forEach(function(o){ r+='<tr><td title="'+E(o.k+(o.tip?' · '+o.tip:''))+'">· '+E(o.k)+(o.n>1?' <small>'+o.n+'건</small>':'')+'</td><td class="wr-total-col">'+N(o.t)+'</td>'+cols(o.m)+'</tr>'; });
+     if(L.length>lim){ var rest=L.slice(lim), rm=Array(13).fill(0), rt=0; rest.forEach(function(o){ rt+=o.t; for(var i=1;i<=12;i++)rm[i]+=o.m[i]; }); r+='<tr class="e2"><td>· 외 '+rest.length+'곳</td><td class="wr-total-col">'+N(rt)+'</td>'+cols(rm)+'</tr>'; }
+     return r; };
+   var rows=outG.map(function(g){ return grp(g,15); }).join('');
+   rows+='<tr class="g g3"><td>제외 합계 (매출실적에서 빠진 금액)</td><td class="wr-total-col">'+N(exS)+'</td>'+cols(tt)+'</tr>';
+   if(gCk.t)rows+=grp(gCk,25);
+   if(gDu.t)rows+=grp(gDu,10);
+   var th='<th style="width:14%">구분</th><th style="width:9%">합계액</th>'; for(var j=1;j<=12;j++)th+='<th style="width:6.41%">'+j+'월</th>';
+   return head+'<div class="wr-tablewrap"><table class="wr-table wr-annual-table xtb"><thead><tr>'+th+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
+     +'<div class="xn">빠지는 순서: 중복 올림 줄 → PD사업부 출고 → 기계장치 매각 → 제외 거래처 → 고철 차감 · «포함 중 · 확인 필요»는 매출실적에 들어가 있는 임대료·차량운반구·매각 표기 줄 (빼야 하면 알려주면 제외)</div></div>';
+ }catch(_e){ try{ console.warn('wrExcl',_e); }catch(_e2){} return ''; } };
+})();
+</script>
+<style id="v2037-wr-excl2-css">
+.wrEx2V2037 .xc.g4{background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
+.wrEx2V2037 .xc.g5{background:#ecfeff;border-color:#a5f3fc;color:#155e75}
+.wrEx2V2037 .xc.g1{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.wrEx2V2037 .xc.g2{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+.wrEx2V2037 .xc.g7{background:#fefce8;border-color:#fde047;color:#854d0e}
+.wrEx2V2037 .xtb tr.g td small{font-weight:600;opacity:.75;margin-left:4px}
+.wrEx2V2037 .xtb tr td small{color:#64748b;font-size:10.5px}
+.wrEx2V2037 .xtb tr.g4 td{background:#eef2ff;color:#3730a3}
+.wrEx2V2037 .xtb tr.g5 td{background:#ecfeff;color:#155e75}
+.wrEx2V2037 .xtb tr.g7 td{background:#fefce8;color:#854d0e;border-top:2px solid #fde047}
+.wrEx2V2037 .xtb tr.g6 td{background:#f8fafc;color:#64748b}
+.wrEx2V2037 .xtb tr.e2 td{color:#64748b;font-style:italic}
 </style>
 </html>
