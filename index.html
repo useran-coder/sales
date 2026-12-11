@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2039';
+<script>window.APP_BUILD='v2040';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -5346,6 +5346,8 @@ function wrPage1(model){
   const wkColCls=(idx)=>idx===selWeekIdx?'wr-sel-week':(selWeekIdx<0&&idx===currentWeekIdx?'wr-current-date':'');
   const pdJump="event.stopPropagation();state.act='trend';state.trend.pdOpen=true;runAct();setTimeout(function(){var e=document.getElementById('pdToggle');if(e)e.scrollIntoView({behavior:'smooth',block:'center'});},150);";
   const arows=model.annualRows.map((r,i)=>{
+    /* v2040 : 목표 N안 행이 확정월에도 월 목표를 보여 목표액 행과 같아짐 → 목표액 행 숨김(계산·아래 목표액 보기는 그대로) */
+    if(i===0&&model.annualRows[1]&&model.annualRows[1].dispVals)return '';
     const asPct=(i===3)||r.isPct;
     const lab=r.pdLink?`<b class="wr-pd-link" onclick="${pdJump}" title="🏭 PD 사업부 임가공비로 이동">${r.label} ▸</b>`:`<b>${r.label}</b>`;
     const rowCls=[r.pdRatio?'wr-pd-ratio':'',r.label==='매출실적'?'wr-annual-actual':''].filter(Boolean).join(' ');
@@ -6096,7 +6098,7 @@ function weeklyReport(page){
 }
 function wrExport1(model){
   const wb=XLSX.utils.book_new(), h1=[['구분','합계액',...Array.from({length:12},(_,i)=>i+1+'월')]];
-  model.annualRows.forEach((r,i)=>{ const asPct=(i===3)||r.isPct; h1.push([r.label,asPct?(r.total==null?'':r.total/100):r.total,...(r.dispVals||r.vals).slice(1).map(v=>asPct?(v==null?'':v/100):Math.round(v||0))]); });
+  model.annualRows.forEach((r,i)=>{ if(i===0&&model.annualRows[1]&&model.annualRows[1].dispVals)return; const asPct=(i===3)||r.isPct; h1.push([r.label,asPct?(r.total==null?'':r.total/100):r.total,...(r.dispVals||r.vals).slice(1).map(v=>asPct?(v==null?'':v/100):Math.round(v||0))]); });
   const beforeEnd=new Date(model.rangeStart);beforeEnd.setDate(beforeEnd.getDate()-1);
   const wh=['NO','업체','고객관리',`${model.y}년도 목표액`,model.isCustom?`이전 실적(~${wrDateText(beforeEnd)})`:(model.m>1?`1~${model.m-1}월 실적`:'전월 실적'),'연 달성률%','잔여 목표액',model.isCustom?'기간 목표':`${model.m}월 목표`,...model.ranges.map(r=>model.isCustom?`${wrDateText(r.sDate)}~${wrDateText(r.eDate)}`:`${r.n}주(${r.s}~${r.e})`),'달성금액',model.isCustom?'기간 달성률%':'월 달성률%','비고'];
   const visibleRows=wrP1VisibleRows(model);
