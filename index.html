@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2064';
+<script>window.APP_BUILD='v2065';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -65505,7 +65505,7 @@ function curM(){ return S.ui[G()+'M']||''; }
 function tkOfMd(md){ return S.tm[G()+'|'+md]||autoT(md); }
 function tfOn(){ var f=S.ui[G()+'TF']; if(!f||curM())return ''; var A=G()==='hb'?HB:IF; return A.some(function(a){ return a.k===f; })?f:''; }
 function listFor(){ var q=String(S.ui.q||'').toLowerCase().trim(), md=curM(), tf=tfOn(), out=[];
-  allFor().forEach(function(o){ var x=o.g, rows=o.rows; if(md&&x._md!==md)return; if(tf&&tkOfMd(x._md)!==tf)return; if(q&&[x.std,x.pcode,x.code].join(' ').toLowerCase().indexOf(q)<0)return;
+  allFor().forEach(function(o){ var x=o.g, rows=o.rows; if(md&&!S.ui[G()+'Mp']&&x._md!==md)return;   /* v2065 [사용자 «제품을 고르면 오른쪽만 바뀌어야 하는데 목록에 고른 것만 보임»] : 줄을 눌러 정해진 종류(Mp)는 목록 거르기에 안 씀 — 종류 칸에서 직접 고른 것만 거름 */ if(tf&&tkOfMd(x._md)!==tf)return; if(q&&[x.std,x.pcode,x.code].join(' ').toLowerCase().indexOf(q)<0)return;
     var last=0,lp=0,lt=0,lm=new Set(); var spm=new Map(), bgL='', bgT=-1, bgs=new Set(); rows.forEach(function(r){ var t=tOf(r); if(t>last)last=t; var p=upOf(r); if(p>0&&t>=lt){ lt=t; lp=p; } var L=lenOf(r); if(L)lm.add(L); var sp=String(r.spec||'').trim(); if(sp)spm.set(sp,(spm.get(sp)||0)+1); var bg=String(r.bigo||'').trim(); if(bg){ bgs.add(bg); if(t>=bgT){ bgT=t; bgL=bg; } } });
     var spA=Array.from(spm.entries()).sort(function(a,b){ return b[1]-a[1]; });
     var cuM=new Map(); rows.forEach(function(r){ var c=String(r.cust||'').trim(); if(!c)return; c=aliasOf(c)||c; var ce=cuM.get(c); if(!ce)cuM.set(c,ce=[c,0,0]); ce[1]++; ce[2]+=(+r.qty||0); });   /* v1691 : 사용업체 · 출고 줄 → 팝업(cuPop·shpPop, 키 #제품) */
@@ -65876,7 +65876,7 @@ function addOf(p){ var g=G(), o=opts(), a=0, d=[];
   return {q:q,d:d}; }
 function calcL(L){ var t=curT(); var r=G()==='hb'?hbCalc(t,L):ifCalc(t,L); r.a=addOf(r.p); r.kg=wt(L); r.mat=r.kg*kgP().p; return r; }
 function pctH(m,p){ if(!(p>0))return '-'; var v=m/p*100; return '<span class="pct'+(v>=60?' hi':'')+'">'+v.toFixed(1)+'%</span>'; }
-function pick(k){ var g=G(); S.ui[g+'Sel']=k; var x=selG(); if(x){ S.ui[g+'M']=x._md; var s=x.std, o={weld:false,gas:0,ex:'',x12:!!(S.ui[g+'O']&&S.ui[g+'O'].x12)};
+function pick(k){ var g=G(); S.ui[g+'Sel']=k; var x=selG(); if(x){ if(!S.ui[g+'M']||S.ui[g+'Mp'])S.ui[g+'Mp']=1; S.ui[g+'M']=x._md; var s=x.std, o={weld:false,gas:0,ex:'',x12:!!(S.ui[g+'O']&&S.ui[g+'O'].x12)};
     if(g==='hb'){ var m=s.match(/가스\s*홀\s*(\d+)?/); if(m)o.gas=m[1]?+m[1]:1; } S.ui[g+'O']=o;
     var fq=new Map(); myRows(x).forEach(function(r){ var L=lenOf(r); if(L)fq.set(L,(fq.get(L)||0)+1); }); var u=Array.from(fq.entries()).sort(function(a,b){ return b[1]-a[1]; }).slice(0,8).map(function(e){ return e[0]; }).sort(function(a,b){ return a-b; }); S.ui[g+'L']=u.join(' '); }
   sv(S); }
@@ -66025,8 +66025,8 @@ function dd(show,q){ var ov=document.getElementById('pcOvV1516'); var d=ov&&ov.q
 function onEdit(e){ var ov=document.getElementById('pcOvV1516'); if(!ov||!ov.contains(e.target))return; var el=e.target, g=G(), t=curT(), part='R', md=curM();
   if(el.dataset.u==='cs'){ dd(true,el.value); return; }
   else if(el.dataset.u==='q'){ S.ui.q=el.value; part='L'; }
-  else if(el.dataset.u==='M'){ S.ui[g+'M']=el.value; var x=selG(); if(x&&x._md!==el.value)S.ui[g+'Sel']=''; part=''; }
-  else if(el.dataset.u==='PW'){ S.ui[g+'M']=el.value; S.ui[g+'Sel']=''; part=''; }
+  else if(el.dataset.u==='M'){ S.ui[g+'M']=el.value; S.ui[g+'Mp']=0; var x=selG(); if(x&&x._md!==el.value)S.ui[g+'Sel']=''; part=''; }
+  else if(el.dataset.u==='PW'){ S.ui[g+'M']=el.value; S.ui[g+'Mp']=0; S.ui[g+'Sel']=''; part=''; }
   else if(el.dataset.u==='T'){ if(md){ if(el.value===autoT(md))delete S.tm[g+'|'+md]; else S.tm[g+'|'+md]=el.value; } else { S.ui[g+'T']=el.value; S.ui[g+'TF']=el.value; part=''; } }
   else if(el.dataset.u==='L'){ S.ui[g+'L']=el.value; part='C'; }
   else if(el.dataset.b){ if(el.readOnly)return; var bf=el.dataset.b, v=parseFloat(String(el.value).replace(/,/g,'')); if(isFinite(v)&&bf==='p2')v=v-1; cbSet(cbScope(),g,t,bf,isFinite(v)?v:null); part='C'; }
@@ -66063,7 +66063,7 @@ document.addEventListener('click',function(e){ var t=e.target; if(!t||!t.closest
   var opP=ov.querySelector('.ghP.on')||ov.querySelector('.mpP.on')||ov.querySelector('.cbP.on'); if(opP&&!opP.contains(t)&&!t.closest('.ghL')&&!t.closest('.kgW')&&!t.closest('[data-cbl]')){ if(opP.classList.contains('ghP'))ghOpen(false); else if(opP.classList.contains('cbP'))cbOpen(false); else mpOpen(false); return; }   /* v1526 : 슬라이드 창 밖을 누르면 그 창만 닫힘 */
   if(t===ov||t.closest('.pcX')){ close(); return; }
   if(t.closest('.tfX')){ S.ui[G()+'TF']=''; sv(S); render(''); return; }
-  if(t.closest('.rsB')){ var gg=G(); S.ui.q=''; S.ui[gg+'TF']=''; S.ui[gg+'M']=''; S.ui[gg+'Sel']=''; S.ui[gg+'L']=''; S.ui[gg+'O']={}; sv(S); render(''); return; }
+  if(t.closest('.rsB')){ var gg=G(); S.ui.q=''; S.ui[gg+'TF']=''; S.ui[gg+'M']=''; S.ui[gg+'Mp']=0; S.ui[gg+'Sel']=''; S.ui[gg+'L']=''; S.ui[gg+'O']={}; sv(S); render(''); return; }
   if(t.closest('.fxvB')){ S.ui.fxv=(S.ui.fxv===false); sv(S); render('L'); var fv2=ov.querySelector('.fxvB'); if(fv2)fv2.classList.toggle('on',S.ui.fxv!==false); return; }   /* v2063 : 확정보기 */   if(t.closest('.pcnB')){ S.ui.pcn=!S.ui.pcn; sv(S); render('L'); var pn2=ov.querySelector('.pcnB'); if(pn2)pn2.classList.toggle('on',!!S.ui.pcn); return; }   /* v1692 : 제안품번보기 */
   if(t.closest('.rwB')){ S.ui.raw=!S.ui.raw; sv(S); render('L'); var rw2=ov.querySelector('.rwB'); if(rw2){ rw2.classList.toggle('on',!!S.ui.raw); rw2.textContent='원본내용'; } return; }
   var sth=t.closest('.lb th[data-sk]'); if(sth){ var sk2=sth.dataset.sk; if(S.ui.lsK===sk2)S.ui.lsD=-(S.ui.lsD||1); else { S.ui.lsK=sk2; S.ui.lsD=(/^(std|pc|sp|bg)$/.test(sk2)?1:-1); } sv(S); render('L'); return; }
