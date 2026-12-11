@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2057';
+<script>window.APP_BUILD='v2058';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -65200,10 +65200,18 @@ window.stdSyncDraftV1993=function(){ try{ var d=state.setDraft; if(!d||!Array.is
     var kk=it.name+'\u0001'+saNz(g.std); if(seen.has(kk)){ var j=seen.get(kk); if(!(pv(out[j])>0)&&pv(it)>0)out[j].price=it.price; mg++; return; }
     if(saNz(g.std)!==s0){ it.spec=g.std; rn++; } var pc=g.pcode||g.code||''; if(pc&&it.code!==pc)it.code=pc;
     seen.set(kk,out.length); out.push(it); });
-  if(!dr.length&&!rn&&!mg)return false;
+  /* v2058 [사용자 요청 «규격화 수정에서 확정된 것은 단가표에 표시»] : 이 업체 출고가 있는 확정(FIX│품명│규격) 묶음 중 단가표에 없는 것 → 같은 품명 줄 뒤에 새 줄(규격=규격화 표기, 품번=정한 품번, 단가 빈칸).
+     한 번 넣은 것은 d.fxAddV2058 에 적어 두어 사용자가 줄을 지우면 다시 안 넣음 */
+  var ad=0, FA=(d.fxAddV2058&&typeof d.fxAddV2058==='object')?d.fxAddV2058:(d.fxAddV2058={});
+  gs.forEach(function(g){ var nm=g.name||''; if(!nm||!M['FIX\u2502'+nm+'\u2502'+g.std]||!has(g))return; var kk=nm+'\u0001'+saNz(g.std); if(seen.has(kk)||FA[kk])return;
+    var nw={name:nm,spec:g.std,code:g.pcode||g.code||'',bigo:'',qty:1,price:'',cost:''}, at=-1; out.forEach(function(x,i){ if(x&&x.name===nm)at=i; });
+    if(at<0)out.forEach(function(x,i){ if(x&&x.name&&irScopeV1135({name:x.name}))at=i; });
+    if(at<0){ at=out.length-1; while(at>=0&&out[at]&&!out[at].name&&!String(out[at].spec||'').trim())at--; }
+    out.splice(at+1,0,nw); seen.forEach(function(v,k2){ if(v>at)seen.set(k2,v+1); }); seen.set(kk,at+1); FA[kk]=Date.now(); ad++; });
+  if(!dr.length&&!rn&&!mg&&!ad)return false;
   d.items=out.length?out:[{name:'',spec:'',code:'',bigo:'',qty:1,price:'',cost:''}]; SS1993.k='';
-  try{ if(typeof toast==='function')toast('규격화 목록에 맞춤 — '+[dr.length?dr.length+'개 뺌':'',rn?rn+'개 이름 바꿈':'',mg?mg+'개 합침':''].filter(Boolean).join(' · ')+' (되돌리기 Ctrl+Z)'); }catch(_e){}
-  window.__ssLogV1993={drop:dr,ren:rn,merge:mg}; return true; }catch(_e){ console.warn('v1993 sync',_e); return false; } };
+  try{ if(typeof toast==='function')toast('규격화 목록에 맞춤 — '+[ad?'확정 '+ad+'개 추가':'',dr.length?dr.length+'개 뺌':'',rn?rn+'개 이름 바꿈':'',mg?mg+'개 합침':''].filter(Boolean).join(' · ')+' (되돌리기 Ctrl+Z)'); }catch(_e){}
+  window.__ssLogV1993={drop:dr,ren:rn,merge:mg,add:ad}; return true; }catch(_e){ console.warn('v1993 sync',_e); return false; } };
 function curGs(){ var n=S.ui.stdN; if(n&&gnTabs().indexOf(n)<0){ S.ui.stdN=''; n=''; } var r0=n?gnGroups(n):groups(true).filter(function(x){ return x.scope===SC(); }); return S.ui.xLz?r0.filter(function(x){ return !/비규격/.test(x.std); }):r0; }   /* v1657 : 레이저비규격 미포함 = 비규격 줄 목록에서 빼기 */
 function gnPick(open,anchor){ var w=document.getElementById('gnPkV1651'); if(!open){ if(w)w.remove(); return; } if(w)w.remove();
   var cnt=new Map(), inS=new Map(), sc=window.irScopeV1135; (CUR||[]).forEach(function(r){ var n=String(r.name||'').trim(); if(!n)return; cnt.set(n,(cnt.get(n)||0)+1); try{ if(typeof sc==='function'&&sc(r))inS.set(n,(inS.get(n)||0)+1); }catch(_e){} });
