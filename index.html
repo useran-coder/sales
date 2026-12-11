@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2055';
+<script>window.APP_BUILD='v2056';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -65107,14 +65107,15 @@ function nsJSetV2052(J){ try{ if(Object.keys(J).length)localStorage.setItem('nsE
 function nsPushV2052(){ clearTimeout(NSJ.push); NSJ.push=setTimeout(function(){ try{ if(nsSettledV2052()&&typeof window.gsSave==='function')window.gsSave(true); }catch(_e){} },1200); }
 function nsTickV2052(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')return; if(!nsSettledV2052()){ return; }
   var J=nsJGetV2052(), now=Date.now(), jch=false, rech=0, need=false, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
-  /* ② 일지 확인 : 서버 기준본에 들어갔으면 지움, 아니면 지금 값이 다르면 다시 얹음 */
-  Object.keys(J).forEach(function(k){ var j=J[k]; if(!j||now-(+j.t||0)>14*864e5){ delete J[k]; jch=true; return; }
-    var sv=B?B[k]:undefined, ok=(j.v==null)?(sv===undefined||sv===null):(JSON.stringify(sv)===JSON.stringify(j.v)); if(B&&ok){ delete J[k]; jch=true; return; }
-    var cv=M[k], same=(j.v==null)?(cv===undefined||cv===null):(JSON.stringify(cv)===JSON.stringify(j.v)); if(!same){ if(j.v==null)delete M[k]; else M[k]=j.v; rech++; } need=true; });
-  /* ① 바뀐 키 일지에 적기 */
+  var eq=function(a,b){ return (a==null&&b==null)||JSON.stringify(a)===JSON.stringify(b); }, GB=(typeof _gsBase!=='undefined')?_gsBase:null, syn=GB!==NSJ.bRef; NSJ.bRef=GB;   /* syn = 지난번 뒤로 서버 받기·올리기가 있었음 */
+  /* ① 먼저 이 PC 에서 바뀐 키를 일지에 적음(새 수정이 옛 일지 값보다 우선) — v2056 : 전엔 ② 를 먼저 해서 두 번째 수정이 첫 수정 일지 값으로 되돌아갔음 */
   if(NSJ.snap){ var S0=NSJ.snap, ks={}; Object.keys(M).forEach(function(k){ ks[k]=1; }); Object.keys(S0).forEach(function(k){ ks[k]=1; });
-    Object.keys(ks).forEach(function(k){ var a=S0[k], b=M[k]; if(JSON.stringify(a)===JSON.stringify(b))return; var sv=B?B[k]:undefined; if(B&&JSON.stringify(sv)===JSON.stringify(b))return;   /* 서버에서 받은 값은 일지에 안 적음 */
+    Object.keys(ks).forEach(function(k){ var a=S0[k], b=M[k]; if(eq(a,b))return; if(syn&&B&&eq(B[k],b))return;   /* 서버 받기로 바뀐 값(서버와 같음)은 이 PC 수정이 아님 → 일지 그대로 두고 ② 에서 다시 얹음 */
       J[k]={v:(b===undefined?null:b),t:now}; jch=true; need=true; }); }
+  /* ② 일지 확인 : 서버 기준본에 들어갔으면 지움, 아니고 지금 값이 다르면(서버 받기로 덮임) 다시 얹음 */
+  Object.keys(J).forEach(function(k){ var j=J[k]; if(!j||now-(+j.t||0)>14*864e5){ delete J[k]; jch=true; return; }
+    if(B&&eq(B[k],j.v)){ delete J[k]; jch=true; return; }
+    if(!eq(M[k],j.v)){ if(j.v==null)delete M[k]; else M[k]=j.v; rech++; } need=true; });
   if(jch)nsJSetV2052(J); NSJ.snap=JSON.parse(JSON.stringify(M));
   if(rech){ window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; RPK=''; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h){ h.__sig=''; stdRender(true); } }catch(_e){} }
   if(need&&now-NSJ.t>4000){ NSJ.t=now; nsPushV2052(); } }catch(_e){ console.warn('v2052 ns journal',_e); } }
