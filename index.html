@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2051';
+<script>window.APP_BUILD='v2052';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -64994,7 +64994,7 @@ function bfAllV2002(g,sx,gs){ var r=[], ks=new Set(), add=function(b){ if(r.inde
   gs.forEach(function(x){ if((x.name||'')===(g.name||'')&&x.scope===g.scope&&x.std===sx)(x._bases||[x]).forEach(add); });
   fullBasesV2002({name:g.name,scope:g.scope,std:sx}).forEach(add); return r; }
 var RPK='';
-function repairV2002(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object'||typeof CUR==='undefined'||!CUR||!CUR.length)return 0; var k=ck()+'|'+(window.__nsEdVerV1596||0)+'|'+Object.keys(M).length+'|'+(npOn()?1:0)+JSON.stringify(xf()); if(RPK===k)return 0; RPK=k;
+function repairV2002(){ try{ if(!nsSettledV2052())return 0; var M=state.nsStdEdit; if(!M||typeof M!=='object'||typeof CUR==='undefined'||!CUR||!CUR.length)return 0; var k=ck()+'|'+(window.__nsEdVerV1596||0)+'|'+Object.keys(M).length+'|'+(npOn()?1:0)+JSON.stringify(xf()); if(RPK===k)return 0; RPK=k;
   var gs=groups(false), S2=new Map(), f=xf();
   gs.forEach(function(o){ (o._bases||[o]).forEach(function(b){ var so=b.stdOrig; if(!so||!b.key||M['NRP│'+b.key])return; var lk=(b.name||o.name||'')+'\u0001'+o.scope+'\u0001'+(stripStd(so,f)||so)+'\u0001'+rawOfV2049(b).r, e=S2.get(lk);   /* v2049 : 원래 규격이 다른 묶음끼리는 맞추지 않음 */ if(!e)S2.set(lk,e={ed:[],un:[]}); ((b.edited||b.pcEdited)?e.ed:e.un).push(b); }); });
   var n=0, ls=[];
@@ -65035,9 +65035,37 @@ function rawFixV2049(dry){ var M=state.nsStdEdit; if(!M||typeof M!=='object'||ty
   return {n:n,ls:ls}; }
 window.stdRawFixUndoV2049=function(){ try{ var o=JSON.parse(localStorage.getItem('stdRawFixBakV2049')||'null'), M=state.nsStdEdit; if(!o||!M)return 0; var c=0; Object.keys(o.bak).forEach(function(k){ if(o.bak[k]==null)delete M[k]; else M[k]=o.bak[k]; c++; }); M['MIG│rawfix2049']=Date.now(); window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; RPK=''; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h)h.__sig=''; stdRender(true); }catch(_e){} return c; }catch(_e){ return 0; } };
 window.stdRawFixV2049=function(dry){ var r=rawFixV2049(dry); if(!dry){ var M=state.nsStdEdit; if(M)M['MIG│rawfix2049']=Date.now(); try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} window.__rawFixLogV2049=r.ls; try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h)h.__sig=''; stdRender(true); }catch(_e){} } return r; };
-function rawFixOnceV2049(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object'||M['MIG│rawfix2049']||typeof CUR==='undefined'||!CUR||!CUR.length)return; if(!Object.keys(M).some(function(k){ return k.indexOf('IR│')===0; }))return;
+function rawFixOnceV2049(){ try{ if(!nsSettledV2052())return; var M=state.nsStdEdit; if(!M||typeof M!=='object'||M['MIG│rawfix2049']||typeof CUR==='undefined'||!CUR||!CUR.length)return; if(!Object.keys(M).some(function(k){ return k.indexOf('IR│')===0; }))return;
   var r=rawFixV2049(false); M['MIG│rawfix2049']=Date.now(); window.__rawFixLogV2049=r.ls; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){}
   if(r.n)try{ if(typeof toast==='function')toast('원래 규격이 다른 묶음 '+r.n+'개를 제자리로 옮김 («외 N» 정리)'); }catch(_e){} }catch(_e){ console.warn('v2049 rawfix',_e); } }
+
+/* v2052 [사용자 «비고 내용을 수정해도 다시 원상태로 돌아감»]
+   원인 = 동기화 엔진은 «첫 서버 받기(새로고침·새 버전 자동 새로고침·단가표 페이지 열기)» 때 이 PC 의 미전송 변경을 버리고 서버 원본으로 맞춤.
+          규격 수정은 이 PC 에 먼저 저장되고 서버 올리기는 나중(자동 저장)이라, 그 사이 화면이 새로 열리면 고친 값이 서버 옛 값으로 돌아감.
+          (+ 서버 받기 전 옛 자료로 자동 정리(repairV2002·rawFixOnceV2049)가 돌면 옛 값으로 다시 쓸 수 있음)
+   고침 ① 규격 수정 저장소(nsStdEdit) 바뀐 키를 바로 일지(localStorage nsEdPendV2052)에 적고 1.2초 뒤 서버로 올림
+        ② 서버에 아직 없는 일지 값은 서버 받기 뒤에도 다시 얹어 올림(서버에 들어가면 일지에서 지움, 14일 지나면 버림)
+        ③ 자동 정리는 서버 받기가 끝난 뒤에만 */
+var NSJ={snap:null,t:0,push:0};
+function nsSettledV2052(){ return window.__FC_GS_SETTLED_V860===true||!(state.gsync&&state.gsync.url); }
+function nsJGetV2052(){ try{ return JSON.parse(localStorage.getItem('nsEdPendV2052')||'{}')||{}; }catch(_e){ return {}; } }
+function nsJSetV2052(J){ try{ if(Object.keys(J).length)localStorage.setItem('nsEdPendV2052',JSON.stringify(J)); else localStorage.removeItem('nsEdPendV2052'); }catch(_e){} }
+function nsPushV2052(){ clearTimeout(NSJ.push); NSJ.push=setTimeout(function(){ try{ if(nsSettledV2052()&&typeof window.gsSave==='function')window.gsSave(true); }catch(_e){} },1200); }
+function nsTickV2052(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')return; if(!nsSettledV2052()){ return; }
+  var J=nsJGetV2052(), now=Date.now(), jch=false, rech=0, need=false, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
+  /* ② 일지 확인 : 서버 기준본에 들어갔으면 지움, 아니면 지금 값이 다르면 다시 얹음 */
+  Object.keys(J).forEach(function(k){ var j=J[k]; if(!j||now-(+j.t||0)>14*864e5){ delete J[k]; jch=true; return; }
+    var sv=B?B[k]:undefined, ok=(j.v==null)?(sv===undefined||sv===null):(JSON.stringify(sv)===JSON.stringify(j.v)); if(B&&ok){ delete J[k]; jch=true; return; }
+    var cv=M[k], same=(j.v==null)?(cv===undefined||cv===null):(JSON.stringify(cv)===JSON.stringify(j.v)); if(!same){ if(j.v==null)delete M[k]; else M[k]=j.v; rech++; } need=true; });
+  /* ① 바뀐 키 일지에 적기 */
+  if(NSJ.snap){ var S0=NSJ.snap, ks={}; Object.keys(M).forEach(function(k){ ks[k]=1; }); Object.keys(S0).forEach(function(k){ ks[k]=1; });
+    Object.keys(ks).forEach(function(k){ var a=S0[k], b=M[k]; if(JSON.stringify(a)===JSON.stringify(b))return; var sv=B?B[k]:undefined; if(B&&JSON.stringify(sv)===JSON.stringify(b))return;   /* 서버에서 받은 값은 일지에 안 적음 */
+      J[k]={v:(b===undefined?null:b),t:now}; jch=true; need=true; }); }
+  if(jch)nsJSetV2052(J); NSJ.snap=JSON.parse(JSON.stringify(M));
+  if(rech){ window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; RPK=''; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h){ h.__sig=''; stdRender(true); } }catch(_e){} }
+  if(need&&now-NSJ.t>4000){ NSJ.t=now; nsPushV2052(); } }catch(_e){ console.warn('v2052 ns journal',_e); } }
+setInterval(nsTickV2052,1000);
+window.__nsJV2052={tick:nsTickV2052,get:nsJGetV2052};
 /* v2041 [사용자 «다른 PC 와 저장한 값이 틀림, 엑셀 파일 기준으로»]
    원인 ① 키위치·방향·도면참조·현장명·제품번호·레이저비규격 미포함 스위치가 PC 마다 따로(localStorage) → 묶음·규격화 표기가 PC 마다 달라지고,
           확정은 «품명│표기» 이름으로 저장이라 스위치가 다른 PC 에선 확정·합침이 다르게 보임 → 스위치를 서버 공유(nsStdEdit 'UI│키')
