@@ -1,3 +1,4 @@
+/* wfp-v11 (od-v81: 다른 PC가 요청한 팩스도 칩에 같이 표시 — 전엔 요청한 PC에만 보였음) */
 /* wfp-v10 (12-12 사용자 «불러오기 마무리 안 됨»: 멈춘 요청 다시 받기·칩 ⚡ 바로 받기·✕ 닫기 고침) · wfp-v9 (12-12 사용자: 탬퍼몽키 있으면 날짜별 «웹아웃룩에서 받기»가 «U+웹팩스에서 받기»로 바뀌고 바로 받음) · wfp-v8 («불러오기» 누르면 날짜 창 닫고 가운데 로딩 화면) · wfp-v7 (12-12 사용자: 날짜별 «웹아웃룩에서 받기» = 그날 안 올린 팩스를 ~q_ 요청(src:ol) → Aside olfax 루틴이 아웃룩 Fax 메일함 PDF로 받아 이 PC 주문서 함에 올림) · wfp-v6 (od-v66: «팩스 목록» 버튼을 날짜 오른쪽으로) · wfp-v5 (탬퍼몽키 «U+웹팩스 바로 불러오기» 스크립트가 있으면 «불러오기» 누르는 즉시 이 브라우저가 웹팩스에서 받아 올림 · 날짜 펼치면 그날 목록도 바로 새로 · 없으면 예전처럼 Aside 요청) · wfp-v4 (날짜 줄 눌러 펼침) · wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
    → 서버에 ~q_<팩스번호> 요청 기록 → Aside 루틴(5분마다)이 그 PC로 받아 주문서 함에 올림.
    그림(파일)은 PC끼리 주고받지 않음. 읽고 고친 내용은 주문서 매칭이 서버로 동기화. */
@@ -302,7 +303,7 @@
     var c = chip(); if (!c) return; var o = rqGet(), ids = Object.keys(o), now = Date.now();
     var L0 = local(), DM = dmGet();
     if (S) Object.keys(S).forEach(function (u) { /* 앞서 요청해 두고 아직 안 온 것도 막대에 넣음 */
-      var m = u.indexOf('~q_') === 0 && S[u] && S[u].m; if (!m || m.st !== 'req' || m.pc !== PCID || o[m.id] || DM[m.id] || L0[String(m.key || '').slice(0, 9)] || now - (+m.at || 0) > 6 * 3600000) return;
+      var m = u.indexOf('~q_') === 0 && S[u] && S[u].m; if (!m || m.st !== 'req' || o[m.id] || DM[m.id] || L0[String(m.key || '').slice(0, 9)] || now - (+m.at || 0) > 6 * 3600000) return;
       o[m.id] = { k: String(m.key || '').slice(0, 9), pg: +m.pg || 1, at: +m.at || now, who: m.from || m.num || '' }; rqSet(o); });
     ids.forEach(function (id) { if (now - o[id].at > 6 * 3600000) delete o[id]; }); ids = Object.keys(o);
     if (!ids.length) { c.className = ''; c.innerHTML = ''; LDS = null; return; }

@@ -644,7 +644,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v80';
+var VER='od-v81';
 /* od-v70 [사용자 요청] 주문서 함 카드로 고른 주문서(쪽)의 줄 = 행 전체 표시(tr.curp) — 여러 쪽 파일(이 주문서)·전체 업체별 둘 다, 첫 줄로 스크롤 */
 function curpOn(){var P=PAGES[CUR];if(!P)return false;if(VIEW==='all')return true;return !!(P.file&&P.file.n>1);}
 function curpGo(){setTimeout(function(){var tw=$('#tblWrap'),t=tw&&tw.querySelector('tr.curp');if(!tw)return;if(!t){if(VIEW==='one')tw.scrollTop=0;return;}
@@ -2490,7 +2490,9 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
       var m=t&&t.match(/var VER='([^']+)'/),there=m?m[1]:'';
       if(!there||bn(there)<=bn(HERE))return;
       var open=(typeof PAGES!=='undefined'&&PAGES.length)||0,idle=Date.now()-lastInput>60000;
-      if(!open&&idle){location.reload();return;}
+      /* od-v81: 열린 주문서는 이 PC 저장(IndexedDB)·서버에 남으므로, 읽는 중·동기화 중이 아니고 1분 안 만지면 저장 후 바로 새로고침(전엔 주문서 열려 있으면 옛 버전 그대로 → PC마다 화면 달랐음) */
+      var reading=(typeof PAGES!=='undefined')&&PAGES.some(function(p){return !p.fin&&!p.remote;}),st=document.getElementById('omSt'),syncing=st&&/\brun\b/.test(st.className||''),popOpen=document.querySelector('#qe.on')||(document.getElementById('pop')||{style:{}}).style.display==='flex'||!!document.querySelector('input:focus,textarea:focus');
+      if(idle&&(!open||(window.odSaveNow&&!reading&&!syncing&&!popOpen))){var go=function(){location.reload();};if(!open)go();else window.odSaveNow().then(go,go);return;}
       if(shownFor!==there){shownFor=there;card(there);}
     }).catch(function(){}).then(function(){busy=false;});}
   if(onPages()){setTimeout(check,20000);setInterval(check,60*1000);
@@ -2819,6 +2821,6 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
 <script id="od-hb-align">/* 왼쪽 위 3선 메뉴 버튼 = CI 세로 중심에 맞춤 */
 (function(){function al(){var b=document.querySelector('.dbfm-btn'),c=document.querySelector('header img.ci');if(!b||!c)return;var r=c.getBoundingClientRect();if(!r.height)return;var t=Math.max(2,Math.round(r.top+r.height/2-b.offsetHeight/2));if(b.style.top!==t+'px')b.style.setProperty('top',t+'px','important');}
   al();window.addEventListener('load',al);window.addEventListener('resize',al);var n=0,iv=setInterval(function(){al();if(++n>20)clearInterval(iv);},250);var ci=document.querySelector('header img.ci');if(ci)ci.addEventListener('load',al);})();</script>
-<script src="webfax-pick.js?v=9"></script>
+<script src="webfax-pick.js?v=10"></script>
 </body>
 </html>
