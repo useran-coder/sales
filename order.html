@@ -494,6 +494,45 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
 </style>
 </head>
 <body>
+<div id="odBoot"><img class="obCi" src="ocr/ci.gif" alt="" aria-hidden="true"><div class="obPct">0<span>%</span></div><div class="obBar"><i></i></div><div class="obMsg">화면 준비 중</div><div class="obSteps"></div></div>
+<style id="od-boot-css">/* od-v71 [사용자 요청] 처음 열 때 매출분석도구 시작 대기화면과 같은 모양 */
+#odBoot{position:fixed;inset:0;z-index:99990;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#fff;color:#1e3a5f;transition:opacity .3s ease}
+#odBoot.out{opacity:0;pointer-events:none}#odBoot.hid{display:none}
+#odBoot .obCi{display:block;width:132px;height:132px;margin:0 auto 18px;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(30,58,95,.16))}
+#odBoot .obPct{font-size:54px;line-height:1;font-weight:900;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#odBoot .obPct span{font-size:30px}
+#odBoot .obBar{height:9px;width:260px;margin:16px auto 0;background:#e2e8f0;border-radius:6px;overflow:hidden}
+#odBoot .obBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1e3a5f,#3b82f6);border-radius:6px;transition:width .25s ease}
+#odBoot .obMsg{margin-top:11px;font-size:13px;font-weight:700;color:#64748b}
+#odBoot .obSteps{margin-top:14px;font-size:12px;color:#94a3b8;line-height:1.8;text-align:left}
+#odBoot .obSteps b{color:#0f766e}
+@media (max-width:640px){#odBoot .obCi{width:102px;height:102px;margin-bottom:13px}}
+</style>
+<script id="od-boot">/* od-v71 시작 대기화면: ① 로그인 ② 출고·단가표 ③ 규격화 규칙 ④ 이전 주문서 ⑤ 다른 PC 동기화 — 다 끝나면 100% 찍고 사라짐
+   - 로그인 입력 창(#gate)이 뜨면 대기화면은 비켜 줌 · 25초 넘으면 남은 단계는 뒤에서 계속하고 화면부터 엶 */
+(function(){
+  var ST=[['au','로그인 확인'],['ds','출고·단가표 자료 읽기'],['ir','규격화 규칙 받기'],['rest','이전 주문서 불러오기'],['sync','다른 PC 동기화']];
+  var D={},shown=0,T0=Date.now(),off=false,iv=0,el=document.getElementById('odBoot');
+  function q(c){return el.querySelector(c);}
+  function nDone(){var n=0;ST.forEach(function(x){if(D[x[0]])n++;});return n;}
+  function curK(){for(var i=0;i<ST.length;i++)if(!D[ST[i][0]])return ST[i][0];return '';}
+  function paint(){var tg=nDone()/ST.length*100,gap=tg-shown;
+    if(gap>0)shown+=Math.max(.6,gap*.18);else if(shown<tg+18&&shown<96)shown+=.15;if(shown>99.4&&nDone()<ST.length)shown=99.4;if(nDone()===ST.length)shown=Math.min(100,shown);
+    var v=Math.round(shown);q('.obPct').innerHTML=v+'<span>%</span>';q('.obBar i').style.width=v+'%';
+    var ck=curK(),h=ST.map(function(x){return (D[x[0]]?'<b>✓</b> ':(x[0]===ck?'⏳ ':'○ '))+x[1];}).join('<br>');var s=q('.obSteps');if(s.__h!==h){s.__h=h;s.innerHTML=h;}
+    var m=ck?(ST.filter(function(x){return x[0]===ck;})[0][1]+' 중'):'준비 완료';var mm=q('.obMsg');if(!off&&mm.textContent!==m)mm.textContent=m;}
+  function end(late){if(off)return;off=true;if(late){q('.obMsg').textContent='일부 자료 늦음 · 화면 먼저 엶';}else shown=100;
+    ST.forEach(function(x){if(!late)D[x[0]]=1;});paint();q('.obPct').innerHTML=(late?Math.round(shown):100)+'<span>%</span>';q('.obBar i').style.width=(late?Math.round(shown):100)+'%';
+    clearInterval(iv);setTimeout(function(){el.classList.add('out');setTimeout(function(){el.classList.add('hid');},320);},late?700:280);
+    window.__odBootMs=Date.now()-T0;}
+  window.odBoot=function(k){if(D[k])return;D[k]=1;if(k==='ds')D.au=1;if(nDone()===ST.length)setTimeout(function(){end(false);},250);};
+  iv=setInterval(function(){
+    var g=document.getElementById('gate'),gm=document.getElementById('gateM');
+    var gOn=g&&g.style.display==='flex'&&!(gm&&/확인 중/.test(gm.textContent||''));
+    el.classList.toggle('hid',!!gOn&&!off);if(gOn){T0=Date.now();return;} /* 로그인 창이 떠 있는 동안은 시간 안 셈 */
+    try{if(typeof AUTH!=='undefined'&&AUTH&&AUTH.token&&AUTH.exp>Date.now())D.au=1;}catch(e){}
+    paint();if(!off&&Date.now()-T0>25000)end(true);},60);
+})();</script>
 <header>
   <img class="ci" src="ocr/ci.png" alt="">
   <h1>주문서 매칭</h1><span class="ver" id="ver"></span><span id="omDw"><button type="button" id="omDb" class="omdb" title="다른 PC 주문서 날짜별 불러오기">📅 날짜별 불러오기 ▾</button><div id="omDd"></div></span>
@@ -581,7 +620,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v70';
+var VER='od-v71';
 /* od-v70 [사용자 요청] 주문서 함 카드로 고른 주문서(쪽)의 줄 = 행 전체 표시(tr.curp) — 여러 쪽 파일(이 주문서)·전체 업체별 둘 다, 첫 줄로 스크롤 */
 function curpOn(){var P=PAGES[CUR];if(!P)return false;if(VIEW==='all')return true;return !!(P.file&&P.file.n>1);}
 function curpGo(){setTimeout(function(){var tw=$('#tblWrap'),t=tw&&tw.querySelector('tr.curp');if(!tw)return;if(!t){if(VIEW==='one')tw.scrollTop=0;return;}
@@ -2165,7 +2204,7 @@ $('#zOut').onclick=function(){ZOOM=(ZOOM||pxScale())/1.2;fitZoom();};
 $('#zFit').onclick=function(){ZOOM=0;fitZoom();};
 window.addEventListener('resize',function(){if(!ZOOM)fitZoom();});
 
-loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function(){prog(-1);}).catch(function(){});},1500);});
+loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir');}catch(e){}}if(ok)setTimeout(function(){workers().then(function(){prog(-1);}).catch(function(){});},1500);});
 </script>
 <style id="dbf-menu-v1-style">
 .dbfm-btn{position:fixed;top:14px;left:14px;z-index:2147481999;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:0;
@@ -2335,7 +2374,7 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     if(ch){try{render();}catch(e){}}
     console.log('규격화 품목',add.length,'· 업체',Object.keys(IC).length,'· 다시 매칭',ch);
   }
-  var n=0,iv=setInterval(function(){n++;if(typeof CAT!=='undefined'&&CAT.length){clearInterval(iv);setTimeout(function(){run().catch(function(e){console.warn('규격화',e);});},300);}else if(n>240)clearInterval(iv);},250);
+  var n=0,iv=setInterval(function(){n++;if(typeof CAT!=='undefined'&&CAT.length){clearInterval(iv);setTimeout(function(){run().catch(function(e){console.warn('규격화',e);}).then(function(){try{odBoot('ir');}catch(e){}});},300);}else if(n>240)clearInterval(iv);},250);
 })();</script>
 <script id="od-new-version">
 /* 새 버전 알림 (매출분석 v1128·v1176 과 같은 카드): 20초 뒤·5분마다·창 돌아올 때 서버 order.html 의 VER 비교
@@ -2431,7 +2470,8 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
     toast('이전 주문서 '+PAGES.length+'장 불러옴 · «모두 삭제» 전까지 이 PC 보관');
     var un=PAGES.filter(function(P){return !P.fin;});if(un.length){READQ=READQ.then(function(){return readAll(un);}).catch(function(e){console.error(e);});}
     if(pages.some(function(P){return !P;}))later();}
-  var n=0,iv=setInterval(function(){n++;var gateOn=$('#gate')&&$('#gate').style.display==='flex';if((typeof CAT!=='undefined'&&CAT.length)||gateOn||n>120){clearInterval(iv);if(gateOn){ready=false;return;}restore().catch(function(e){console.error(e);ready=true;});}},250);
+  var n=0,iv=setInterval(function(){n++;var gateOn=$('#gate')&&$('#gate').style.display==='flex';if(gateOn){n=0;return;} /* od-v71: 로그인 창이 떠 있으면 기다렸다가 로그인 뒤 복원(전엔 그대로 끝나 이전 주문서가 안 나왔음) */
+    if((typeof CAT!=='undefined'&&CAT.length)||n>120){clearInterval(iv);restore().catch(function(e){console.error(e);ready=true;}).then(function(){try{odBoot('rest');}catch(e){}});}},250);
 })();</script>
 <script id="od-sync">/* 다른 PC 동기화 — 매출분석 서버(앱스스크립트) ordermatch.gs : 그림=구글드라이브 JPG, 내용=쪽 단위(나중 고친 것이 이김) */
 (function(){var CFG=null,REV=0,LASTH={},SIMG={},DELQ=[],FKMAP={},busy=false,again=false,T=0,ON=false,ERR='',LAST=0,NOTINST=false;
@@ -2601,7 +2641,7 @@ loadData().then(function(ok){if(ok)setTimeout(function(){workers().then(function
   document.addEventListener('click',function(ev){if(ev.target.closest&&ev.target.closest('#omSt'))sync();});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&!NOTINST&&Date.now()-LAST>15000)sync();});
   setInterval(function(){if(!document.hidden&&!NOTINST)sync();},60000);
-  var n=0,iv=setInterval(function(){n++;if((typeof CAT!=='undefined'&&CAT.length&&AUTH)||n>160){clearInterval(iv);setTimeout(sync,2500);}},250);
+  var n=0,iv=setInterval(function(){n++;if((typeof CAT!=='undefined'&&CAT.length&&AUTH)||n>160){clearInterval(iv);setTimeout(function(){var fin=function(){try{odBoot('sync');}catch(e){}};Promise.resolve(sync()).then(fin,fin);},2500);}},250);
 })();</script>
 <script id="od-colw">/* 표 열 너비: 제목줄 경계 끌기 · 제목줄 오른쪽 마우스 = 저장 메뉴 · 잠금 */
 (function(){var LK='orderColLockV1',SK0='orderColWV1',WS={},LOCK=false,MINT=760;
