@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2078';
+<script>window.APP_BUILD='v2079';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -65146,20 +65146,32 @@ function nsJGetV2052(){ try{ return JSON.parse(localStorage.getItem('nsEdPendV20
 function nsJSetV2052(J){ try{ if(Object.keys(J).length)localStorage.setItem('nsEdPendV2052',JSON.stringify(J)); else localStorage.removeItem('nsEdPendV2052'); }catch(_e){} }
 function nsPushV2052(){ clearTimeout(NSJ.push); NSJ.push=setTimeout(function(){ try{ if(nsSettledV2052()&&typeof window.gsSave==='function')window.gsSave(true); }catch(_e){} },1200); }
 function nsTickV2052(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')return; if(!nsSettledV2052()){ return; }
+  Object.keys(M).forEach(function(k){ if(M[k]===null)delete M[k]; });   /* v2079 : 서버에서 지운 키(null)는 없앤 것으로 */
   var J=nsJGetV2052(), now=Date.now(), jch=false, rech=0, need=false, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
   var eq=function(a,b){ return (a==null&&b==null)||JSON.stringify(a)===JSON.stringify(b); }, GB=(typeof _gsBase!=='undefined')?_gsBase:null, syn=GB!==NSJ.bRef; NSJ.bRef=GB;   /* syn = 지난번 뒤로 서버 받기·올리기가 있었음 */
   /* ① 먼저 이 PC 에서 바뀐 키를 일지에 적음(새 수정이 옛 일지 값보다 우선) — v2056 : 전엔 ② 를 먼저 해서 두 번째 수정이 첫 수정 일지 값으로 되돌아갔음 */
   if(NSJ.snap){ var S0=NSJ.snap, ks={}; Object.keys(M).forEach(function(k){ ks[k]=1; }); Object.keys(S0).forEach(function(k){ ks[k]=1; });
     Object.keys(ks).forEach(function(k){ var a=S0[k], b=M[k]; if(eq(a,b))return; if(syn&&B&&eq(B[k],b))return;   /* 서버 받기로 바뀐 값(서버와 같음)은 이 PC 수정이 아님 → 일지 그대로 두고 ② 에서 다시 얹음 */
-      J[k]={v:(b===undefined?null:b),t:now}; jch=true; need=true; }); }
+      J[k]={v:(b===undefined?null:b),t:now,b:B?(B[k]==null?null:B[k]):'__nb'}; jch=true; need=true; }); }   /* v2079 : 고칠 때의 서버 값(b)도 적음 */
   /* ② 일지 확인 : 서버 기준본에 들어갔으면 지움, 아니고 지금 값이 다르면(서버 받기로 덮임) 다시 얹음 */
-  Object.keys(J).forEach(function(k){ var j=J[k]; if(!j||now-(+j.t||0)>14*864e5){ delete J[k]; jch=true; return; }
+  Object.keys(J).forEach(function(k){ var j=J[k]; if(!j||now-(+j.t||0)>3*864e5){ delete J[k]; jch=true; return; }
     if(B&&eq(B[k],j.v)){ delete J[k]; jch=true; return; }
+    /* v2079 [사용자 «비고를 고쳐도 적용 안 되는 경우가 계속»] : 고친 뒤 다른 PC 가 같은 키를 다른 값으로 바꿨으면(서버 값이 고칠 때 값과 다름) 이 PC 옛 일지로 되돌리지 않음
+       (전엔 서버에 들어갈 때까지 14일 동안 다시 얹어, 이 PC 를 열 때마다 다른 PC 에서 고친 비고를 옛 값으로 덮었음) */
+    if(B&&(('b' in j)?(j.b!=='__nb'&&!eq(B[k],j.b)):(now-(+j.t||0)>6e5))){ delete J[k]; jch=true; return; }
     if(!eq(M[k],j.v)){ if(j.v==null)delete M[k]; else M[k]=j.v; rech++; } need=true; });
   if(jch)nsJSetV2052(J); NSJ.snap=JSON.parse(JSON.stringify(M));
   if(rech){ window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; RPK=''; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h){ h.__sig=''; stdRender(true); } }catch(_e){} }
   if(need&&now-NSJ.t>4000){ NSJ.t=now; nsPushV2052(); } }catch(_e){ console.warn('v2052 ns journal',_e); } }
 setInterval(nsTickV2052,1000);
+/* v2079 [사용자 «비고 수정이 적용 안 되는 경우가 계속»] 원인 ② : 동기화 gsDelta 는 «지금 있는 키»만 보내서, 지운 키(원래 이름으로 되돌림 IR│·품번 IRC│·옮긴 확정 FIX│·빼기 NRP│)는
+   서버에 남아 새로고침·다른 PC 에서 옛 값으로 되살아났음 → 규격 수정 저장소(nsStdEdit)는 기준본에 있고 지금 없는 키를 null 로 보냄(서버 깊은 합치기가 지움) */
+(function(){ function wrapNsDelV2079(){ try{ var o=window.gsDelta; if(typeof o!=='function'||o.__v2079)return false;
+    var w=function(){ var d=o.apply(this,arguments); try{ if(d&&typeof d==='object'&&typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object'){ var cur=(state.nsStdEdit&&typeof state.nsStdEdit==='object')?state.nsStdEdit:{}, old=_gsBase.nsStdEdit, sub=null;
+        Object.keys(old).forEach(function(k){ if(old[k]!=null&&!(k in cur)){ (sub=sub||{})[k]=null; } }); if(sub){ d.nsStdEdit=Object.assign(d.nsStdEdit&&typeof d.nsStdEdit==='object'?d.nsStdEdit:{},sub); } } }catch(_e){} return d; };
+    try{ Object.keys(o).forEach(function(k){ w[k]=o[k]; }); }catch(_k){} w.__v2079=true; window.gsDelta=w; try{ gsDelta=w; }catch(_e){} return true; }catch(_e){ return false; } }
+  var n=0, t=setInterval(function(){ n++; if(wrapNsDelV2079()||n>60)clearInterval(t); },1000); setTimeout(wrapNsDelV2079,0); window.__wrapNsDelV2079=wrapNsDelV2079; })();
+
 window.__nsJV2052={tick:nsTickV2052,get:nsJGetV2052};
 /* v2041 [사용자 «다른 PC 와 저장한 값이 틀림, 엑셀 파일 기준으로»]
    원인 ① 키위치·방향·도면참조·현장명·제품번호·레이저비규격 미포함 스위치가 PC 마다 따로(localStorage) → 묶음·규격화 표기가 PC 마다 달라지고,
