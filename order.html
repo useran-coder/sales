@@ -372,6 +372,7 @@ tr.sel td.no{color:#b45309}
 tr.grp td{background:#f1f5f9;border-top:2px solid #94a3b8;border-bottom:1px solid #cbd5e1;padding:7px 9px;font-size:12.5px;cursor:pointer;white-space:nowrap}
 tr.grp:first-child td{border-top:0}
 tr.grp.cur td{background:#e0ecff;border-top-color:#3b82f6}
+#tblWrap tr.curp>td{background:#eef4ff}#tblWrap tr.curp>td:first-child{box-shadow:inset 4px 0 0 #2563eb}#tblWrap tr.curp.cfr>td{background:#e3f6ea}#tblWrap tr.curp.sel>td,#tblWrap tr.curp.hl>td{background:#fff3e0}
 tr.grp .gn{display:inline-block;color:#1e3a5f;font-weight:800;margin-right:6px;font-size:14px}
 tr.grp b{color:#0f172a;font-weight:800}
 tr.grp b.gu{color:#dc2626}
@@ -580,7 +581,11 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v69';
+var VER='od-v70';
+/* od-v70 [사용자 요청] 주문서 함 카드로 고른 주문서(쪽)의 줄 = 행 전체 표시(tr.curp) — 여러 쪽 파일(이 주문서)·전체 업체별 둘 다, 첫 줄로 스크롤 */
+function curpOn(){var P=PAGES[CUR];if(!P)return false;if(VIEW==='all')return true;return !!(P.file&&P.file.n>1);}
+function curpGo(){setTimeout(function(){var tw=$('#tblWrap'),t=tw&&tw.querySelector('tr.curp');if(!tw)return;if(!t){if(VIEW==='one')tw.scrollTop=0;return;}
+  var th=tw.querySelector('thead'),off=(th?th.offsetHeight:0)+(VIEW==='all'?34:6);var top=t.getBoundingClientRect().top-tw.getBoundingClientRect().top+tw.scrollTop-off;tw.scrollTo({top:Math.max(0,top),behavior:'smooth'});},60);}
 /* 출고현황 제품번호 매칭 프로그램이 비고에 붙인 개별번호(내부보강 B1234 · 레이저 D1234 · S00012) 지우고 보여 줌 */
 /* od-v60: 내부보강(상하보강·이너프레임) 규격 = 단가표 규격화 표기 «규격 [길이] 옵션» (매출분석 v1920 stdFmtV1920 과 같은 규칙)
    - 규격 = 품목 규격 첫 «)»까지 · [길이] = 주문에서 확인된 길이(r.len 또는 비고 [2000]), 없으면 [길이]
@@ -963,7 +968,7 @@ function showPage(i,keep){
   $('#drop').style.display='none';var st=$('#stage');st.style.display='block';
   var cv=$('#cv');cv.width=p.cv.width;cv.height=p.cv.height;cv.getContext('2d').drawImage(p.cv,0,0);
   drawPgBtns();buildStack(keep);fitZoom();drawBoxes();
-  if(!keep&&p.file){var v=$('#view'),sg=$('#stage');v.scrollTop=Math.max(0,sg.offsetTop-34);}
+  if(!keep&&p.file){var v=$('#view'),sg=$('#stage');window.__pgJumpAt=Date.now();v.scrollTop=Math.max(0,sg.offsetTop-34);}
 }
 /* 여러 장 파일: 지금 쪽(#stage) 위·아래에 같은 파일 다른 쪽을 붙여 한 파일을 스크롤로 봄. 다른 쪽 누르거나 스크롤로 가운데 오면 그 쪽이 «지금 주문서» */
 function pgAct(i){var P=PAGES[i];if(!P)return '';return '<span class="pga"><button type="button" class="pgb" data-pex="'+i+'" title="'+(P.ex?'제외 풀기 (표에 다시 넣기)':'발주서 아님 → 제외 (표·엑셀에서 빠짐)')+'">'+(P.ex?'↩ 되살리기':'🚫 제외')+'</button><button type="button" class="pgb pgd" data-pdel="'+i+'" title="이 쪽 삭제 (읽은 품목도 삭제)">🗑 삭제</button></span>';}
@@ -980,7 +985,7 @@ function stackW(){var P=PAGES[CUR];if(!P)return;var k=$('#stage').clientWidth/P.
   var L=$('#stLab');if(L)L.style.width=$('#stage').style.width;}
 (function(){var v=$('#view'),t=null;
   v.addEventListener('click',function(ev){var d=ev.target.closest('.dpg');if(d&&!v.classList.contains('panning'))showPage(+d.dataset.p,1);});
-  v.addEventListener('scroll',function(){if(!PAGES[CUR]||!PAGES[CUR].file)return;clearTimeout(t);t=setTimeout(function(){
+  v.addEventListener('scroll',function(){if(!PAGES[CUR]||!PAGES[CUR].file)return;if(Date.now()-(window.__pgJumpAt||0)<900)return; /* od-v70: 카드로 고른 쪽으로 옮긴 직후 스크롤은 무시(끝쪽이라 덜 내려가면 다른 쪽으로 바뀌던 문제) */clearTimeout(t);t=setTimeout(function(){
     var mid=v.getBoundingClientRect().top+v.clientHeight*.45,sg=$('#stage').getBoundingClientRect();if(mid>=sg.top-20&&mid<=sg.bottom+20)return;
     var best=null;document.querySelectorAll('.dpg').forEach(function(d){var r=d.getBoundingClientRect();if(mid>=r.top&&mid<=r.bottom)best=d;});
     if(best)showPage(+best.dataset.p,1);},180);});})();
@@ -1724,7 +1729,7 @@ function render(){
     if(!g.idx.length)h+='<tr class="pge"><td colspan="14">'+(q.fin?'이 쪽에서 읽은 품목 없음':'읽는 중…')+'</td></tr>';}
   g.idx.forEach(function(i){var r=ROWS[i];
     var s=r.sel,e=s&&s.e,rc=custOf(r),pr=priceOf(e,rc);
-    h+='<tr data-i="'+i+'" class="'+(i===SELB?'hl sel':'')+(i===OPENR?' op':'')+(r.cf&&r.sel?' cfr':'')+'"><td style="padding:0;text-align:center"><button class="del" data-d="'+i+'" title="줄 지우기">✕</button></td><td class="no" title="원본 위치 보기">'+(FROW&&r.page!=null&&PAGES[r.page].file?'<span class="pgb'+(r.page===CUR?' cur':'')+'" style="--fh:'+fileHue(PAGES[r.page].file.id)+'" title="'+esc(PAGES[r.page].file.name)+' '+PAGES[r.page].file.k+'/'+PAGES[r.page].file.n+'쪽 · '+esc(PAGES[r.page].cust||'업체 미확인')+'">'+PAGES[r.page].file.k+'쪽</span>':'')+(VIEW==='all'&&r.page!=null?'<small>'+(CIRC[r.page]||'')+'</small>':'')+numOf(i)+'</td>'
+    h+='<tr data-i="'+i+'" class="'+(i===SELB?'hl sel':'')+(i===OPENR?' op':'')+(r.cf&&r.sel?' cfr':'')+(r.page===CUR&&curpOn()?' curp':'')+'"><td style="padding:0;text-align:center"><button class="del" data-d="'+i+'" title="줄 지우기">✕</button></td><td class="no" title="원본 위치 보기">'+(FROW&&r.page!=null&&PAGES[r.page].file?'<span class="pgb'+(r.page===CUR?' cur':'')+'" style="--fh:'+fileHue(PAGES[r.page].file.id)+'" title="'+esc(PAGES[r.page].file.name)+' '+PAGES[r.page].file.k+'/'+PAGES[r.page].file.n+'쪽 · '+esc(PAGES[r.page].cust||'업체 미확인')+'">'+PAGES[r.page].file.k+'쪽</span>':'')+(VIEW==='all'&&r.page!=null?'<small>'+(CIRC[r.page]||'')+'</small>':'')+numOf(i)+'</td>'
       +'<td><input class="e" spellcheck="false" autocomplete="off" data-f="name" value="'+esc(r.name)+'" title="'+esc('읽은 글자: '+(r.raw||'')+(r.alt?'\n영문 읽기: '+r.alt:''))+'"><span class="ofull">'+esc(r.name)+'</span></td>'
       +'<td'+(r.lr?' class="lrc" title="'+esc('원래 글: '+r.lrSrc+' → 좌·우 두 줄로 나눔')+'"':'')+'><input class="e" spellcheck="false" autocomplete="off" data-f="spec" value="'+esc(r.spec)+'">'+(r.lr?'<span class="lrb">좌우 나눔</span>':'')+'<span class="ofull">'+esc(r.spec)+'</span></td>'
       +'<td class="u"><input class="e" spellcheck="false" autocomplete="off" data-f="unit" value="'+esc(r.unit)+'"></td>'
@@ -1912,8 +1917,7 @@ $('#thumbs').addEventListener('click',function(ev){
   var fg=ev.target.closest('.fgh,.fgs');if(fg){var fid=+fg.dataset.fid;FOLDF[fid]=!FOLDF[fid];drawPgBtns();return;}
   if(ev.target.closest('.exh')){EXOPEN=!EXOPEN;drawPgBtns();return;}
   var oc=ev.target.closest('.oc');if(!oc)return;var i=+oc.dataset.p;
-  if(VIEW==='all'){try{setView('one');}catch(e){VIEW='one';}} /* od-v69 [사용자 요청] 주문서 함 카드 고르면 오른쪽은 그 주문서 내용(«이 주문서» 보기) */
-  showPage(i);var tw=$('#tblWrap');if(tw)tw.scrollTop=0;});
+  showPage(i);curpGo();});
 $('#ibbBox').addEventListener('click',async function(ev){var b=ev.target.closest('[data-sb]');if(!b)return;var a=b.dataset.sb;
   if(a==='on'){SELM=true;SELS={};}else if(a==='off'){SELM=false;SELS={};}else if(a==='none'){SELS={};}else if(a==='every'){PAGES.forEach(function(P){SELS[skOf(P)]=1;});}
   else if(a==='all'){if(!PAGES.length)return;if(await askDel('주문서 <b>'+PAGES.length+'장</b>과 읽은 품목을 <b>모두 삭제</b>할까요?'+(window.OM_ON?'<br><small class="w">다른 PC·서버에서도 모두 지워짐 · 이 PC 화면에서만 빼려면 «날짜별 불러오기»에서 체크 풀기</small>':''),'모두 삭제'))clearAll();return;}
