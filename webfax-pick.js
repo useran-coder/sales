@@ -1,4 +1,4 @@
-/* wfp-v6 (od-v66: «팩스 목록» 버튼을 날짜 오른쪽으로) · wfp-v5 (탬퍼몽키 «U+웹팩스 바로 불러오기» 스크립트가 있으면 «불러오기» 누르는 즉시 이 브라우저가 웹팩스에서 받아 올림 · 날짜 펼치면 그날 목록도 바로 새로 · 없으면 예전처럼 Aside 요청) · wfp-v4 (날짜 줄 눌러 펼침) · wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
+/* wfp-v7 (12-12 사용자: 날짜별 «웹아웃룩에서 받기» = 그날 안 올린 팩스를 ~q_ 요청(src:ol) → Aside olfax 루틴이 아웃룩 Fax 메일함 PDF로 받아 이 PC 주문서 함에 올림) · wfp-v6 (od-v66: «팩스 목록» 버튼을 날짜 오른쪽으로) · wfp-v5 (탬퍼몽키 «U+웹팩스 바로 불러오기» 스크립트가 있으면 «불러오기» 누르는 즉시 이 브라우저가 웹팩스에서 받아 올림 · 날짜 펼치면 그날 목록도 바로 새로 · 없으면 예전처럼 Aside 요청) · wfp-v4 (날짜 줄 눌러 펼침) · wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
    → 서버에 ~q_<팩스번호> 요청 기록 → Aside 루틴(5분마다)이 그 PC로 받아 주문서 함에 올림.
    그림(파일)은 PC끼리 주고받지 않음. 읽고 고친 내용은 주문서 매칭이 서버로 동기화. */
 (function () {
@@ -175,6 +175,23 @@
     if (typeof window.toast === 'function') window.toast('📠 팩스 ' + files.length + '건 바로 불러옴');
     inject();
   }
+  async function olGet(day, el) { /* wfp-v7 */
+    try { await load(true); } catch (e) { if (typeof window.toast === 'function') window.toast('서버 못 읽음: ' + (e.message || e)); return; }
+    var I = info(day), now = Date.now(), pg = {}, n = 0;
+    (I && I.list || []).forEach(function (x) {
+      var f = x.f; if (!f.id || !x.st.miss) return;
+      pg['~q_' + f.id] = { m: { wq: 1, src: 'ol', st: 'req', id: String(f.id), day: day, key: f.key, t: f.t, from: f.from || '', num: f.num || '', pg: +f.pg || 0, pc: PCID, at: now }, rows: [], at: now }; n++;
+    });
+    var say = function (t) { MSG[day] = t; if (el) { var s = el.nextElementSibling; if (s && s.tagName === 'SPAN') s.textContent = '· ' + t; } if (typeof window.toast === 'function') window.toast('📠 ' + t); inject(); };
+    if (!n) return say('안 올린 팩스 없음 (이미 요청됐거나 올라옴)');
+    say(n + '건 요청 보내는 중…');
+    try {
+      await srv({ action: 'omPush', pages: pg, imgs: {}, del: [] }, 120000);
+      Object.keys(pg).forEach(function (u) { S[u] = pg[u]; });
+      track(pg);
+      say(n + '건 요청됨 · Aside가 5분 안에 아웃룩에서 받아 주문서 함에 올림');
+    } catch (e) { say('요청 실패: ' + (e.message || e)); }
+  }
   async function request(day) {
     if (TM) {
       var I0 = info(day), P0 = PICK[day] || {}, it = [];
@@ -206,6 +223,8 @@
     }
     var b = ev.target.closest && ev.target.closest('#omDd .wfpB');
     if (b) { ev.preventDefault(); ev.stopPropagation(); var d = b.dataset.wb; OPEN[d] = !OPEN[d]; inject(); if (OPEN[d]) { refresh(false); tmList(d); } return; }
+    var og = ev.target.closest && ev.target.closest('#omDd [data-olget]');
+    if (og) { ev.preventDefault(); ev.stopPropagation(); if (/^\d{4}-\d\d-\d\d$/.test(og.dataset.olget)) olGet(og.dataset.olget, og); return; }
     var a = ev.target.closest && ev.target.closest('#omDd [data-wfa]');
     if (a) {
       ev.preventDefault(); ev.stopPropagation(); var day = a.dataset.wday, P = PICK[day] || (PICK[day] = {});
@@ -295,5 +314,5 @@
   }, 60000);
   window.wfpProg = prog; window.wfpTrack = track;
   window.wfpTm = function () { return TM; };
-  window.WFP_VER = 'wfp-v6';
+  window.WFP_VER = 'wfp-v7';
 })();
