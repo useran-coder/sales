@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2080';
+<script>window.APP_BUILD='v2081';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -56859,6 +56859,7 @@ document.addEventListener('click',function(e){ var b=e.target&&e.target.closest&
 #shpPopV1663#shpPopV1663 .hd button.lenGV1687.on{color:#1e3a5f!important}
 #shpPopV1663#shpPopV1663 .hd button.lenGV1687:hover::before{filter:brightness(.94)}
 </style>
+<style id="v2081-osn-click">em.osNV2029{cursor:pointer}em.osNV2029:hover{background:#fed7aa!important;color:#9a3412!important;text-decoration:underline}</style>
 </body>
 <style id="v949-goal-title-and-receipt-date">
 /* v949 · 목표설정은 제목 바로 오른쪽에 고정하고 선택 메뉴도 같은 줄에 표시 */
@@ -65115,31 +65116,43 @@ function repairV2002(){ try{ if(!nsSettledV2052())return 0; var M=state.nsStdEdi
    확정이면 새 표기도 확정, 옮긴 묶음의 제안 품번은 옮겨 간 쪽 것(없으면 원래 품번). 데이터마다 한 번 자동(nsStdEdit 'MIG│rawfix2049'), 오른쪽 «규격 정리» 버튼으로 다시. 되돌리기 = localStorage stdRawFixBakV2049 (window.stdRawFixUndoV2049()) */
 function rawOfV2049(b){ var m=new Map(); (b.rows||[]).forEach(function(r){ var a=String(r.spec||'').replace(/\s+/g,' ').trim(); if(a)m.set(a,(m.get(a)||0)+1); }); var bx='',bn=0; m.forEach(function(v,k){ if(v>bn){ bn=v; bx=k; } }); return {r:bx,n:(b.rows||[]).length}; }
 function canonV2049(sx){ var P=window.spBgPartsV2028(sx), a=String(P.a||'').replace(/\s+/g,' ').trim(), i=a.indexOf(')'), hd=i>=0?a.slice(0,i+1):a, tk=[]; (i>=0?a.slice(i+1):'').split(' ').concat(String(P.b||'').split(/[\/\s]+/)).forEach(function(t){ t=t.trim(); if(t&&tk.indexOf(t)<0)tk.push(t); }); return hd.replace(/\s+/g,'')+'|'+String(P.len||'').trim()+'|'+tk.sort().join('/'); }
-function rawFixV2049(dry){ var M=state.nsStdEdit; if(!M||typeof M!=='object'||typeof CUR==='undefined'||!CUR||!CUR.length)return {n:0,ls:[]};
+function rawFixV2049(dry,only,onlyNm){ var M=state.nsStdEdit; if(!M||typeof M!=='object'||typeof CUR==='undefined'||!CUR||!CUR.length)return {n:0,ls:[],sk:[]};   /* v2081 : only = 이 규격화 표기 하나만(«외 N» 배지 누름) */
   var nz=function(t){ return String(t==null?'':t).replace(/\s+/g,' ').trim(); }, ns=function(t){ return String(t||'').replace(/\s+/g,''); };
   var sets=[]; try{ sets.push(groups(false)); }catch(_e){} try{ gnTabs().forEach(function(n){ try{ sets.push(gnGroups(n,true)); }catch(_e){} }); }catch(_e){}
-  var bak={}, set=function(k,v){ if(!(k in bak))bak[k]=(k in M)?M[k]:null; if(v==null)delete M[k]; else M[k]=v; }, n=0, ls=[];
+  var bak={}, set=function(k,v){ if(!(k in bak))bak[k]=(k in M)?M[k]:null; if(v==null)delete M[k]; else M[k]=v; }, n=0, ls=[], sk=[];
   sets.forEach(function(gs){ var info=new Map();   /* 표기별 대표 원래 규격 */
     gs.forEach(function(o){ var c=new Map(); (o._bases||[o]).forEach(function(b){ var q=rawOfV2049(b); if(q.r)c.set(q.r,(c.get(q.r)||0)+q.n); }); var mx='',mn=-1; c.forEach(function(v,k){ if(v>mn){ mn=v; mx=k; } }); info.set(o,{main:mx,kinds:c.size}); });
     var used=new Set(gs.map(function(o){ return (o.name||'')+'\u0001'+o.scope+'\u0001'+o.std; }));
-    gs.forEach(function(o){ var I=info.get(o); if(!I||I.kinds<2)return; var P=window.spBgPartsV2028(o.std), len=nz(P.len)||'길이', bt=nz(P.b).split('/').map(nz).filter(Boolean), fx=M['FIX│'+(o.name||'')+'│'+o.std];
+    gs.forEach(function(o){ if(only!=null&&(o.std!==only||(onlyNm&&(o.name||'')!==onlyNm)))return; var I=info.get(o);
+      if(only!=null)(o._bases||[o]).forEach(function(b){ var q=rawOfV2049(b); if(q.r!==I.main)return; var m=0; (b.rows||[]).forEach(function(r){ var a=String(r.spec||'').replace(/\s+/g,' ').trim(); if(a&&a!==I.main)m++; }); if(m)sk.push(m+'건 : 같은 품번·가공 묶음('+(b.key||'').split('|')[0]+') 안에 섞여 따로 옮길 수 없음'); });   /* v2081 : 한 묶음 안에 원래 규격이 섞인 출고는 묶음 단위 저장이라 못 옮김 → 이유 알림 */
+      if(!I||I.kinds<2)return; var P=window.spBgPartsV2028(o.std), len=nz(P.len)||'길이', bt=nz(P.b).split('/').map(nz).filter(Boolean), fx=M['FIX│'+(o.name||'')+'│'+o.std];
       (o._bases||[o]).forEach(function(b){ var q=rawOfV2049(b); if(!q.r||q.r===I.main||!b.key)return;
         var own=b.stdOrig||b.std, Po=window.spBgPartsV2028(own), lo=nz(Po.len)||len, ot=[]; nz(Po.a).replace(/^[^)]*\)/,'').split(' ').concat(nz(Po.b).split('/')).forEach(function(t){ t=nz(t); if(t&&ot.indexOf(t)<0)ot.push(t); });   /* 이 묶음 자신의 비고(원래 출고 기준) */
         var bt2=ot.filter(function(t){ return ns(q.r).indexOf(ns(t))<0; }), T=nz(q.r+' ['+lo+'] '+bt2.join('/')), cT=canonV2049(T), tg=null;
         gs.forEach(function(y){ if(tg||y===o||(y.name||'')!==(o.name||'')||y.scope!==o.scope)return; var J=info.get(y); if(!J||J.main!==q.r)return; var cOwn=canonV2049(stripStd(own,xf())); if((y._bases||[y]).some(function(b2){ return b2!==b&&rawOfV2049(b2).r===q.r&&canonV2049(stripStd(b2.stdOrig||b2.std,xf()))===cOwn; }))tg=y; });   /* v2067 : 원래 규격·원래 표기(비고까지)가 똑같은 출고가 이미 들어 있는 묶음이 있으면 그 묶음으로 (품번만 다른 같은 제품) */
         gs.forEach(function(y){ if(tg||y===o||(y.name||'')!==(o.name||'')||y.scope!==o.scope)return; var J=info.get(y); if(J&&J.main===q.r&&canonV2049(y.std)===cT)tg=y; });
         if(!tg&&own!==o.std){ var J0=null; gs.forEach(function(y){ if(!J0&&y!==o&&y.std===own&&(y.name||'')===(o.name||'')&&y.scope===o.scope)J0=y; }); if(!J0||(info.get(J0)||{}).main===q.r)tg={std:own,pcode:J0?J0.pcode:''}; }
-        var v=tg?tg.std:T; if(!tg&&used.has((o.name||'')+'\u0001'+o.scope+'\u0001'+T)&&T!==b.stdOrig)return;   /* 같은 이름이 원래 규격 다른 표기에 이미 있으면 건드리지 않음 */
+        if(!tg&&used.has((o.name||'')+'\u0001'+o.scope+'\u0001'+T)&&T!==b.stdOrig){ var T2=nz(q.r+' ['+lo+'] '+bt2.join(' ')); if(T2!==T&&!used.has((o.name||'')+'\u0001'+o.scope+'\u0001'+T2))T=T2; else { if(sk.length<30)sk.push(q.r+' ('+q.n+'건) : 같은 이름 «'+T+'» 이 원래 규격이 다른 표기에 이미 있음'); return; } }   /* v2081 : 이름이 겹치면 띄어쓰기 표기(화면엔 같게 보임)로 */
+        var v=tg?tg.std:T;
         if(v===o.std)return; n++; if(ls.length<60)ls.push((o.name||'')+' : '+o.std+'  ⇢  '+v+'   ('+q.r+', '+q.n+'건)'); if(dry)return;
-        var pc=tg&&tg.pcode?tg.pcode:''; [b.key].concat(window.calcKeysV1608?window.calcKeysV1608(b.key):[]).forEach(function(kk){ set('IR│'+kk,v===b.stdOrig?null:v); set('IRC│'+kk,(pc&&pc!==(b.pcodeOrig||''))?pc:null); set('NRP│'+kk,null); });
+        var pc=tg&&tg.pcode?tg.pcode:''; [b.key].concat(window.calcKeysV1608?window.calcKeysV1608(b.key):[]).forEach(function(kk){ set('IR│'+kk,v===b.stdOrig?null:v); set('IRC│'+kk,(pc&&pc!==(b.pcodeOrig||''))?pc:null); set('NRP│'+kk,1); });   /* v2081 : NRP 표시 = 자동 맞춤(repairV2002)이 다시 합치지 않게 (전엔 지워서 원래 이름으로 돌아간 묶음이 다시 합쳐졌음) */
         if(fx&&!tg&&!M['FIX│'+(o.name||'')+'│'+v])set('FIX│'+(o.name||'')+'│'+v,Date.now()); }); }); });
   if(!dry&&n){ try{ localStorage.setItem('stdRawFixBakV2049',JSON.stringify({t:Date.now(),bak:bak,ls:ls})); }catch(_e){}
     window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; RPK=''; }
-  return {n:n,ls:ls}; }
+  return {n:n,ls:ls,sk:sk}; }
 window.stdRawFixUndoV2049=function(){ try{ var o=JSON.parse(localStorage.getItem('stdRawFixBakV2049')||'null'), M=state.nsStdEdit; if(!o||!M)return 0; var c=0; Object.keys(o.bak).forEach(function(k){ if(o.bak[k]==null)delete M[k]; else M[k]=o.bak[k]; c++; }); M['MIG│rawfix2049']=Date.now(); window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; RPK=''; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h)h.__sig=''; stdRender(true); }catch(_e){} return c; }catch(_e){ return 0; } };
-window.stdRawFixV2049=function(dry){ var r=rawFixV2049(dry); if(!dry){ var M=state.nsStdEdit; if(M)M['MIG│rawfix2049']=Date.now(); try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} window.__rawFixLogV2049=r.ls; try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h)h.__sig=''; stdRender(true); }catch(_e){} } return r; };
-function rawFixOnceV2049(){ try{ if(!nsSettledV2052())return; var M=state.nsStdEdit; if(!M||typeof M!=='object'||M['MIG│rawfix2067']||typeof CUR==='undefined'||!CUR||!CUR.length)return; if(!Object.keys(M).some(function(k){ return k.indexOf('IR│')===0; }))return;
-  var r=rawFixV2049(false); M['MIG│rawfix2049']=M['MIG│rawfix2067']=Date.now();   /* v2067 [사용자 «외 1 인 TB_A1_02 TBC-A1 (1.6x38.5) 를 해당 품목으로»] : 고친 규칙으로 한 번 더 자동 정리 */ window.__rawFixLogV2049=r.ls; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){}
+window.__gsDbgV2081=function(){ return groups(false); };
+/* v2081 [사용자 «외 1 이 포함된 것을 맞는 규격으로 이동»] : «외 N» 배지(em.osNV2029) 누르면 그 표기만 바로 정리 — 옮길 목록 확인 후 실행, 못 옮기면 이유 */
+document.addEventListener('click',function(ev){ var em=ev.target&&ev.target.closest&&ev.target.closest('em.osNV2029'); if(!em)return; var std=null, nm='', pk=em.closest('[data-std]'), tr=em.closest('tr[data-k]');
+  if(pk)std=pk.getAttribute('data-std'); else if(tr){ var pp=String(tr.getAttribute('data-k')||'').split('\u0001'); nm=pp[0]||''; std=pp[1]; } if(std==null)return; ev.preventDefault(); ev.stopImmediatePropagation();
+  var r=rawFixV2049(true,std,nm), T=function(m){ try{ if(typeof toast==='function')toast(m); else alert(m); }catch(_e){} };
+  if(!r.n){ T(r.sk&&r.sk.length?'옮길 수 없음 — '+r.sk.slice(0,3).join(' · '):'옮길 출고 묶음 없음'); return; }
+  if(!confirm('원래 규격이 다른 출고 '+r.n+'묶음을 맞는 규격으로 옮김\n\n'+r.ls.slice(0,12).join('\n')+(r.sk&&r.sk.length?'\n\n못 옮김 : '+r.sk.slice(0,3).join('\n'):'')))return;
+  var r2=window.stdRawFixV2049(false,std,nm); T('«외 N» 정리 — '+r2.n+'묶음 옮김'+(r2.sk&&r2.sk.length?' · '+r2.sk.length+'개는 못 옮김':'')); },true);
+window.stdRawFixV2049=function(dry,only,onlyNm){ var r=rawFixV2049(dry,only,onlyNm); if(!dry){ var M=state.nsStdEdit; if(M)M['MIG│rawfix2049']=Date.now(); try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} window.__rawFixLogV2049=r.ls;
+  /* v2081 : 단가계산 목록에서 부르면 그 목록만 다시 그림(전엔 stdRender 가 규격화 수정 페이지로 바꿔 버림) */ try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h||S.ui.mode==='std'){ if(h)h.__sig=''; stdRender(true); } else if(document.querySelector('#pcOvV1516 .pcL'))render('L'); }catch(_e){ console.warn('v2081 rawfix render',_e); } } return r; };
+function rawFixOnceV2049(){ try{ if(!nsSettledV2052())return; var M=state.nsStdEdit; if(!M||typeof M!=='object'||M['MIG│rawfix2081']||typeof CUR==='undefined'||!CUR||!CUR.length)return; if(!Object.keys(M).some(function(k){ return k.indexOf('IR│')===0; }))return;
+  var r=rawFixV2049(false); M['MIG│rawfix2049']=M['MIG│rawfix2067']=M['MIG│rawfix2081']=Date.now();   /* v2081 : 이름 겹침·다시 합쳐짐 고친 규칙으로 한 번 더 */   /* v2067 [사용자 «외 1 인 TB_A1_02 TBC-A1 (1.6x38.5) 를 해당 품목으로»] : 고친 규칙으로 한 번 더 자동 정리 */ window.__rawFixLogV2049=r.ls; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){}
   if(r.n)try{ if(typeof toast==='function')toast('원래 규격이 다른 묶음 '+r.n+'개를 제자리로 옮김 («외 N» 정리)'); }catch(_e){} }catch(_e){ console.warn('v2049 rawfix',_e); } }
 
 /* v2052 [사용자 «비고 내용을 수정해도 다시 원상태로 돌아감»]
