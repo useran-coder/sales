@@ -1,4 +1,4 @@
-/* wfp-v8 («불러오기» 누르면 날짜 창 닫고 가운데 로딩 화면) · wfp-v7 (12-12 사용자: 날짜별 «웹아웃룩에서 받기» = 그날 안 올린 팩스를 ~q_ 요청(src:ol) → Aside olfax 루틴이 아웃룩 Fax 메일함 PDF로 받아 이 PC 주문서 함에 올림) · wfp-v6 (od-v66: «팩스 목록» 버튼을 날짜 오른쪽으로) · wfp-v5 (탬퍼몽키 «U+웹팩스 바로 불러오기» 스크립트가 있으면 «불러오기» 누르는 즉시 이 브라우저가 웹팩스에서 받아 올림 · 날짜 펼치면 그날 목록도 바로 새로 · 없으면 예전처럼 Aside 요청) · wfp-v4 (날짜 줄 눌러 펼침) · wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
+/* wfp-v9 (12-12 사용자: 탬퍼몽키 있으면 날짜별 «웹아웃룩에서 받기»가 «U+웹팩스에서 받기»로 바뀌고 바로 받음) · wfp-v8 («불러오기» 누르면 날짜 창 닫고 가운데 로딩 화면) · wfp-v7 (12-12 사용자: 날짜별 «웹아웃룩에서 받기» = 그날 안 올린 팩스를 ~q_ 요청(src:ol) → Aside olfax 루틴이 아웃룩 Fax 메일함 PDF로 받아 이 PC 주문서 함에 올림) · wfp-v6 (od-v66: «팩스 목록» 버튼을 날짜 오른쪽으로) · wfp-v5 (탬퍼몽키 «U+웹팩스 바로 불러오기» 스크립트가 있으면 «불러오기» 누르는 즉시 이 브라우저가 웹팩스에서 받아 올림 · 날짜 펼치면 그날 목록도 바로 새로 · 없으면 예전처럼 Aside 요청) · wfp-v4 (날짜 줄 눌러 펼침) · wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
    → 서버에 ~q_<팩스번호> 요청 기록 → Aside 루틴(5분마다)이 그 PC로 받아 주문서 함에 올림.
    그림(파일)은 PC끼리 주고받지 않음. 읽고 고친 내용은 주문서 매칭이 서버로 동기화. */
 (function () {
@@ -97,6 +97,7 @@
     MUTE = true;
     try {
       css();
+      if (TM) dd.querySelectorAll('a[data-olget]').forEach(function (a) { if (a.dataset.tmL) return; a.dataset.tmL = 1; a.textContent = 'U+웹팩스에서 받기 ⚡'; a.title = '안 올린 팩스를 이 브라우저가 U+웹팩스에서 바로 받아 주문서 함에 올림 (탬퍼몽키)'; var s = a.nextElementSibling; if (s && s.tagName === 'SPAN') s.textContent = '· 안 올린 팩스를 U+웹팩스에서 바로 받아 이 PC 주문서 함에 올림'; }); /* wfp-v9 */
       dd.querySelectorAll('.wfpB,.wfpL').forEach(function (e) { e.remove(); });
       dd.querySelectorAll('label.r input[data-ds]').forEach(function (c) {
         var day = c.dataset.ds; if (!/^\d{4}-\d\d-\d\d$/.test(day)) return;
@@ -177,6 +178,7 @@
   }
   async function olGet(day, el) { /* wfp-v7 */
     try { await load(true); } catch (e) { if (typeof window.toast === 'function') window.toast('서버 못 읽음: ' + (e.message || e)); return; }
+    if (TM) { /* wfp-v9: 탬퍼몽키 있으면 아웃룩 대신 U+웹팩스에서 바로 */ var it0 = []; (info(day) && info(day).list || []).forEach(function (x) { if (x.f.id && x.st.miss) it0.push(x.f); }); if (it0.length) return direct(day, it0); return; }
     var I = info(day), now = Date.now(), pg = {}, n = 0;
     (I && I.list || []).forEach(function (x) {
       var f = x.f; if (!f.id || !x.st.miss) return;
@@ -356,5 +358,5 @@
   }, 60000);
   window.wfpProg = prog; window.wfpTrack = track;
   window.wfpTm = function () { return TM; };
-  window.WFP_VER = 'wfp-v8';
+  window.WFP_VER = 'wfp-v9';
 })();
