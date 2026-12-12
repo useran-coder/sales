@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2111';
+<script>window.APP_BUILD='v2112';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -65344,6 +65344,12 @@ function nsWidV2111(){ if(window.__nsWidV2111)return window.__nsWidV2111; var id
 function nsSkipKV2111(k){ k=String(k); return k.indexOf('T│')===0||k.indexOf('W│')===0; }
 function tsMarkV2105(M,J,G,ks,now,B){ ks.forEach(function(k){ if(nsSkipKV2111(k))return; var v=M[k]===undefined?null:M[k]; M['T│'+k]=now; try{ M['W│'+k]=nsWidV2111(); }catch(_w){} J['T│'+k]={v:now,t:now,b:'__nb',o:[]}; G[k]={v:v,t:now}; }); }
 function ownV2104(old,prev){ var o=[]; try{ if(old){ (old.o||[]).forEach(function(x){ o.push(x); }); if(old.v!==undefined)o.push(old.v); } if(prev!==undefined)o.push(prev); }catch(_e){} var u=[], seen={}; o.forEach(function(x){ var k=JSON.stringify(x); if(seen[k])return; seen[k]=1; u.push(x); }); return u.slice(-6); }
+/* v2112 [사용자 알림 캡처: 바꾼 곳 = 같은 PC·같은 단가표 화면·v2111 의 다른 창] : 사용자가 손대지 않는 다른 창(뒤에 켜 둔 탭)이
+   서버 받기 중 옛 값을 다시 얹고(엔진 gsLoad 의 «안 보낸 변경» 다시 얹기 등), ① 이 그걸 «이 PC 수정»으로 보고 새 시각을 찍어 올려 고친 값을 이겼음
+   → 최근 20초 안에 이 창에서 누르거나 친 적이 없으면(포커스 없음 포함) 그 창의 자동 변경은 수정으로 치지 않고 직전 값으로 되돌림 */
+var NSACT2112=0; ['pointerdown','keydown','input','change','paste','drop'].forEach(function(ev){ try{ document.addEventListener(ev,function(){ NSACT2112=Date.now(); },true); }catch(_e){} });
+function nsActV2112(){ try{ return document.hasFocus()&&Date.now()-NSACT2112<2e4; }catch(_e){ return true; } }
+window.nsActV2112=nsActV2112;
 function nsTickV2052(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')return; if(!nsSettledV2052()){ return; }
   Object.keys(M).forEach(function(k){ if(M[k]===null)delete M[k]; });   /* v2079 : 서버에서 지운 키(null)는 없앤 것으로 */
   var LOC5=null, J=nsJGetV2052(), now=Date.now(), jch=false, rech=0, need=false, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
@@ -65351,6 +65357,7 @@ function nsTickV2052(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')r
   /* ① 먼저 이 PC 에서 바뀐 키를 일지에 적음(새 수정이 옛 일지 값보다 우선) — v2056 : 전엔 ② 를 먼저 해서 두 번째 수정이 첫 수정 일지 값으로 되돌아갔음 */
   if(NSJ.snap){ var S0=NSJ.snap, ks={}; Object.keys(M).forEach(function(k){ ks[k]=1; }); Object.keys(S0).forEach(function(k){ ks[k]=1; });
     Object.keys(ks).forEach(function(k){ var a=S0[k], b=M[k]; if(eq(a,b))return; if(syn&&B&&eq(B[k],b))return;   /* 서버 받기로 바뀐 값(서버와 같음)은 이 PC 수정이 아님 → 일지 그대로 두고 ② 에서 다시 얹음 */
+      if(!nsActV2112()){ if(a===undefined||a===null)delete M[k]; else M[k]=JSON.parse(JSON.stringify(a)); rech++; (window.__bgLogV2112=window.__bgLogV2112||[]).push({k:k,v:b,t:now}); try{ console.info('v2112 손대지 않은 창의 자동 변경 되돌림',k); }catch(_x){} return; }   /* v2112 */
       J[k]={v:(b===undefined?null:b),t:now,b:B?(B[k]==null?null:B[k]):'__nb',o:ownV2104(J[k],a)}; jch=true; need=true; if(!nsSkipKV2111(k))(LOC5=LOC5||[]).push(k); });
     if(LOC5&&LOC5.length){ var G5a=gdGetV2105(); tsMarkV2105(M,J,G5a,LOC5,now,B); gdSetV2105(G5a); } }   /* v2079 : 고칠 때의 서버 값(b)도 적음 */
   /* ② 일지 확인 : 서버 기준본에 들어갔으면 지움, 아니고 지금 값이 다르면(서버 받기로 덮임) 다시 얹음 */
