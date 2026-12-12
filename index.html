@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2092';
+<script>window.APP_BUILD='v2093';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -66133,11 +66133,17 @@ function rightParts(){ var g=G(), t=curT(), o=opts(), A=g==='hb'?HB:IF, x=selG()
 /* v2089 : 결과 표 줄 누르면 실제 출고 단가 비교를 그 구간 길이 출고만 */
 var CMPN={k:'',n:10}; var RSEL=null; function rselV2089(){ var k=G()+'|'+(S.ui[G()+'Sel']||''); return RSEL&&RSEL.k===k?RSEL:null; }
 document.addEventListener('click',function(e){ var ov=document.getElementById('pcOvV1516'); if(!ov||!ov.contains(e.target))return;
-  var m92=e.target.closest('[data-cmpm]'); if(m92){ e.preventDefault(); e.stopPropagation(); CMPN.n+=10; rightCalc(); return; }
+  var m92=e.target.closest('[data-cmpm]'); if(m92){ e.preventDefault(); e.stopPropagation(); CMPN.n+=10; keepPosV2093(m92,'[data-cmpm]'); return; }
   var x=e.target.closest('[data-rsx]'), tr=x?null:e.target.closest('.pcR [data-sec="res"] tr[data-rsel]'); if(!x&&!tr)return;
   e.preventDefault(); e.stopPropagation();
   if(x)RSEL=null; else { var k=G()+'|'+(S.ui[G()+'Sel']||''), r=tr.dataset.rsel; RSEL=(RSEL&&RSEL.k===k&&RSEL.r===r)?null:{k:k,r:r}; }
-  rightCalc(); if(RSEL){ var c=ov.querySelector('.pcR [data-cmp]'); if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest',behavior:'smooth'}); } },true);
+  keepPosV2093(x||tr, x?'[data-rsx]':'.pcR [data-sec="res"] tr[data-rsel="'+tr.dataset.rsel+'"]'); },true);
+/* v2093 [사용자 «선택하면 화면이 움직임, 그 자리에»] : 다시 그린 뒤 누른 줄이 같은 화면 위치에 오도록 스크롤 맞춤(자동 스크롤 없앰) */
+function keepPosV2093(el,sel){ var ov=document.getElementById('pcOvV1516'); var y0=el&&el.getBoundingClientRect?el.getBoundingClientRect().top:null;
+  var scs=[]; for(var n=el&&el.parentElement;n&&n!==document.documentElement;n=n.parentElement){ if(n.scrollHeight>n.clientHeight+1){ var oy=getComputedStyle(n).overflowY; if(oy==='auto'||oy==='scroll')scs.push([n,n.scrollTop]); } } var wy=window.scrollY;
+  rightCalc();
+  scs.forEach(function(a){ a[0].scrollTop=a[1]; }); if(window.scrollY!==wy)window.scrollTo(window.scrollX,wy);
+  if(y0==null)return; var e2=ov&&ov.querySelector(sel); if(!e2)return; var d=e2.getBoundingClientRect().top-y0; if(Math.abs(d)<1)return; if(scs.length)scs[0][0].scrollTop+=d; else window.scrollBy(0,d); }
 var SECS=['top','base','opt','res','bands','cmp'];
 function rightHtml(){ var P=rightParts(); return SECS.map(function(k){ return '<div data-sec="'+k+'">'+(P[k]||'')+'</div>'; }).join(''); }
 function rightCalc(){ var ov=document.getElementById('pcOvV1516'); if(!ov)return; var P=rightParts(); ['res','cmp','bands'].forEach(function(k){ var d=ov.querySelector('.pcR [data-sec="'+k+'"]'); if(d)d.innerHTML=P[k]||''; }); }
