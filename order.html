@@ -79,7 +79,7 @@ body.has #inbox{display:flex}
 #inbox .ibs.ibd{padding-bottom:6px}#inbox .ibs>span{flex:none;white-space:nowrap}#inbox .ibs select{min-width:0}#inbox .ibs select#ibDay.on{border-color:#1e3a5f;background:#eef4ff;font-weight:700;color:#1e3a5f}
 #inbox .ibfa{flex:none;height:26px;padding:0 9px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font:inherit;font-size:11.5px;font-weight:700;color:#334155;cursor:pointer;white-space:nowrap}
 #inbox .ibfa:hover{background:#f1f5f9;border-color:#94a3b8}
-#thumbs .dgh{cursor:pointer;user-select:none}#thumbs .dgh .fa{font-style:normal;font-size:10px;color:#64748b;width:10px}#thumbs .dgh:hover{background:#f1f5f9}#thumbs .dgh.fo{border-bottom-style:dashed}
+#thumbs .dgh{cursor:pointer;user-select:none}#thumbs .dgh .fa{font-style:normal;font-size:10px;color:#64748b;width:10px}#thumbs .dgh:hover{background:#f1f5f9}#thumbs .dgh,#thumbs .dgh.fo{border-bottom:1px solid #94a3b8}#thumbs .dgh.nd{border-bottom-color:#cbd5e1}#thumbs .exh{border-top-style:solid!important;border-top-width:1px!important}
 #inbox .ibb{padding:8px 12px;border-top:1px solid var(--line);text-align:right}
 #thumbs{flex:1;overflow:auto;padding:2px 8px 8px;display:flex;flex-direction:column;gap:6px}
 #thumbs .oc{position:relative;display:flex;gap:9px;padding:8px;border:1px solid #e2e8f0;border-left:1px solid #e2e8f0;border-radius:8px;background:#fff;cursor:pointer}
@@ -489,7 +489,8 @@ body.selm #thumbs .oc .ck{display:flex;position:absolute;left:5px;top:5px;width:
 body.selm #thumbs .oc.sel .ck{background:#dc2626;border-color:#dc2626}body.selm #thumbs .oc.sel .ck:after{content:'✓'}
 body.selm #thumbs .oc.sel{outline:2px solid #dc2626;outline-offset:-2px;background:#fef2f2}
 body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
-#omDd input[data-ds]{visibility:hidden}#omDd .f{display:none}#omDd .rc a{color:#1d4ed8;font-weight:700}
+#omDd input[data-ds]{visibility:hidden}#omDd .f{display:none}body.omshare #omDd input[data-ds]{visibility:visible}body.omshare #omDd .f{display:block}
+#omDd .h .shr{float:right;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#0f766e;cursor:pointer}#omDd .h .shr input{margin:0;visibility:visible}#omDd .rc a{color:#1d4ed8;font-weight:700}
 #omDd .rc{font-size:11px;color:#475569;padding:0 12px 5px 34px;margin-top:-3px}
 #omDd .rc.ok{color:#15803d}
 #omDd .rc.bad{color:#b45309}
@@ -626,7 +627,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v74';
+var VER='od-v75';
 /* od-v70 [사용자 요청] 주문서 함 카드로 고른 주문서(쪽)의 줄 = 행 전체 표시(tr.curp) — 여러 쪽 파일(이 주문서)·전체 업체별 둘 다, 첫 줄로 스크롤 */
 function curpOn(){var P=PAGES[CUR];if(!P)return false;if(VIEW==='all')return true;return !!(P.file&&P.file.n>1);}
 function curpGo(){setTimeout(function(){var tw=$('#tblWrap'),t=tw&&tw.querySelector('tr.curp');if(!tw)return;if(!t){if(VIEW==='one')tw.scrollTop=0;return;}
@@ -2535,7 +2536,13 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
     var rows=ROWS.filter(function(r){return r.page===i;}).map(function(r){var o={};for(var k in r){if(SK[k]||k==='ir')continue;var v=r[k];if(typeof v==='function')continue;o[k]=v;}if(r.sel&&r.sel.e){o.selK=r.sel.e.key;o.selL=r.sel.l||0;}return o;});
     return {m:m,rows:rows};}
   function hashOf(x){return JSON.stringify(x);}
-  function jpg(cv){var d=cv.toDataURL('image/jpeg',.88);return d.slice(d.indexOf(',')+1);}
+  /* od-v75 [사용자 «PC마다 다운 안 받고 동기화로 편하게»]: 그림도 PC끼리 공유(기본 켬, 날짜 창 «🖼 그림도 공유» 끄면 od-v55 방식).
+     먼저 받은 PC가 읽기 끝난 쪽 그림을 작은 JPEG(긴 변 1700px·화질 .72)로 서버(드라이브)에 한 번 올림 → 다른 PC는 고른 날짜(오늘은 항상)만 그림+읽은 내용을 받음(다시 안 읽음, 받은 그림은 이 PC 보관).
+     같은 팩스는 파일 지문 번호표(od-v55)라 어느 PC에서 웹팩스로 다시 받아도 겹치지 않음. */
+  function SHARE(){try{return localStorage.getItem('omImgShareV1')!=='0';}catch(e){return true;}}
+  function shrCls(){document.body.classList.toggle('omshare',SHARE());}shrCls();
+  function jpg(cv){var k=Math.min(1,1700/Math.max(cv.width,cv.height)),c=cv;if(k<1){c=document.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(cv,0,0,c.width,c.height);}
+    var d=c.toDataURL('image/jpeg',.72);return d.slice(d.indexOf(',')+1);}
   function applyRows(pi,rows){var byKey=new Map();CAT.forEach(function(e){byKey.set(e.key,e);});ROWS=ROWS.filter(function(r){return r.page!==pi;});
     (rows||[]).forEach(function(o){var r={};for(var k in o){if(k==='selK'||k==='selL'||k==='selS')continue;r[k]=o[k];}r.page=pi;r.cands=[];r.sel=null;var e=o.selK?byKey.get(o.selK):null;if(e&&r.pinned)r.sel={e:e,s:1,l:o.selL||0};
       matchRow(r);if(e&&(!r.sel||r.sel.e!==e)){var f=(r.all||[]).find(function(a){return a.e===e;});r.sel=f||{e:e,s:1,l:o.selL||0};}if(r.sel&&!r.cands.some(function(a){return a.e===r.sel.e;}))r.cands.unshift(r.sel);ROWS.push(r);});
@@ -2577,7 +2584,7 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
     Object.keys(S.del||{}).forEach(function(u){var i=idxUid(u);if(i>=0&&(+PAGES[i].at||0)<=+S.del[u]){rmLocal(i);delete LASTH[u];ch=true;}});if(window.odCache)odCache.del(Object.keys(S.del||{}));
     SIMG={};Object.keys(S.img||{}).forEach(function(u){SIMG[u]=1;});
     Object.keys(S.pages||{}).forEach(function(u){if(isMeta(u))return;var p=S.pages[u],i=idxUid(u),h=hashOf({m:p.m,rows:p.rows});
-      if(i<0)return; /* od-v55: 다른 PC 그림은 안 받음 (각 PC가 팩스를 직접 받아 올림 → 내용만 동기화) */
+      if(i<0){if(SHARE()&&SIMG[u]&&DELQ.indexOf(u)<0&&wanted(S,u))need.push(u);return;} /* od-v75: 그림 공유 켬 = 고른 날짜의 다른 PC 주문서 그림·내용 받기 (끄면 od-v55처럼 안 받음) */
       var P=PAGES[i];if((+p.at||0)>(+P.at||0)&&LASTH[u]!==h){applyMeta(P,p.m);applyRows(i,p.rows);P.at=+p.at;LASTH[u]=hashOf(rec(P,i));ch=true;}
       else if(LASTH[u]==null&&h===hashOf(rec(P,i)))LASTH[u]=h;});
     if(FIRST){FIRST=false; /* 열 때 한 번: 이 PC에 남아 있던 다른 PC 주문서 중 고른 날짜 아닌 것은 화면에서 빼고 그림만 보관 */
@@ -2598,12 +2605,13 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
   async function push(){var pg={},imgs={},ni=0,any=false;
     PAGES.forEach(function(P,i){var u=uidOf(P);if(!P.fin&&!P.remote)return; /* 읽는 중인 쪽은 끝난 뒤 */
       var r=rec(P,i),h=hashOf(r);if(LASTH[u]!==h){if(!(+P.at)||LASTH[u]!=null)P.at=Date.now();r.at=+P.at;pg[u]=r;any=true;}
+      if(SHARE()&&!SIMG[u]&&ni<4&&P.cv&&P.fin){try{imgs[u]=jpg(P.cv);ni++;any=true;if(!pg[u]){r.at=+P.at||Date.now();P.at=r.at;pg[u]=r;}}catch(e){}} /* od-v75: 그림 한 번 올림 */
 });
     var del=DELQ.slice(),gq=Object.keys(GHQ);gq.forEach(function(u){pg[u]=GHQ[u];});if(del.length||gq.length)any=true;if(!any)return false;
     var d=await call({action:'omPush',pages:pg,imgs:imgs,del:del},180000);
     Object.keys(pg).forEach(function(u){var i=idxUid(u);if(i>=0)LASTH[u]=hashOf(rec(PAGES[i],i));});
-    (d.have||[]).forEach(function(u){SIMG[u]=1;});DELQ=DELQ.filter(function(u){return del.indexOf(u)<0;});gq.forEach(function(u){delete GHQ[u];});
-    return false;}
+    (d.have||[]).forEach(function(u){SIMG[u]=1;});Object.keys(imgs).forEach(function(u){SIMG[u]=1;});DELQ=DELQ.filter(function(u){return del.indexOf(u)<0;});gq.forEach(function(u){delete GHQ[u];});
+    return Object.keys(imgs).length>0&&SHARE()&&PAGES.some(function(P){return P.cv&&P.fin&&!SIMG[uidOf(P)];});}
   async function sync(){if(busy){again=true;return;}busy=true;
     try{if(!await cfg()){st('off','동기화 꺼짐','매출분석도구 로그인·서버 설정이 이 PC에 없음');busy=false;return;}
       st('run','동기화 중…');await pull();var more=true,k=0,upN=PAGES.filter(function(P){return P.cv&&!SIMG[P.uid]&&(P.fin||P.remote);}).length;
@@ -2657,15 +2665,16 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
         else{key='m'+k.slice(0,7);lb='🗓 '+k.slice(0,4)+'년 '+(+k.slice(5,7))+'월';}
         var g=gm[key];if(!g){g=gm[key]={key:key,lb:lb,d:[]};G.push(g);}g.d.push(k);});}
     var h=(INOFF?'<div class="fx">📠 팩스 자동 등록 꺼짐 · 서버 ordermatch.gs om-v2 설치 필요</div>':(INST?'<div class="fx">📠 «주문서 팩스» 폴더 '+(INBUSY?'등록 중 · ':'')+'대기 <b>'+INST.n+'</b>개'+(INST.url?' · <a href="'+esc(INST.url)+'" target="_blank" rel="noopener">폴더 열기</a>':'')+'</div>':''))
-      +'<div class="h">주문서 기록 · 날짜별 (팩스=도착일) <small>이 PC '+hv+' / 전체 '+tot+'장</small></div>';
+      +'<div class="h">주문서 기록 · 날짜별 (팩스=도착일) <small>이 PC '+hv+' / 전체 '+tot+'장</small><label class="shr" title="켜면 다른 PC가 받은 팩스를 그림·읽은 내용 그대로 받음(고른 날짜·오늘) · 끄면 PC마다 웹팩스에서 직접 받기"><input type="checkbox" data-shr="1"'+(SHARE()?' checked':'')+'>🖼 그림도 공유</label></div>';
     G.forEach(function(g){if(!g.key){h+=row(g.d[0]);return;}var x={n:0,h:0};g.d.forEach(function(k){x.n+=m[k].n;x.h+=m[k].h;});var all=g.d.every(isOn),some=g.d.some(isOn),op=!!OPG[g.key];
       h+='<div class="gr'+(all?' on':'')+'"><input type="checkbox" data-ds="'+esc(g.d.join(','))+'"'+(all?' checked':'')+(some&&!all?' data-ind="1"':'')+'><b class="gl" data-og="'+g.key+'">'+(op?'▾':'▸')+' '+g.lb+' <small>· 날짜 '+g.d.length+'개</small></b>'+stTxt(x,all)+'</div>';
       if(op)g.d.forEach(function(k){h+=row(k,1);});});
-    dd.innerHTML=h+'<div class="f"><button type="button" data-all="1">'+(w.__all?'오늘만 받기':'전체 받기 ('+tot+'장 · 느림)')+'</button></div><div class="s">그림은 PC끼리 주고받지 않음 · 팩스는 PC마다 U+웹팩스에서 받아 «＋ 파일»로 올리기 → 다른 PC에서 먼저 읽고 고친 내용(품목·규격·업체·날짜·제외)이 바로 적용됨 · 묶음 이름 누르면 날짜 펼침</div>';
+    dd.innerHTML=h+'<div class="f"><button type="button" data-all="1">'+(w.__all?'오늘만 받기':'전체 받기 ('+tot+'장 · 느림)')+'</button></div><div class="s">'+(SHARE()?'그림도 공유 켬 · 한 PC가 받으면 다른 PC는 체크한 날짜(오늘은 항상)를 그림·읽은 내용 그대로 받음 (웹팩스 다시 안 받음·다시 안 읽음)':'그림은 PC끼리 주고받지 않음 · 팩스는 PC마다 U+웹팩스에서 받아 «＋ 파일»로 올리기 → 다른 PC에서 먼저 읽고 고친 내용(품목·규격·업체·날짜·제외)이 바로 적용됨')+' · 묶음 이름 누르면 날짜 펼침</div>';
     dd.querySelectorAll('input[data-ind]').forEach(function(c){c.indeterminate=true;});}
   $('#omDb').addEventListener('click',function(ev){ev.stopPropagation();var dd=$('#omDd');var on=!dd.classList.contains('on');dd.classList.toggle('on',on);if(on)ddDraw();});
   document.addEventListener('pointerdown',function(ev){if(!ev.target.closest('#omDw'))$('#omDd').classList.remove('on');});
   $('#omDd').addEventListener('click',function(ev){var g=ev.target.closest('[data-og]');if(!g)return;ev.preventDefault();OPG[g.dataset.og]=!OPG[g.dataset.og];ddDraw();});
+  $('#omDd').addEventListener('change',function(ev){var sh=ev.target.closest('input[data-shr]');if(sh){try{localStorage.setItem('omImgShareV1',sh.checked?'1':'0');}catch(e){}shrCls();ddDraw();toast(sh.checked?'그림도 공유 켬 · 다른 PC 주문서 받는 중…':'그림 공유 끔 · PC마다 웹팩스에서 직접 받기');if(sh.checked){REV=0;sync();}return;}});
   $('#omDd').addEventListener('change',function(ev){var c=ev.target.closest('input[data-ds]');if(!c)return;var w=WANT(),ds=c.dataset.ds.split(','),t=ymd();delete w.__all;
     if(c.checked){ds.forEach(function(k){w[k]=1;});setWant(w);REV=0;var sn=0;try{Object.keys((LASTS&&LASTS.pages)||{}).forEach(function(u){if(!isMeta(u)&&ds.indexOf(sdk(LASTS,u))>=0)sn++;});}catch(e){}
       toast(sn?(ds.length>1?ds.length+'일':dTxt(ds[0]))+' 주문서 '+sn+'장 받는 중…':(ds.length>1?ds.length+'일':dTxt(ds[0]))+' · 서버에 올린 주문서 없음 → U+웹팩스에서 받아 «＋ 파일»로 올려야 함');sync();}
