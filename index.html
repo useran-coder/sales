@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2103';
+<script>window.APP_BUILD='v2104';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -65261,6 +65261,9 @@ function nsSettledV2052(){ return window.__FC_GS_SETTLED_V860===true||!(state.gs
 function nsJGetV2052(){ try{ return JSON.parse(localStorage.getItem('nsEdPendV2052')||'{}')||{}; }catch(_e){ return {}; } }
 function nsJSetV2052(J){ try{ if(Object.keys(J).length)localStorage.setItem('nsEdPendV2052',JSON.stringify(J)); else localStorage.removeItem('nsEdPendV2052'); }catch(_e){} }
 function nsPushV2052(){ clearTimeout(NSJ.push); NSJ.push=setTimeout(function(){ try{ if(nsSettledV2052()&&typeof window.gsSave==='function')window.gsSave(true); }catch(_e){} },1200); }
+/* v2104 [사용자 «하000/좌0/우0 를 하000/좌0,우0 로 고쳐도 계속 /우0»] : 같은 키를 연달아 고치면(첫 값 올리기·받기 도중 두 번째 수정), 서버가 첫 값을 돌려줄 때
+   «서버 값이 고칠 때 값(b)과 다름 = 다른 PC 가 고침»으로 잘못 보고 두 번째 수정 일지를 버려 첫 값으로 되돌아갔음 → 이 PC 가 전에 넣은 값 목록(o)을 같이 적어 구분 */
+function ownV2104(old,prev){ var o=[]; try{ if(old){ (old.o||[]).forEach(function(x){ o.push(x); }); if(old.v!==undefined)o.push(old.v); } if(prev!==undefined)o.push(prev); }catch(_e){} var u=[], seen={}; o.forEach(function(x){ var k=JSON.stringify(x); if(seen[k])return; seen[k]=1; u.push(x); }); return u.slice(-6); }
 function nsTickV2052(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')return; if(!nsSettledV2052()){ return; }
   Object.keys(M).forEach(function(k){ if(M[k]===null)delete M[k]; });   /* v2079 : 서버에서 지운 키(null)는 없앤 것으로 */
   var J=nsJGetV2052(), now=Date.now(), jch=false, rech=0, need=false, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
@@ -65268,13 +65271,13 @@ function nsTickV2052(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')r
   /* ① 먼저 이 PC 에서 바뀐 키를 일지에 적음(새 수정이 옛 일지 값보다 우선) — v2056 : 전엔 ② 를 먼저 해서 두 번째 수정이 첫 수정 일지 값으로 되돌아갔음 */
   if(NSJ.snap){ var S0=NSJ.snap, ks={}; Object.keys(M).forEach(function(k){ ks[k]=1; }); Object.keys(S0).forEach(function(k){ ks[k]=1; });
     Object.keys(ks).forEach(function(k){ var a=S0[k], b=M[k]; if(eq(a,b))return; if(syn&&B&&eq(B[k],b))return;   /* 서버 받기로 바뀐 값(서버와 같음)은 이 PC 수정이 아님 → 일지 그대로 두고 ② 에서 다시 얹음 */
-      J[k]={v:(b===undefined?null:b),t:now,b:B?(B[k]==null?null:B[k]):'__nb'}; jch=true; need=true; }); }   /* v2079 : 고칠 때의 서버 값(b)도 적음 */
+      J[k]={v:(b===undefined?null:b),t:now,b:B?(B[k]==null?null:B[k]):'__nb',o:ownV2104(J[k],a)}; jch=true; need=true; }); }   /* v2079 : 고칠 때의 서버 값(b)도 적음 */
   /* ② 일지 확인 : 서버 기준본에 들어갔으면 지움, 아니고 지금 값이 다르면(서버 받기로 덮임) 다시 얹음 */
   Object.keys(J).forEach(function(k){ var j=J[k]; if(!j||now-(+j.t||0)>3*864e5){ delete J[k]; jch=true; return; }
     if(B&&eq(B[k],j.v)){ delete J[k]; jch=true; return; }
     /* v2079 [사용자 «비고를 고쳐도 적용 안 되는 경우가 계속»] : 고친 뒤 다른 PC 가 같은 키를 다른 값으로 바꿨으면(서버 값이 고칠 때 값과 다름) 이 PC 옛 일지로 되돌리지 않음
        (전엔 서버에 들어갈 때까지 14일 동안 다시 얹어, 이 PC 를 열 때마다 다른 PC 에서 고친 비고를 옛 값으로 덮었음) */
-    if(B&&(('b' in j)?(j.b!=='__nb'&&!eq(B[k],j.b)):(now-(+j.t||0)>6e5))){ delete J[k]; jch=true; return; }
+    if(B&&(('b' in j)?(j.b!=='__nb'&&!eq(B[k],j.b)&&!(j.o||[]).some(function(x){ return eq(B[k],x); })&&now-(+j.t||0)>18e4):(now-(+j.t||0)>6e5))){ delete J[k]; jch=true; return; }   /* v2104 : 서버 값이 이 PC 가 전에 넣은 값(o)이면 다른 PC 수정 아님, 고친 지 3분 안은 버리지 않음 */
     if(!eq(M[k],j.v)){ if(j.v==null)delete M[k]; else M[k]=j.v; rech++; } need=true; });
   if(jch)nsJSetV2052(J); NSJ.snap=JSON.parse(JSON.stringify(M));
   if(rech){ window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; RPK=''; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h){ h.__sig=''; stdRender(true); } }catch(_e){} }
@@ -65288,7 +65291,7 @@ setInterval(nsTickV2052,1000);
 window.nsJournalNowV2097=function(pre){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object'||!pre)return 0; var J=nsJGetV2052(), now=Date.now(), n=0, ks={}, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
     var eq=function(a,b){ return (a==null&&b==null)||JSON.stringify(a)===JSON.stringify(b); };
     Object.keys(M).forEach(function(k){ ks[k]=1; }); Object.keys(pre).forEach(function(k){ ks[k]=1; });
-    Object.keys(ks).forEach(function(k){ if(eq(pre[k],M[k]))return; var v=M[k]===undefined?null:M[k]; J[k]={v:v,t:now,b:B?(B[k]==null?null:B[k]):'__nb'}; if(NSJ.snap){ if(v==null)delete NSJ.snap[k]; else NSJ.snap[k]=JSON.parse(JSON.stringify(v)); } n++; });
+    Object.keys(ks).forEach(function(k){ if(eq(pre[k],M[k]))return; var v=M[k]===undefined?null:M[k]; J[k]={v:v,t:now,b:B?(B[k]==null?null:B[k]):'__nb',o:ownV2104(J[k],pre[k])}; if(NSJ.snap){ if(v==null)delete NSJ.snap[k]; else NSJ.snap[k]=JSON.parse(JSON.stringify(v)); } n++; });
     if(n){ nsJSetV2052(J); NSJ.t=now; nsPushV2052(); } return n; }catch(_e){ console.warn('v2097 journal now',_e); return 0; } };
 (function(){ function wrapLoadV2097(){ try{ var o=window.gsLoad; if(typeof o!=='function'||o.__v2097)return false; var w=function(){ var r=o.apply(this,arguments); try{ Promise.resolve(r).then(function(){ setTimeout(nsTickV2052,0); },function(){}); }catch(_e){} return r; }; Object.keys(o).forEach(function(k){ try{ w[k]=o[k]; }catch(_e){} }); w.__v2097=true; window.gsLoad=w; try{ gsLoad=w; }catch(_e){} return true; }catch(_e){ return false; } }
   if(!wrapLoadV2097()){ var n=0, t=setInterval(function(){ if(wrapLoadV2097()||++n>60)clearInterval(t); },500); } })();
