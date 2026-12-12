@@ -620,7 +620,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v71';
+var VER='od-v72';
 /* od-v70 [사용자 요청] 주문서 함 카드로 고른 주문서(쪽)의 줄 = 행 전체 표시(tr.curp) — 여러 쪽 파일(이 주문서)·전체 업체별 둘 다, 첫 줄로 스크롤 */
 function curpOn(){var P=PAGES[CUR];if(!P)return false;if(VIEW==='all')return true;return !!(P.file&&P.file.n>1);}
 function curpGo(){setTimeout(function(){var tw=$('#tblWrap'),t=tw&&tw.querySelector('tr.curp');if(!tw)return;if(!t){if(VIEW==='one')tw.scrollTop=0;return;}
@@ -2481,13 +2481,33 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
     c.innerHTML='<div class="t">🔄 '+esc(lbl)+' <b>'+k+'</b> / '+n+'장 · <b>'+pc+'%</b></div><div class="bar"><b style="width:'+pc+'%"></b></div><div class="s">다른 PC 주문서 그림·내용 · 끝나기 전에도 받은 것부터 볼 수 있음</div>';c.style.display='block';}
   function progEnd(){var c=$('#omProg');if(c)c.style.display='none';}
   function hm(d){d=d||new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
-  async function cfg(){if(CFG)return CFG;var url='',key='';try{url=localStorage.getItem('dpt_auth_url')||'';key=localStorage.getItem('dpt_auth_key')||localStorage.getItem('dpt_sync_key')||'';}catch(e){}
-    if(!url||!key){try{var db=await idbOpen(),S=await idbGet(db,'settings')||{},g=S.gsync||{};url=url||String(g.url||'').trim();key=key||String(g.key||'').trim();}catch(e){}}
-    if(!url||!key||!AUTH||!AUTH.token)return null;CFG={url:url.trim(),key:key.trim()};return CFG;}
+  /* od-v72 [사용자 «다른 PC에 동기화 서버 미설치»]: 원인 = 그 PC에 남은 옛 서버 주소(dpt_auth_url·매출분석 동기화 설정 주소)로만 보냄
+     → ordermatch.gs 없는 옛 배포가 «지원하지 않는 action» → «미설치»로 보였음. 고침: 로그인한 주소(AUTH.urlOverride)·매출분석 기본 주소·남은 주소를 차례로 확인(omPing),
+     주문서 서버가 답한 주소를 LS om_url_v1 에 기억. 접속키도 이 PC에 있는 값들을 차례로 시도. */
+  var OM_DEF='https://script.google.com/macros/s/AKfycbxSlND4ZKOpxISNQMRdV2d-LA5YxXS1BDe0k2TXKq6g7Tfm6PZ1Rse3mp0Nm4ndZXZdiQ/exec',OM_DEAD=/AKfycbyEjIY0ScWDuSkKZgP3PSmo9hBZ-CduYTjvPXpZGhLozhcMh8hHi24X75j7mHAx9OqvXw/;
+  async function cands(){var U=[],K=[],g={};function au(a,v){v=String(v||'').trim();if(v&&a.indexOf(v)<0&&!(a===U&&OM_DEAD.test(v)))a.push(v);}
+    try{g=((await idbGet(await idbOpen(),'settings'))||{}).gsync||{};}catch(e){}
+    var ls=function(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}};
+    au(U,ls('om_url_v1'));au(U,AUTH&&AUTH.urlOverride);au(U,ls('au_url_override_v745'));au(U,OM_DEF);au(U,ls('dpt_auth_url'));au(U,g.url);
+    au(K,ls('om_key_v1'));au(K,ls('dpt_auth_key'));au(K,ls('dpt_sync_key'));au(K,g.key);return {U:U,K:K};}
+  async function post(url,p,ms){var ctl=new AbortController(),tm=setTimeout(function(){try{ctl.abort();}catch(e){}},ms||90000),r;
+    try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p),signal:ctl.signal});}finally{clearTimeout(tm);}
+    return JSON.parse(await r.text());}
+  var CFGWHY='';
+  async function cfg(){if(CFG)return CFG;if(!AUTH||!AUTH.token)return null;var C=await cands();if(!C.U.length||!C.K.length)return null;
+    var keyBad=null;CFGWHY='';
+    for(var i=0;i<C.U.length;i++){var u=C.U[i];
+      for(var j=0;j<C.K.length;j++){var d=null;try{d=await post(u,{action:'omPing',key:C.K[j],token:AUTH.token},20000);}catch(e){d=null;}
+        if(!d)break;                       /* 주소 자체가 안 됨 → 다음 주소 */
+        if(!d.om)break;                    /* 주문서 서버 없는 옛 배포 → 다음 주소 */
+        if(d.ok||d.authError){CFG={url:u,key:C.K[j]};try{localStorage.setItem('om_url_v1',u);localStorage.setItem('om_key_v1',C.K[j]);}catch(e){}return CFG;}
+        keyBad=u;                          /* 주문서 서버는 있는데 접속키 다름 → 다른 키 */
+      }}
+    CFGWHY=keyBad?'key':'none';var er=new Error(keyBad?'접속키가 올바르지 않습니다':'지원하지 않는 action');er.unsup=!keyBad;er.keyBad=!!keyBad;er.tried=C.U.length;throw er;}
   async function call(p,ms){var c=await cfg();if(!c)throw new Error('서버 설정 없음');p.key=c.key;p.token=AUTH.token;
     var ctl=new AbortController(),tm=setTimeout(function(){try{ctl.abort();}catch(e){}},ms||90000),r;
     try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p),signal:ctl.signal});}finally{clearTimeout(tm);}
-    var d=JSON.parse(await r.text());if(d&&(d.error||d.ok===false)){var er=new Error(d.error||'서버 오류');er.unsup=/지원하지 않는|Unknown action|알 수 없는|unsupported|비밀키/i.test(d.error||'')&&!d.om;er.auth=!!d.authError;throw er;}return d;}
+    var d=JSON.parse(await r.text());if(d&&(d.error||d.ok===false)){var er=new Error(d.error||'서버 오류');er.unsup=/지원하지 않는|Unknown action|알 수 없는|unsupported|비밀키/i.test(d.error||'')&&!d.om;er.auth=!!d.authError;if(er.unsup){CFG=null;try{localStorage.removeItem('om_url_v1');}catch(e){}}throw er;}return d;}
   var SK={cands:1,all:1,sel:1,qv:1,hs:1,page:1,box0:1};
   function uidOf(P){if(!P.uid)P.uid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);return P.uid;}
   function fkOf(P){if(!P.file)return null;if(!P.file.fk){var fp=PAGES.filter(function(q){return q.file&&q.file.id===P.file.id;});var f0=fp.find(function(q){return q.file.k===1;})||fp[0];var fk=uidOf(f0);fp.forEach(function(q){q.file.fk=fk;});FKMAP[fk]=P.file.id;}return P.file.fk;}
@@ -2572,7 +2592,7 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
       progEnd();ON=true;window.OM_ON=true;document.body.classList.add('omon');NOTINST=false;ERR='';LAST=Date.now();st('ok','동기화 '+hm(),'다른 PC와 같음 · 마지막 '+hm()+' · 누르면 지금 동기화');
       try{window.odSaveNow&&window.odSaveNow();}catch(e){}
       setTimeout(function(){inbox();},300);
-    }catch(e){progEnd();ERR=e.message||String(e);if(e.unsup){NOTINST=true;st('off','동기화 서버 미설치','매출분석 앱스스크립트에 ordermatch.gs 설치·새 버전 배포 필요');}else st('bad','동기화 실패','눌러서 다시 시도 · '+ERR);console.warn('주문서 동기화',e);}
+    }catch(e){progEnd();ERR=e.message||String(e);if(e.keyBad){st('bad','동기화 접속키 다름','이 PC 매출분석도구 접속키가 서버와 다름 · 매출분석도구에서 다시 로그인');}else if(e.unsup){NOTINST=true;st('off','동기화 서버 미설치','이 PC에 있는 서버 주소 '+(e.tried||1)+'곳 모두 주문서 서버 응답 없음 · 매출분석도구에서 로그아웃 후 다시 로그인하면 새 주소로 바뀜');}else st('bad','동기화 실패','눌러서 다시 시도 · '+ERR);console.warn('주문서 동기화',e);}
     busy=false;if(again){again=false;setTimeout(sync,500);}}
   window.odSync=sync;
   /* 지운 팩스 기록 (웹팩스 장수 맞추기용) · U+웹팩스 목록 올리기 (Aside 루틴이 부름) */
