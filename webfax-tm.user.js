@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         주문서 매칭 · U+웹팩스 바로 불러오기
 // @namespace    https://useran-coder.github.io/sales/
-// @version      1.0
+// @version      1.1
 // @description  주문서 매칭(order.html)에서 «불러오기»를 누르면 이 브라우저의 U+웹팩스 로그인으로 팩스를 바로 받아 주문서 함에 올림
 // @match        https://useran-coder.github.io/sales/order.html*
 // @grant        GM_xmlhttpRequest
@@ -12,7 +12,7 @@
 // ==/UserScript==
 (function () {
   'use strict';
-  var VER = 'tm-1.0', BASE = 'https://webfax.uplus.co.kr';
+  var VER = 'tm-1.1', BASE = 'https://webfax.uplus.co.kr';
   function reply(o) { window.postMessage(Object.assign({ wfpTmRes: 1, ver: VER }, o), location.origin); }
   function gx(opt) {
     return new Promise(function (res, rej) {
@@ -22,7 +22,7 @@
   function hdr(r, k) { var m = new RegExp('^' + k + ':\\s*(.*)$', 'im').exec(r.responseHeaders || ''); return m ? m[1].trim() : ''; }
   function loggedOut(r) { var u = r.finalUrl || ''; return /\/main(\?|$)/.test(u) || /type="password"/.test(typeof r.responseText === 'string' ? r.responseText.slice(0, 20000) : ''); }
   window.addEventListener('message', async function (ev) {
-    if (ev.source !== window || !ev.data || !ev.data.wfpTmReq) return;
+    if (ev.origin !== location.origin || !ev.data || !ev.data.wfpTmReq) return; // 탬퍼몽키 샌드박스에선 window가 프록시라 ev.source 비교 불가
     var q = ev.data, rid = q.rid;
     try {
       if (q.wfpTmReq === 'ping') return reply({ rid: rid, ok: true });
