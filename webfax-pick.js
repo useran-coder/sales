@@ -1,4 +1,4 @@
-/* wfp-v7 (12-12 사용자: 날짜별 «웹아웃룩에서 받기» = 그날 안 올린 팩스를 ~q_ 요청(src:ol) → Aside olfax 루틴이 아웃룩 Fax 메일함 PDF로 받아 이 PC 주문서 함에 올림) · wfp-v6 (od-v66: «팩스 목록» 버튼을 날짜 오른쪽으로) · wfp-v5 (탬퍼몽키 «U+웹팩스 바로 불러오기» 스크립트가 있으면 «불러오기» 누르는 즉시 이 브라우저가 웹팩스에서 받아 올림 · 날짜 펼치면 그날 목록도 바로 새로 · 없으면 예전처럼 Aside 요청) · wfp-v4 (날짜 줄 눌러 펼침) · wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
+/* wfp-v8 («불러오기» 누르면 날짜 창 닫고 가운데 로딩 화면) · wfp-v7 (12-12 사용자: 날짜별 «웹아웃룩에서 받기» = 그날 안 올린 팩스를 ~q_ 요청(src:ol) → Aside olfax 루틴이 아웃룩 Fax 메일함 PDF로 받아 이 PC 주문서 함에 올림) · wfp-v6 (od-v66: «팩스 목록» 버튼을 날짜 오른쪽으로) · wfp-v5 (탬퍼몽키 «U+웹팩스 바로 불러오기» 스크립트가 있으면 «불러오기» 누르는 즉시 이 브라우저가 웹팩스에서 받아 올림 · 날짜 펼치면 그날 목록도 바로 새로 · 없으면 예전처럼 Aside 요청) · wfp-v4 (날짜 줄 눌러 펼침) · wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
    → 서버에 ~q_<팩스번호> 요청 기록 → Aside 루틴(5분마다)이 그 PC로 받아 주문서 함에 올림.
    그림(파일)은 PC끼리 주고받지 않음. 읽고 고친 내용은 주문서 매칭이 서버로 동기화. */
 (function () {
@@ -231,7 +231,7 @@
       if (a.dataset.wfa === 'miss') { (info(day) || { list: [] }).list.forEach(function (x) { if (x.st.miss && x.f.id) P[x.f.id] = 1; }); inject(); }
       else if (a.dataset.wfa === 'all') { (info(day) || { list: [] }).list.forEach(function (x) { if (!x.st.dis && x.f.id) P[x.f.id] = 1; }); inject(); }
       else if (a.dataset.wfa === 'none') { PICK[day] = {}; inject(); }
-      else if (a.dataset.wfa === 'go') request(day);
+      else if (a.dataset.wfa === 'go') { ldOpen(day); request(day); }
     }
   }, true);
   document.addEventListener('change', function (ev) {
@@ -286,7 +286,7 @@
       var m = u.indexOf('~q_') === 0 && S[u] && S[u].m; if (!m || m.st !== 'req' || m.pc !== PCID || o[m.id] || L0[String(m.key || '').slice(0, 9)] || now - (+m.at || 0) > 6 * 3600000) return;
       o[m.id] = { k: String(m.key || '').slice(0, 9), pg: +m.pg || 1, at: +m.at || now, who: m.from || m.num || '' }; rqSet(o); });
     ids.forEach(function (id) { if (now - o[id].at > 6 * 3600000) delete o[id]; }); ids = Object.keys(o);
-    if (!ids.length) { c.className = ''; c.innerHTML = ''; return; }
+    if (!ids.length) { c.className = ''; c.innerHTML = ''; LDS = null; return; }
     var L = local(), tot = 0, got = 0, red = 0, inN = 0, fail = 0, old = 0;
     ids.forEach(function (id) {
       var q = o[id], x = L[q.k] || { n: 0, f: 0 }, pg = q.pg || 1, sq = S && S['~q_' + id], sm = sq && sq.m || {};
@@ -305,14 +305,56 @@
     c.className = 'on ' + cls;
     c.title = '요청한 팩스: 들어옴 ' + got + '/' + tot + '장 · 읽기 끝 ' + red + '/' + tot + '장 (Aside 5분마다 받음) · 누르면 날짜별 불러오기 · ✕ 닫기';
     c.innerHTML = lbl + ' <i class="bar"><b style="width:' + pc + '%"></b></i> ' + pc + '% <span class="x" title="닫기">✕</span>';
+    LDS = { lbl: lbl, pc: pc, cls: cls, got: got, red: red, tot: tot, all: all };
     if (all && now - DONE_AT > 60000) { rqSet({}); DONE_AT = 0; c.className = ''; c.innerHTML = ''; }
   }
   setInterval(prog, 1500);
+
+  /* ── wfp-v8 [사용자 요청] «불러오기» 누르면 날짜 창 닫고 가운데 로딩 화면(막대·%) — 끝나면 저절로 닫힘, «숨기고 계속»이면 위 칩만 ── */
+  var LD = null, LDS = null, LDT = 0;
+  function ldCss() {
+    if (document.getElementById('wfpLdCss')) return; var s = document.createElement('style'); s.id = 'wfpLdCss';
+    s.textContent = '#wfpLd{position:fixed;inset:0;z-index:300;background:rgba(15,23,42,.38);display:flex;align-items:center;justify-content:center}' +
+      '#wfpLd .bx{background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.35);width:min(440px,92vw);padding:22px 24px 18px;font-variant-numeric:tabular-nums}' +
+      '#wfpLd .t{font-size:16px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:10px}#wfpLd .sp{width:22px;height:22px;border:3px solid #cbd5e1;border-top-color:#1e3a5f;border-radius:50%;animation:wfpSp .8s linear infinite;flex:none}' +
+      '#wfpLd.ok .sp{animation:none;border-color:#16a34a}#wfpLd.bad .sp{animation:none;border-color:#dc2626}@keyframes wfpSp{to{transform:rotate(360deg)}}' +
+      '#wfpLd .l{margin-top:12px;font-size:13px;color:#334155;font-weight:600;min-height:18px}#wfpLd .bar{margin-top:10px;height:12px;border-radius:6px;background:#e2e8f0;overflow:hidden}' +
+      '#wfpLd .bar b{display:block;height:100%;background:linear-gradient(90deg,#1e3a5f,#2563eb);transition:width .4s}#wfpLd.ok .bar b{background:#16a34a}#wfpLd.bad .bar b{background:#dc2626}' +
+      '#wfpLd .pc{margin-top:6px;display:flex;justify-content:space-between;font-size:12px;color:#64748b}#wfpLd .pc b{font-size:15px;color:#0f172a}' +
+      '#wfpLd .s{margin-top:10px;font-size:11.5px;color:#64748b;line-height:1.5}#wfpLd .f{margin-top:14px;display:flex;justify-content:flex-end}' +
+      '#wfpLd .f button{font:inherit;font-size:12.5px;font-weight:700;border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:6px 14px;cursor:pointer}#wfpLd .f button:hover{background:#f1f5f9}';
+    document.head.appendChild(s);
+  }
+  function ldOpen(day) {
+    var dd = document.getElementById('omDd'); if (dd) dd.classList.remove('on');
+    ldCss(); LD = { day: day, at: Date.now(), done: 0 }; LDS = null;
+    var o = document.getElementById('wfpLd'); if (!o) { o = document.createElement('div'); o.id = 'wfpLd'; document.body.appendChild(o);
+      o.addEventListener('click', function (ev) { if (ev.target.closest('[data-ldx]')) ldClose(); }); }
+    clearInterval(LDT); LDT = setInterval(ldDraw, 400); ldDraw();
+  }
+  function ldClose() { LD = null; clearInterval(LDT); var o = document.getElementById('wfpLd'); if (o) o.remove(); }
+  function ldDraw() {
+    var o = document.getElementById('wfpLd'); if (!o || !LD) return; try { prog(); } catch (e) {}
+    var m = String(MSG[LD.day] || ''), bad = /실패|로그인 필요/.test(m) && !(LDS && LDS.got), st = LDS, lbl, pc, cls = '';
+    if (bad) { lbl = m; pc = 100; cls = 'bad'; }
+    else if (st) { lbl = st.lbl; pc = st.pc; cls = st.all ? 'ok' : (st.cls === 'bad' ? 'bad' : ''); }
+    else { lbl = m || '요청 보내는 중…'; pc = /요청됨/.test(m) ? 5 : 2; }
+    if (st && st.all && !LD.done) { LD.done = Date.now(); }
+    var tip = TM ? '이 브라우저가 웹팩스에서 바로 받아 읽는 중' : 'Aside 가 받아 올리면 이어서 글자를 읽음 (최대 5분 정도)';
+    o.className = cls;
+    o.innerHTML = '<div class="bx"><div class="t"><i class="sp"></i>' + (cls === 'ok' ? '불러오기 완료' : cls === 'bad' ? '불러오기 문제' : '팩스 불러오는 중') + '</div>' +
+      '<div class="l">' + esc(lbl) + '</div><div class="bar"><b style="width:' + pc + '%"></b></div>' +
+      '<div class="pc"><span>' + (st ? '들어옴 ' + st.got + '/' + st.tot + '장 · 읽기 끝 ' + st.red + '/' + st.tot + '장' : '') + '</span><b>' + pc + '%</b></div>' +
+      '<div class="s">' + esc(cls === 'ok' ? '주문서 함에 들어옴 · 잠시 뒤 저절로 닫힘' : tip) + '</div>' +
+      '<div class="f"><button type="button" data-ldx="1">' + (cls ? '닫기' : '숨기고 계속 작업') + '</button></div></div>';
+    if (LD.done && Date.now() - LD.done > 1500) ldClose();
+  }
+  window.wfpLoading = ldOpen;
   setTimeout(function () { load(false).then(prog).catch(function () {}); }, 8000); /* 열 때 한 번: 앞서 요청한 팩스 상태 */
   setInterval(function () { /* 요청 대기 중이면 1분마다 서버 상태(실패 여부) 새로 */
     var o = rqGet(), L = local(); if (Object.keys(o).some(function (id) { return !L[o[id].k]; })) load(true).catch(function () {});
   }, 60000);
   window.wfpProg = prog; window.wfpTrack = track;
   window.wfpTm = function () { return TM; };
-  window.WFP_VER = 'wfp-v7';
+  window.WFP_VER = 'wfp-v8';
 })();
