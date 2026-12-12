@@ -404,7 +404,7 @@ td.u{width:52px}
 .mname{font-weight:700}
 .mspec{color:#111827}.irLn{color:#64748b;font-weight:600}.irLn.v{color:#0f172a;font-weight:800}
 .msub{font-size:11px;color:#94a3b8}
-.omst .omb{display:inline-block;width:46px;height:6px;border-radius:3px;background:#bae6fd;vertical-align:middle;overflow:hidden;margin:0 2px}.omst .omb b{display:block;height:100%;background:#0284c7;transition:width .3s}
+.omst small{font-weight:600;opacity:.8}.omst .omb{display:inline-block;width:110px;height:8px;border-radius:3px;background:#bae6fd;vertical-align:middle;overflow:hidden;margin:0 2px}.omst .omb b{display:block;height:100%;background:#0284c7;transition:width .3s}
 #omProg{display:none;position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:90;background:#fff;border:1px solid #bae6fd;border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.18);padding:12px 16px;min-width:340px;font-size:13px;color:#0f172a}
 #omProg .bar{height:10px;border-radius:5px;background:#e0f2fe;overflow:hidden;margin:8px 0 6px}#omProg .bar b{display:block;height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8);transition:width .3s}#omProg .s{font-size:11.5px;color:#64748b}
 #omDw{position:relative;display:inline-block;margin-left:6px}
@@ -644,7 +644,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v79';
+var VER='od-v80';
 /* od-v70 [사용자 요청] 주문서 함 카드로 고른 주문서(쪽)의 줄 = 행 전체 표시(tr.curp) — 여러 쪽 파일(이 주문서)·전체 업체별 둘 다, 첫 줄로 스크롤 */
 function curpOn(){var P=PAGES[CUR];if(!P)return false;if(VIEW==='all')return true;return !!(P.file&&P.file.n>1);}
 function curpGo(){setTimeout(function(){var tw=$('#tblWrap'),t=tw&&tw.querySelector('tr.curp');if(!tw)return;if(!t){if(VIEW==='one')tw.scrollTop=0;return;}
@@ -2560,10 +2560,13 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
 <script id="od-sync">/* 다른 PC 동기화 — 매출분석 서버(앱스스크립트) ordermatch.gs : 그림=구글드라이브 JPG, 내용=쪽 단위(나중 고친 것이 이김) */
 (function(){var CFG=null,REV=0,LASTH={},SIMG={},DELQ=[],FKMAP={},busy=false,again=false,T=0,ON=false,ERR='',LAST=0,NOTINST=false;
   function st(cls,t,tip){var e=$('#omSt');if(!e)return;e.className='omst '+cls;e.textContent=t;e.title=tip||'다른 PC 동기화';}
-  function prog(lbl,k,n){var pc=n?Math.min(100,Math.round(k/n*100)):0,e=$('#omSt');if(e){e.className='omst run';e.innerHTML=esc(lbl)+' <i class="omb"><b style="width:'+pc+'%"></b></i> '+pc+'%';e.title=lbl+' '+k+'/'+n+'장';}
+  function prog(lbl,k,n){var pc=n?Math.min(100,Math.round(k/n*100)):0,e=$('#omSt');if(e){e.className='omst run';var el=Date.now()-(PST[lbl]||(PST[lbl]=Date.now())),eta=k>0&&k<n?Math.round(el/k*(n-k)/1000):0;
+      e.innerHTML='🔄 '+esc(lbl)+' <b>'+k+'</b>/'+n+'장 <i class="omb"><b style="width:'+pc+'%"></b></i> <b>'+pc+'%</b>'+(eta?' <small>· 약 '+(eta>=60?Math.round(eta/60)+'분':eta+'초')+' 남음</small>':'');
+      e.title=lbl+' '+k+'/'+n+'장 · 다른 PC 주문서 그림·내용 · 끝나기 전에도 받은 것부터 볼 수 있음';}
+    return; /* od-v79b [사용자 요청]: 가운데 팝업(#omProg) 안 띄우고 위 칩에만 자세히 */
     var c=$('#omProg');if(!c){c=document.createElement('div');c.id='omProg';document.body.appendChild(c);}
     c.innerHTML='<div class="t">🔄 '+esc(lbl)+' <b>'+k+'</b> / '+n+'장 · <b>'+pc+'%</b></div><div class="bar"><b style="width:'+pc+'%"></b></div><div class="s">다른 PC 주문서 그림·내용 · 끝나기 전에도 받은 것부터 볼 수 있음</div>';c.style.display='block';}
-  function progEnd(){var c=$('#omProg');if(c)c.style.display='none';}
+  var PST={};function progEnd(){PST={};var c=$('#omProg');if(c)c.style.display='none';}
   function hm(d){d=d||new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
   /* od-v72 [사용자 «다른 PC에 동기화 서버 미설치»]: 원인 = 그 PC에 남은 옛 서버 주소(dpt_auth_url·매출분석 동기화 설정 주소)로만 보냄
      → ordermatch.gs 없는 옛 배포가 «지원하지 않는 action» → «미설치»로 보였음. 고침: 로그인한 주소(AUTH.urlOverride)·매출분석 기본 주소·남은 주소를 차례로 확인(omPing),
