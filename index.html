@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2104';
+<script>window.APP_BUILD='v2105';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -65263,22 +65263,35 @@ function nsJSetV2052(J){ try{ if(Object.keys(J).length)localStorage.setItem('nsE
 function nsPushV2052(){ clearTimeout(NSJ.push); NSJ.push=setTimeout(function(){ try{ if(nsSettledV2052()&&typeof window.gsSave==='function')window.gsSave(true); }catch(_e){} },1200); }
 /* v2104 [사용자 «하000/좌0/우0 를 하000/좌0,우0 로 고쳐도 계속 /우0»] : 같은 키를 연달아 고치면(첫 값 올리기·받기 도중 두 번째 수정), 서버가 첫 값을 돌려줄 때
    «서버 값이 고칠 때 값(b)과 다름 = 다른 PC 가 고침»으로 잘못 보고 두 번째 수정 일지를 버려 첫 값으로 되돌아갔음 → 이 PC 가 전에 넣은 값 목록(o)을 같이 적어 구분 */
+/* v2105 [사용자 «수정했는데 다시 돌아옴, 마지막으로 무조건»] : 비고와 확정이 함께 예전 상태로 통째로 돌아감 = 다른 쪽(다른 PC·오래 켜 둔 창·옛 일지)이 옛 값을 다시 올림.
+   일지는 서버에 들어가면 지워지므로 그 뒤에 옛 값이 다시 오면 막을 수 없었음 → ① 고친 키마다 고친 시각 'T│키' 를 같이 저장·동기화(어느 PC 든 더 늦게 고친 값이 이김)
+   ② 이 PC 가 고친 값은 3일 동안 보호(nsEdGuardV2105) — 지금 값이 다르고 그 키의 고친 시각이 내 것보다 늦지 않으면(=옛 값이 되돌아온 것) 다시 얹고 올림 */
+function gdGetV2105(){ try{ return JSON.parse(localStorage.getItem('nsEdGuardV2105')||'{}')||{}; }catch(_e){ return {}; } }
+function gdSetV2105(G){ try{ if(Object.keys(G).length)localStorage.setItem('nsEdGuardV2105',JSON.stringify(G)); else localStorage.removeItem('nsEdGuardV2105'); }catch(_e){} }
+function tsMarkV2105(M,J,G,ks,now,B){ ks.forEach(function(k){ if(String(k).indexOf('T│')===0)return; var v=M[k]===undefined?null:M[k]; M['T│'+k]=now; J['T│'+k]={v:now,t:now,b:'__nb',o:[]}; G[k]={v:v,t:now}; }); }
 function ownV2104(old,prev){ var o=[]; try{ if(old){ (old.o||[]).forEach(function(x){ o.push(x); }); if(old.v!==undefined)o.push(old.v); } if(prev!==undefined)o.push(prev); }catch(_e){} var u=[], seen={}; o.forEach(function(x){ var k=JSON.stringify(x); if(seen[k])return; seen[k]=1; u.push(x); }); return u.slice(-6); }
 function nsTickV2052(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')return; if(!nsSettledV2052()){ return; }
   Object.keys(M).forEach(function(k){ if(M[k]===null)delete M[k]; });   /* v2079 : 서버에서 지운 키(null)는 없앤 것으로 */
-  var J=nsJGetV2052(), now=Date.now(), jch=false, rech=0, need=false, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
+  var LOC5=null, J=nsJGetV2052(), now=Date.now(), jch=false, rech=0, need=false, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
   var eq=function(a,b){ return (a==null&&b==null)||JSON.stringify(a)===JSON.stringify(b); }, GB=(typeof _gsBase!=='undefined')?_gsBase:null, syn=GB!==NSJ.bRef; NSJ.bRef=GB;   /* syn = 지난번 뒤로 서버 받기·올리기가 있었음 */
   /* ① 먼저 이 PC 에서 바뀐 키를 일지에 적음(새 수정이 옛 일지 값보다 우선) — v2056 : 전엔 ② 를 먼저 해서 두 번째 수정이 첫 수정 일지 값으로 되돌아갔음 */
   if(NSJ.snap){ var S0=NSJ.snap, ks={}; Object.keys(M).forEach(function(k){ ks[k]=1; }); Object.keys(S0).forEach(function(k){ ks[k]=1; });
     Object.keys(ks).forEach(function(k){ var a=S0[k], b=M[k]; if(eq(a,b))return; if(syn&&B&&eq(B[k],b))return;   /* 서버 받기로 바뀐 값(서버와 같음)은 이 PC 수정이 아님 → 일지 그대로 두고 ② 에서 다시 얹음 */
-      J[k]={v:(b===undefined?null:b),t:now,b:B?(B[k]==null?null:B[k]):'__nb',o:ownV2104(J[k],a)}; jch=true; need=true; }); }   /* v2079 : 고칠 때의 서버 값(b)도 적음 */
+      J[k]={v:(b===undefined?null:b),t:now,b:B?(B[k]==null?null:B[k]):'__nb',o:ownV2104(J[k],a)}; jch=true; need=true; if(String(k).indexOf('T│')!==0)(LOC5=LOC5||[]).push(k); });
+    if(LOC5&&LOC5.length){ var G5a=gdGetV2105(); tsMarkV2105(M,J,G5a,LOC5,now,B); gdSetV2105(G5a); } }   /* v2079 : 고칠 때의 서버 값(b)도 적음 */
   /* ② 일지 확인 : 서버 기준본에 들어갔으면 지움, 아니고 지금 값이 다르면(서버 받기로 덮임) 다시 얹음 */
   Object.keys(J).forEach(function(k){ var j=J[k]; if(!j||now-(+j.t||0)>3*864e5){ delete J[k]; jch=true; return; }
     if(B&&eq(B[k],j.v)){ delete J[k]; jch=true; return; }
-    /* v2079 [사용자 «비고를 고쳐도 적용 안 되는 경우가 계속»] : 고친 뒤 다른 PC 가 같은 키를 다른 값으로 바꿨으면(서버 값이 고칠 때 값과 다름) 이 PC 옛 일지로 되돌리지 않음
+    if(B&&String(k).indexOf('T│')===0&&(+B[k]||0)>(+j.v||0)+500){ delete J[k]; jch=true; return; }   /* v2105 : 고친 시각 키도 더 늦은 시각이 이김 */
+    var ts5=(B&&String(k).indexOf('T│')!==0)?(+B['T│'+k]||0):0; if(ts5&&ts5>(+j.t||0)+500){ delete J[k]; jch=true; return; }   /* v2105 : 다른 곳에서 더 늦게 고침 → 그 값 */
+    if(!ts5)    /* v2105 : 고친 시각 기록이 있으면 그것으로만 판단(내 것보다 늦지 않으면 내 값 유지) · 없을 때만 아래 옛 규칙 */    /* v2079 [사용자 «비고를 고쳐도 적용 안 되는 경우가 계속»] : 고친 뒤 다른 PC 가 같은 키를 다른 값으로 바꿨으면(서버 값이 고칠 때 값과 다름) 이 PC 옛 일지로 되돌리지 않음
        (전엔 서버에 들어갈 때까지 14일 동안 다시 얹어, 이 PC 를 열 때마다 다른 PC 에서 고친 비고를 옛 값으로 덮었음) */
     if(B&&(('b' in j)?(j.b!=='__nb'&&!eq(B[k],j.b)&&!(j.o||[]).some(function(x){ return eq(B[k],x); })&&now-(+j.t||0)>18e4):(now-(+j.t||0)>6e5))){ delete J[k]; jch=true; return; }   /* v2104 : 서버 값이 이 PC 가 전에 넣은 값(o)이면 다른 PC 수정 아님, 고친 지 3분 안은 버리지 않음 */
     if(!eq(M[k],j.v)){ if(j.v==null)delete M[k]; else M[k]=j.v; rech++; } need=true; });
+  try{ var G=gdGetV2105(), gch=false; Object.keys(G).forEach(function(k){ var g=G[k]; if(!g||now-(+g.t||0)>3*864e5){ delete G[k]; gch=true; return; }
+      var tl=+M['T│'+k]||0; if(tl>(+g.t||0)+500){ delete G[k]; gch=true; return; }   /* 다른 곳에서 더 늦게 고침 */
+      if(!eq(M[k],g.v)){ if(g.v==null)delete M[k]; else M[k]=JSON.parse(JSON.stringify(g.v)); M['T│'+k]=+g.t; J[k]={v:g.v,t:now,b:'__nb',o:[]}; J['T│'+k]={v:+g.t,t:now,b:'__nb',o:[]}; jch=true; rech++; need=true; (window.__gdLogV2105=window.__gdLogV2105||[]).push({k:k,t:now}); } });
+    if(gch)gdSetV2105(G); }catch(_e){ console.warn('v2105 guard',_e); }   /* v2105 : 옛 값이 되돌아오면 다시 얹음 */
   if(jch)nsJSetV2052(J); NSJ.snap=JSON.parse(JSON.stringify(M));
   if(rech){ window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; RPK=''; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h){ h.__sig=''; stdRender(true); } }catch(_e){} }
   if(need&&now-NSJ.t>4000){ NSJ.t=now; nsPushV2052(); } }catch(_e){ console.warn('v2052 ns journal',_e); } }
@@ -65292,7 +65305,7 @@ window.nsJournalNowV2097=function(pre){ try{ var M=state.nsStdEdit; if(!M||typeo
     var eq=function(a,b){ return (a==null&&b==null)||JSON.stringify(a)===JSON.stringify(b); };
     Object.keys(M).forEach(function(k){ ks[k]=1; }); Object.keys(pre).forEach(function(k){ ks[k]=1; });
     Object.keys(ks).forEach(function(k){ if(eq(pre[k],M[k]))return; var v=M[k]===undefined?null:M[k]; J[k]={v:v,t:now,b:B?(B[k]==null?null:B[k]):'__nb',o:ownV2104(J[k],pre[k])}; if(NSJ.snap){ if(v==null)delete NSJ.snap[k]; else NSJ.snap[k]=JSON.parse(JSON.stringify(v)); } n++; });
-    if(n){ nsJSetV2052(J); NSJ.t=now; nsPushV2052(); } return n; }catch(_e){ console.warn('v2097 journal now',_e); return 0; } };
+    if(n){ try{ var G5=gdGetV2105(), ch5=Object.keys(ks).filter(function(k){ return !eq(pre[k],M[k]); }); tsMarkV2105(M,J,G5,ch5,now,B); gdSetV2105(G5); if(NSJ.snap)ch5.forEach(function(k){ if(String(k).indexOf('T│')!==0)NSJ.snap['T│'+k]=now; }); }catch(_e){} nsJSetV2052(J); NSJ.t=now; nsPushV2052(); } return n; }catch(_e){ console.warn('v2097 journal now',_e); return 0; } };
 (function(){ function wrapLoadV2097(){ try{ var o=window.gsLoad; if(typeof o!=='function'||o.__v2097)return false; var w=function(){ var r=o.apply(this,arguments); try{ Promise.resolve(r).then(function(){ setTimeout(nsTickV2052,0); },function(){}); }catch(_e){} return r; }; Object.keys(o).forEach(function(k){ try{ w[k]=o[k]; }catch(_e){} }); w.__v2097=true; window.gsLoad=w; try{ gsLoad=w; }catch(_e){} return true; }catch(_e){ return false; } }
   if(!wrapLoadV2097()){ var n=0, t=setInterval(function(){ if(wrapLoadV2097()||++n>60)clearInterval(t); },500); } })();
 /* v2079 [사용자 «비고 수정이 적용 안 되는 경우가 계속»] 원인 ② : 동기화 gsDelta 는 «지금 있는 키»만 보내서, 지운 키(원래 이름으로 되돌림 IR│·품번 IRC│·옮긴 확정 FIX│·빼기 NRP│)는
