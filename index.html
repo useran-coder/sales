@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2189';
+<script>window.APP_BUILD='v2190';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -53611,7 +53611,7 @@ function cn(x){ return String(x==null?'':x).replace(/\(주\)|㈜|주식회사|\s
 function idx(){ var C=(typeof CUR!=='undefined'&&CUR)||[]; if(IX.src===C&&IX.n===C.length)return IX.m; var m=new Map();
   C.forEach(function(r){ if(!r||!(r.name||r.code))return; var ks=[];   /* v1936 : 비규격만 → 모든 제품 */ if(r.code)ks.push('c|'+nz(r.code)+'|'+nz(r.spec)); ks.push('n|'+nz(r.name)+'|'+nz(r.spec)); ks.forEach(function(k){ var a=m.get(k); if(!a){ a=[]; m.set(k,a); } a.push(r); }); });
   IX={src:C,n:C.length,m:m}; return m; }
-function rowsOf(it){ if(!it||!(it.name||it.code))return []; var m=idx(); var a=it.code?m.get('c|'+nz(it.code)+'|'+nz(it.spec)):null; if(!a||!a.length)a=m.get('n|'+nz(it.name)+'|'+nz(it.spec)); return a||[]; }
+function rowsOf(it){ if(!it||!(it.name||it.code))return []; var m=idx(); var a=it.code?m.get('c|'+nz(it.code)+'|'+nz(it.spec)):null; if(!a||!a.length)a=m.get('n|'+nz(it.name)+'|'+nz(it.spec)); if((!a||!a.length)&&window.stdRowsV2190){ a=stdRowsV2190(it.name,it.spec)||[]; var ln=window.setItemLenV1623?setItemLenV1623(it):0; if(!ln){ var mm=String(it.spec||'').match(/\[(\d{3,5})\]/); if(mm)ln=+mm[1]; } if(ln&&a.length){ var re=new RegExp('(^|\\D)'+ln+'(\\D|$)'), f=a.filter(function(r){ return re.test(String(r.spec||'')+' '+String(r.bigo||'')); }); if(f.length)a=f; } } return a||[]; }
 function mine(a,cust){ var c=cn(cust); if(!c)return []; return a.filter(function(r){ return cn(r.cust)===c; }); }
 window.lzHisCntV1927=function(it,cust){ var a=rowsOf(it); if(!a.length)return null; return {n:mine(a,cust).length,all:a.length}; };
 function open(btn,all){ var d=state.setDraft||{}, it=(d.items||[])[+btn.dataset.i]; if(!it)return; var a=rowsOf(it), my=mine(a,d.cust), useAll=all||!my.length;
@@ -65894,6 +65894,12 @@ window.stdGroupsV1993=function(){ return groups(true); };
     var mine=function(g){ return !!cf&&(g.rows||[]).some(function(r){ var c=String(r.cust||'').trim(); return c===cf||aliasOf(c)===cf; }); };
     var MC=new Map(), mine0=mine; mine=function(g){ if(!MC.has(g))MC.set(g,mine0(g)); return MC.get(g); }; var L=E.L.slice().sort(function(a,b){ var ma=mine(a)?0:1, mb=mine(b)?0:1; if(ma!==mb)return ma-mb; return String(a.std).localeCompare(String(b.std),'ko'); });
     var out=[], seen={}, my={}; L.forEach(function(g){ if(!seen[g.std]){ seen[g.std]=1; out.push(g.std); } if(mine(g))my[g.std]=1; }); var G1={}; L.forEach(function(g){ if(!G1[g.std])G1[g.std]=g; }); var res={list:out, mine:my, mapped:function(sp){ return E.o.get(saNz(sp))||null; }, code:function(sp){ var g=G1[sp]; return g?stdCodeV2180(g):''; }}; RC.set(rk,res); return res; }catch(_e){ return null; } };
+/* v2190 [사용자 요청] 규격화 표기([730] 등)로 바뀐 단가표 줄도 «출고 N» — 규격화 수정 묶음(합친 규격 포함) 출고 줄 */
+window.stdRowsV2190=function(name,spec){ try{ if(!stdSpecsV2153(name,''))return []; var E=SP2153.BN.get(name); if(!E)return []; var RW=SP2153.RW||(SP2153.RW=new Map()), rk=name+'\u0001'+spec; if(RW.has(rk))return RW.get(rk);
+  var key=function(x){ return saNz(String(x||'').replace(/\[[^\]]*\]/g,' ').replace(/\bL\s*\d{2,5}\b/gi,' ')); }, ks=key(spec), out=[];
+  E.L.forEach(function(g){ if(key(g.std)===ks)out=out.concat(g.rows||[]); });
+  if(!out.length){ var m=E.o.get(saNz(spec))||E.o.get(ks); if(m)E.L.forEach(function(g){ if(g.std===m)out=out.concat(g.rows||[]); }); }
+  RW.set(rk,out); return out; }catch(_e){ return []; } };
 window.stdSyncDraftV1993=function(){ try{ var d=state.setDraft; if(!d||!Array.isArray(d.items)||!String(d.cust||'').trim()||typeof CUR==='undefined'||!CUR||!CUR.length||!window.irScopeV1135)return false;
   var M=state.nsStdEdit||{}, R0=RGR(), k=ck()+'|'+(window.__nsEdVerV1596||0)+'|'+Object.keys(M).length+'|'+d.cust+'|'+R0.k+'|'+d.items.length+'|'+d.items.map(function(x){ return x&&x.name?x.spec:''; }).join('\u0001').length;
   if(SS1993.d===d&&SS1993.k===k)return false; SS1993={d:d,k:k};
