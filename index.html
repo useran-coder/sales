@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2157';
+<script>window.APP_BUILD='v2158';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -53013,6 +53013,7 @@ function bar(){
       b.innerHTML='<span class="lb">품명 선택</span><button type="button" data-k=""'+(S.length?'':' class="on"')+'>↺ 전체 <span class="n">'+tot+'개</span></button>'
         +L.map(function(o){ return '<button type="button" data-k="'+E(o.k)+'"'+(S.indexOf(o.k)>=0?' class="on"':'')+' title="'+E(o.n)+' 선택/해제 (여러 개 고를 수 있음 · ↺ 전체 = 모두 해제)">'+E(o.n)+' <span class="n">'+o.c+'개</span></button>'; }).join('')
         +'<button type="button" class="moreV1370" data-more="1">더보기 ▾ <span class="n">+0</span></button>'; foldW=-1; }   /* v1489 : 빈 «더보기» 버튼은 높이가 낮아 줄 계산이 틀려 품명 버튼이 전부 숨었다가 다시 나타났음 → 처음부터 글자를 넣어 둠 */
+    if(b.classList.contains('nmOpV2158')!==!!state.setNmMoreV1370)b.classList.toggle('nmOpV2158',!!state.setNmMoreV1370);   /* v2158 */
     if(b.clientWidth!==foldW){ foldW=b.clientWidth; fold(b); requestAnimationFrame(function(){ var bb=document.getElementById('setNmBarV1367'); if(bb)fold(bb); }); }
     apply();
   }catch(_e){}
@@ -57320,6 +57321,18 @@ var n=0, t=setInterval(function(){ n++; if(wrap()||n>120)clearInterval(t); },500
  },true);
  window.addEventListener('resize',close); window.addEventListener('scroll',function(){ if(pop&&cur&&!document.body.contains(cur.sel))close(); },{passive:true});
 })();</script>
+<script id="v2158-pm-redraw-guard">/* v2158 [사용자 «단가표 만들기 버튼이 움직이면서 표가 계속 움직임, 처음부터»] : 단가표 화면은 사람이 누르지 않아도 여러 감시(서버 받기·초안 동기화·규격화 맞춤·저장 목록 받기 등)가 화면 전체를 다시 그렸음.
+   다시 그리면 머리 탭이 새로 생겨 남색 알약이 다시 미끄러지고, 표는 기본 모양으로 먼저 나왔다가 1~2초 뒤 꾸밈(그래프·마지막 출고·수정 단가 수)이 붙어 «움직임»으로 보였음.
+   → 단가표 화면에서 사람 입력 1.5초 밖에 들어온 다시 그리기는 작성 중 단가표 내용(품목·단가·제외·정렬·업체·기간)이 지난번 그린 때와 같으면 건너뜀. 내용이 실제로 바뀐 경우만 그림. 기록 window.__raLogV2155 */
+(function(){ var uAt=0, last='', inside=0; ['pointerdown','keydown','input','change','paste','drop','wheel'].forEach(function(ev){ document.addEventListener(ev,function(e){ if(e.isTrusted&&ev!=='wheel')uAt=Date.now(); },true); });
+ function sig(){ try{ var d=state.setDraft||{}; return JSON.stringify([state.act,state.price&&state.price.mode,d.cust,d.title,d.items,d.excluded,state.setSortV1318,(state.priceSets||[]).length,(typeof CUR!=='undefined'&&CUR?CUR.length:0),localStorage.getItem('setRangeV1362'),window.setQtyOnV1325&&setQtyOnV1325(),(window.APP_BUILD||'')]); }catch(_e){ return Math.random()+''; } }
+ function log(t){ try{ var L=window.__raLogV2155=window.__raLogV2155||[]; L.push(new Date().toLocaleTimeString()+' '+t+' '+String(new Error().stack||'').split('\n').slice(3,7).map(function(x){ return x.trim().slice(0,60); }).join(' < ')); if(L.length>60)L.shift(); }catch(_e){} }
+ function wrap(nm){ var f=window[nm]; if(typeof f!=='function'||f.__v2158)return false; var g=function(){ try{ if(!inside&&String(state.act||'')==='pricemake'&&document.querySelector('#result .setTblV1316')&&Date.now()-uAt>1500&&!document.hidden){ var sg=sig(); if(sg===last){ log('skip '+nm); return; } last=sg; log('draw '+nm); } else if(String(state.act||'')==='pricemake'){ last=''; } }catch(_e){}
+   inside++; try{ return f.apply(this,arguments); } finally{ inside--; try{ if(String(state.act||'')==='pricemake')last=sig(); }catch(_e){} } };
+  for(var k in f)if(f.hasOwnProperty(k))g[k]=f[k]; g.__v2158=1; window[nm]=g; try{ if(nm==='runAct')runAct=g; else if(nm==='priceTable')priceTable=g; }catch(_e){} return true; }
+ var n=0, t=setInterval(function(){ wrap('priceTable'); wrap('runAct'); if(++n>30)clearInterval(t); },1000);
+})();</script>
+<style id="v2158-nmbar-1line">/* v2158 [사용자 «단가표 만들기 누르면 표가 잠깐 움직임»] : 품명 줄이 처음엔 두 줄로 그려졌다가 접기 계산 뒤 한 줄로 줄어 표가 위로 튐 → 접힌 상태는 처음부터 한 줄 높이 */ #setNmBarV1367:not(.nmOpV2158){max-height:38px;overflow:hidden}</style>
 </body>
 <style id="v949-goal-title-and-receipt-date">
 /* v949 · 목표설정은 제목 바로 오른쪽에 고정하고 선택 메뉴도 같은 줄에 표시 */
