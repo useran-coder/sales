@@ -659,7 +659,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v88';
+var VER='od-v89';
 /* od-v70 [사용자 요청] 주문서 함 카드로 고른 주문서(쪽)의 줄 = 행 전체 표시(tr.curp) — 여러 쪽 파일(이 주문서)·전체 업체별 둘 다, 첫 줄로 스크롤 */
 function curpOn(){var P=PAGES[CUR];if(!P)return false;if(VIEW==='all')return true;return !!(P.file&&P.file.n>1);}
 function curpGo(){setTimeout(function(){var tw=$('#tblWrap'),t=tw&&tw.querySelector('tr.curp');if(!tw)return;if(!t){if(VIEW==='one')tw.scrollTop=0;return;}
@@ -765,12 +765,17 @@ function auMaskOd(s){try{s=String(s||'');var k='dbps@2026#au',o='';for(var i=0;i
 async function auSrv(db,prev){var url='',key='';try{url=localStorage.getItem('dpt_auth_url')||'';key=localStorage.getItem('dpt_auth_key')||localStorage.getItem('dpt_sync_key')||'';}catch(e){}
   if(!url&&prev&&prev.urlOverride)url=prev.urlOverride;
   if(!url||!key){var S=await idbGet(db,'settings')||{},g=S.gsync||{};url=url||String(g.url||'').trim();key=key||String(g.key||'').trim();}
-  return url&&key?{url:url.trim(),key:key.trim()}:null;}
+  /* od-v89: 처음 쓰는 PC — 매출분석도구는 기본 서버 주소를 코드에 두고 저장하지 않아 여기서 «서버 주소 없음» 이 반복됐음 → 매출분석 바뀐 주소(au_url_override_v745) → 기본 주소. 비밀키 없어도 로그인됨(서버 v27↑ 이 로그인 성공 때 키를 돌려줌) */
+  if(!url){try{url=localStorage.getItem('au_url_override_v745')||'';}catch(e){}}
+  if(!url||/AKfycbyEjIY0ScWDuSkKZgP3PSmo9hBZ/.test(url))url=AU_DEF_OD;
+  return url?{url:url.trim(),key:String(key||'').trim()}:null;}
+var AU_DEF_OD='https://script.google.com/macros/s/AKfycbxSlND4ZKOpxISNQMRdV2d-LA5YxXS1BDe0k2TXKq6g7Tfm6PZ1Rse3mp0Nm4ndZXZdiQ/exec';
 async function auLoginOd(db,id,pw){var prev=AUTH||{},c=await auSrv(db,prev);if(!c)throw new Error('서버 주소 없음 — 매출분석도구에서 한 번 로그인 필요');
   var ctl=window.AbortController?new AbortController():null,tm=ctl?setTimeout(function(){ctl.abort();},25000):null;
-  var r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'auLogin',id:id,pw:pw,key:c.key}),signal:ctl?ctl.signal:undefined});if(tm)clearTimeout(tm);
+  var r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'auLogin',id:id,pw:pw,key:c.key,clientBuild:'9999'}),signal:ctl?ctl.signal:undefined});if(tm)clearTimeout(tm);
   var d=await r.json();if(!d||!d.token||!d.user)throw new Error((d&&(d.error||d.msg))||'로그인 실패');
   if(d.skey){try{localStorage.setItem('dpt_auth_key',d.skey);}catch(e){}}
+  try{if(!localStorage.getItem('dpt_auth_url'))localStorage.setItem('dpt_auth_url',c.url);}catch(e){}
   var a={token:d.token,id:d.user.id,name:d.user.name,role:d.user.role,exp:d.exp,urlOverride:prev.urlOverride||''};await idbPut(db,'auth_v1',a);return a;}
 async function auSilent(db){try{var v=await idbGet(db,'auth_auto_v1');if(!v||!v.id)return null;var pw=auUnmaskOd(v.p);if(!pw)return null;return await auLoginOd(db,v.id,pw);}catch(e){console.warn('자동 로그인',e);return null;}}
 function auForm(db){return new Promise(function(res){
