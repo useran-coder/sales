@@ -1,3 +1,4 @@
+/* wfp-v12 (12-13 사용자 «불러오기가 완벽하게 안 됨»: 원인 = U+웹팩스 로그인 풀림. 탬퍼몽키 tm-2.0 과 같이 — 로그인 풀리면 로그인 창 열고 «로그인 기다리는 중», 로그인하면 받던 팩스 저절로 이어 받음 · 바로 받은 팩스는 서버 ~q_ 요청을 «done» 으로 바꿔 다른 PC 에 «요청 멈춤» 안 남김 · PDF 응답도 받음) */
 /* wfp-v11 (od-v81: 다른 PC가 요청한 팩스도 칩에 같이 표시 — 전엔 요청한 PC에만 보였음) */
 /* wfp-v10 (12-12 사용자 «불러오기 마무리 안 됨»: 멈춘 요청 다시 받기·칩 ⚡ 바로 받기·✕ 닫기 고침) · wfp-v9 (12-12 사용자: 탬퍼몽키 있으면 날짜별 «웹아웃룩에서 받기»가 «U+웹팩스에서 받기»로 바뀌고 바로 받음) · wfp-v8 («불러오기» 누르면 날짜 창 닫고 가운데 로딩 화면) · wfp-v7 (12-12 사용자: 날짜별 «웹아웃룩에서 받기» = 그날 안 올린 팩스를 ~q_ 요청(src:ol) → Aside olfax 루틴이 아웃룩 Fax 메일함 PDF로 받아 이 PC 주문서 함에 올림) · wfp-v6 (od-v66: «팩스 목록» 버튼을 날짜 오른쪽으로) · wfp-v5 (탬퍼몽키 «U+웹팩스 바로 불러오기» 스크립트가 있으면 «불러오기» 누르는 즉시 이 브라우저가 웹팩스에서 받아 올림 · 날짜 펼치면 그날 목록도 바로 새로 · 없으면 예전처럼 Aside 요청) · wfp-v4 (날짜 줄 눌러 펼침) · wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
    → 서버에 ~q_<팩스번호> 요청 기록 → Aside 루틴(5분마다)이 그 PC로 받아 주문서 함에 올림.
@@ -92,8 +93,9 @@
     var able = I.list.filter(function (x) { return !x.st.dis && x.f.id; }).length, allOn = able && n >= able;
     h += '<div class="wfpA"><button data-wfa="' + (allOn ? 'none' : 'all') + '" data-wday="' + esc(day) + '"' + (able ? '' : ' disabled') + '>' + (allOn ? '전체 해제' : '전체 선택 ' + able) + '</button><button data-wfa="miss" data-wday="' + esc(day) + '"' + (miss ? '' : ' disabled') + '>안 올린 것 ' + miss + '</button>' +
       '<button class="go" data-wfa="go" data-wday="' + esc(day) + '"' + (n ? '' : ' disabled') + '>불러오기 ' + n + '건</button></div>';
+    if (TM && (WFL === false || (PEND && PEND.day === day))) h += '<div class="wfpA" style="border-top:0"><button data-wfa="login" data-wday="' + esc(day) + '" style="border-color:#d97706;color:#b45309">🔑 웹팩스 로그인</button><span style="font-size:11px;color:#b45309">로그인 풀림 · 로그인하면 ' + (tm2() ? '저절로 이어짐' : '다시 «불러오기»') + '</span></div>';
     h += '<div class="wfpM">' + (MSG[day] ? esc(MSG[day]) : TM ? '⚡ «불러오기» 누르면 이 브라우저가 U+웹팩스에서 바로 받아 주문서 함에 올림 (탬퍼몽키) · 다른 PC와 그림은 안 주고받음' :
-      '고르면 Aside가 1분 안에 받아 주문서 함에 올림 (Aside 브라우저만) · <a href="' + TM_URL + '" target="_blank" rel="noopener">탬퍼몽키 스크립트</a> 설치하면 어느 브라우저에서든 바로') + '</div>';
+      '고르면 Aside가 1분 안에 받아 주문서 함에 올림 (Aside 브라우저만) · <a href="' + TM_URL + '" target="_blank" rel="noopener">탬퍼몽키 스크립트</a> 설치하면 어느 브라우저에서든 바로 (크롬·엣지는 확장 프로그램 › Tampermonkey › 세부정보에서 «사용자 스크립트 허용» 켜야 돌아감)') + '</div>';
     return '<div class="wfpL" data-wl="' + esc(day) + '">' + h + '</div>';
   }
   var MUTE = false;
@@ -124,11 +126,25 @@
   /* ── wfp-v5 탬퍼몽키 다리: 이 브라우저의 웹팩스 로그인으로 바로 받기 ── */
   var TM = (document.documentElement && document.documentElement.dataset.wfpTm) || '', TMW = {}, TMN = 0;
   var TM_URL = 'https://useran-coder.github.io/sales/webfax-tm.user.js';
+  var WFL = null, PEND = null; /* wfp-v12: WFL 웹팩스 로그인 상태(탬퍼몽키 tm-2.0 이 알려 줌) · PEND 로그인 기다리는 불러오기 {day, items} */
+  function tm2() { var m = /tm-(\d+)/.exec(TM || ''); return m && +m[1] >= 2; }
   window.addEventListener('message', function (ev) {
-    var d = ev.data; if (ev.source !== window || !d || !d.wfpTmRes) return;
+    var d = ev.data; if (ev.origin !== location.origin || !d || !d.wfpTmRes) return;
     if (d.ver) TM = d.ver;
+    if (d.event === 'state') { WFL = d.login; inject(); }
+    if (d.event === 'login') { WFL = true; onLogin(); }
     if (d.rid && TMW[d.rid]) { var w = TMW[d.rid]; delete TMW[d.rid]; w(d); }
   });
+  function openLogin(day) { /* 탬퍼몽키 tm-2.0: 로그인 창 열고 로그인 되면 'login' 알림 · 옛 버전: 그냥 새 탭 */
+    if (tm2()) tm({ wfpTmReq: 'login' }, 8000).catch(function () { window.open('https://webfax.uplus.co.kr/main', '_blank'); });
+    else window.open('https://webfax.uplus.co.kr/main', '_blank');
+    if (day) { MSG[day] = '🔑 U+웹팩스 로그인 창을 열었음 → 로그인하면 ' + (tm2() ? '저절로 이어서 받음' : '여기서 «불러오기» 다시'); inject(); }
+  }
+  function onLogin() {
+    LREF = {}; Object.keys(OPEN).forEach(function (dy) { if (OPEN[dy]) tmList(dy); });
+    if (PEND) { var p = PEND; PEND = null; MSG[p.day] = '✓ 웹팩스 로그인 됨 · 이어서 받는 중…'; inject(); try { if (!LD) ldOpen(p.day); } catch (e) {} direct(p.day, p.items); }
+    else inject();
+  }
   function tm(req, ms) {
     return new Promise(function (res, rej) {
       var rid = 'r' + (++TMN) + '_' + Date.now(), to = setTimeout(function () { delete TMW[rid]; rej(new Error('탬퍼몽키 응답 없음')); }, ms || 70000);
@@ -157,29 +173,42 @@
       if (S) S[u] = { m: { wf: 1, day: day, list: L, pg: L.reduce(function (a, f) { return a + f.pg; }, 0), chk: Date.now() }, rows: [], at: Date.now() };
       inject();
       if (JSON.stringify(old || []) !== JSON.stringify(L) && typeof window.omPutWebfax === 'function') { var x = {}; x[day] = L; window.omPutWebfax(x).catch(function () {}); }
-    } catch (e) { if (e.login) { MSG[day] = '웹팩스 로그인 필요 → 이 브라우저에서 U+웹팩스 로그인 후 다시'; inject(); } }
+    } catch (e) { if (e.login) { WFL = false; MSG[day] = '웹팩스 로그인 풀림 → 아래 «🔑 웹팩스 로그인» 누르고 로그인하면 목록 새로'; LREF[day] = 0; inject(); } }
   }
   async function direct(day, items) {
-    var files = [], bad = [], login = false, i;
+    var files = [], bad = [], login = false, got = [], i, rest = [];
+    PEND = null;
     for (i = 0; i < items.length; i++) {
       var f = items[i], who = (f.from && f.from !== '-' ? f.from : (f.num || '미상')).replace(/[\\/:*?"<>|]/g, '').trim();
       MSG[day] = '웹팩스에서 받는 중 ' + (i + 1) + '/' + items.length + '…'; inject();
-      try { var d = await tm({ wfpTmReq: 'file', id: f.id }); files.push(new File([d.buf], f.key + '_' + who + '.tif', { type: d.type || 'image/tiff' })); }
-      catch (e) { if (e.login) { login = true; break; } bad.push(String(f.t || '').slice(0, 5) + ' ' + who); }
+      try { var d = await tm({ wfpTmReq: 'file', id: f.id }); var pdf = /pdf/i.test(d.type || ''); files.push(new File([d.buf], f.key + '_' + who + (pdf ? '.pdf' : '.tif'), { type: d.type || 'image/tiff' })); got.push(f); }
+      catch (e) { if (e.login) { login = true; rest = items.slice(i); break; } bad.push(String(f.t || '').slice(0, 5) + ' ' + who); }
     }
-    if (login) { MSG[day] = '웹팩스 로그인 필요 → 이 브라우저에서 U+웹팩스(webfax.uplus.co.kr) 로그인 후 다시 «불러오기»'; inject(); if (!files.length) return; }
+    if (login) { /* wfp-v12: 로그인 창 열고 기다렸다가(tm-2.0 'login' 알림) 남은 것 이어 받기 */
+      WFL = false; PEND = { day: day, items: rest };
+      openLogin(day);
+      if (!files.length) return;
+    }
     if (files.length) {
       var pg = {};
-      items.forEach(function (f) { pg['~q_' + f.id] = { m: { id: String(f.id), key: f.key, pg: +f.pg || 1, from: f.from || '', num: f.num || '' } }; });
+      got.forEach(function (f) { pg['~q_' + f.id] = { m: { id: String(f.id), key: f.key, pg: +f.pg || 1, from: f.from || '', num: f.num || '' } }; });
       track(pg);
+      qDone(day, got);
       var n0 = (window.PAGES || []).length;
       try { await window.openFiles(files); } catch (e) { MSG[day] = '주문서 함에 올리기 실패: ' + (e.message || e); inject(); return; }
       (window.PAGES || []).slice(n0).forEach(function (P) { P.fax = 1; });
     }
     PICK[day] = {};
-    MSG[day] = '✓ ' + files.length + '건 바로 불러옴' + (bad.length ? ' · 실패 ' + bad.length + '건: ' + bad.join(', ') : '') + (login ? ' · 나머지는 웹팩스 로그인 후' : '');
+    MSG[day] = '✓ ' + files.length + '건 바로 불러옴' + (bad.length ? ' · 실패 ' + bad.length + '건: ' + bad.join(', ') : '') + (login ? ' · 나머지 ' + rest.length + '건은 웹팩스 로그인하면 저절로' : '');
     if (typeof window.toast === 'function') window.toast('📠 팩스 ' + files.length + '건 바로 불러옴');
     inject();
+  }
+  function qDone(day, list) { /* wfp-v12: 서버에 남은 ~q_ 요청(Aside·다른 PC)이 있으면 «done» 으로 → 다른 PC 에 «요청 멈춤» 안 남음 */
+    if (!S) return; var pg = {}, n = 0, now = Date.now();
+    list.forEach(function (f) { var u = '~q_' + f.id, o = S[u] && S[u].m; if (!o || o.st === 'done') return;
+      pg[u] = { m: Object.assign({}, o, { st: 'done', by: 'tm', donePc: PCID, doneAt: now }), rows: [], at: now }; n++; });
+    if (!n) return;
+    srv({ action: 'omPush', pages: pg, imgs: {}, del: [] }, 60000).then(function () { Object.keys(pg).forEach(function (u) { S[u] = pg[u]; }); }).catch(function (e) { console.warn('요청 정리', e); });
   }
   async function olGet(day, el) { /* wfp-v7 */
     try { await load(true); } catch (e) { if (typeof window.toast === 'function') window.toast('서버 못 읽음: ' + (e.message || e)); return; }
@@ -239,6 +268,7 @@
       else if (a.dataset.wfa === 'all') { (info(day) || { list: [] }).list.forEach(function (x) { if (!x.st.dis && x.f.id) P[x.f.id] = 1; }); inject(); }
       else if (a.dataset.wfa === 'none') { PICK[day] = {}; inject(); }
       else if (a.dataset.wfa === 'go') { ldOpen(day); request(day); }
+      else if (a.dataset.wfa === 'login') { openLogin(day); }
     }
   }, true);
   document.addEventListener('change', function (ev) {
@@ -349,14 +379,15 @@
     var dd = document.getElementById('omDd'); if (dd) dd.classList.remove('on');
     ldCss(); LD = { day: day, at: Date.now(), done: 0 }; LDS = null;
     var o = document.getElementById('wfpLd'); if (!o) { o = document.createElement('div'); o.id = 'wfpLd'; document.body.appendChild(o);
-      o.addEventListener('click', function (ev) { if (ev.target.closest('[data-ldx]')) ldClose(); }); }
+      o.addEventListener('click', function (ev) { if (ev.target.closest('[data-ldl]')) { openLogin(LD && LD.day); return; } if (ev.target.closest('[data-ldx]')) ldClose(); }); }
     clearInterval(LDT); LDT = setInterval(ldDraw, 400); ldDraw();
   }
   function ldClose() { LD = null; clearInterval(LDT); var o = document.getElementById('wfpLd'); if (o) o.remove(); }
   function ldDraw() {
     var o = document.getElementById('wfpLd'); if (!o || !LD) return; try { prog(); } catch (e) {}
-    var m = String(MSG[LD.day] || ''), bad = /실패|로그인 필요/.test(m) && !(LDS && LDS.got), st = LDS, lbl, pc, cls = '';
-    if (bad) { lbl = m; pc = 100; cls = 'bad'; }
+    var m = String(MSG[LD.day] || ''), wait = !!(PEND && PEND.day === LD.day), bad = !wait && /실패|로그인 필요/.test(m) && !(LDS && LDS.got), st = LDS, lbl, pc, cls = '';
+    if (wait) { lbl = '🔑 U+웹팩스 로그인 기다리는 중 · 열린 웹팩스 창에서 로그인하세요 (남은 ' + PEND.items.length + '건)'; pc = st ? st.pc : 2; cls = ''; }
+    else if (bad) { lbl = m; pc = 100; cls = 'bad'; }
     else if (st) { lbl = st.lbl; pc = st.pc; cls = st.all ? 'ok' : (st.cls === 'bad' ? 'bad' : ''); }
     else { lbl = m || '요청 보내는 중…'; pc = /요청됨/.test(m) ? 5 : 2; }
     if (st && st.all && !LD.done) { LD.done = Date.now(); }
@@ -366,7 +397,7 @@
       '<div class="l">' + esc(lbl) + '</div><div class="bar"><b style="width:' + pc + '%"></b></div>' +
       '<div class="pc"><span>' + (st ? '들어옴 ' + st.got + '/' + st.tot + '장 · 읽기 끝 ' + st.red + '/' + st.tot + '장' : '') + '</span><b>' + pc + '%</b></div>' +
       '<div class="s">' + esc(cls === 'ok' ? '주문서 함에 들어옴 · 잠시 뒤 저절로 닫힘' : tip) + '</div>' +
-      '<div class="f"><button type="button" data-ldx="1">' + (cls ? '닫기' : '숨기고 계속 작업') + '</button></div></div>';
+      '<div class="f">' + (wait ? '<button type="button" data-ldl="1" style="margin-right:8px;border-color:#d97706;color:#b45309">🔑 로그인 창 다시 열기</button>' : '') + '<button type="button" data-ldx="1">' + (cls ? '닫기' : '숨기고 계속 작업') + '</button></div></div>';
     if (LD.done && Date.now() - LD.done > 1500) ldClose();
   }
   window.wfpLoading = ldOpen;
@@ -376,5 +407,6 @@
   }, 60000);
   window.wfpProg = prog; window.wfpTrack = track;
   window.wfpTm = function () { return TM; };
-  window.WFP_VER = 'wfp-v9';
+  window.WFP_VER = 'wfp-v12';
+  window.wfpLogin = function () { openLogin(); };
 })();
