@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2190';
+<script>window.APP_BUILD='v2191';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -57413,6 +57413,71 @@ html body .setTblV1316 td.c-min .sub2,html body .setTblV1316 td.c-max .sub2{max-
 .setTblV1316 tr:has(.mxV1499) button.setdelV2183{font-size:0!important;padding:3px 7px!important;margin-left:3px}
 .setTblV1316 tr:has(.mxV1499) button.setdelV2183::after{content:"✕";font-size:12px;font-weight:700}</style>
 <style id="v2189-len-br">/* v2189 [사용자 요청] 길이 표시 [730] 굵게 */html body .setTblV1316 td.c-spec .lenTagV1624 b.lnBV2189{font-weight:800!important;color:#0f172a}</style>
+<style id="v2191-pack-calc">
+/* v2191 [사용자 요청] 포장수량 칸 30% 줄임 · 단위 ▼ 없앰·누르면 팝업(단위 수정 + 포장 계산기) · 포장단위 켜면 최근단가 왼쪽 */
+html body .setTblV1316 input.pkInV1901[data-k="q"]{width:50px!important}
+html body .setTblV1316 input.pkInV1901[data-k="u"]{cursor:pointer;caret-color:transparent}
+html body .setTblV1316 input.pkInV1901[data-k="u"]::-webkit-calendar-picker-indicator{display:none!important;opacity:0!important}
+#pkCalcV2191{position:fixed;z-index:100050;width:330px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.22);font-size:12.5px;color:#0f172a}
+#pkCalcV2191 .hd{display:flex;align-items:center;gap:6px;padding:9px 12px;border-bottom:1px solid #e2e8f0;background:#f8fafc;border-radius:12px 12px 0 0}
+#pkCalcV2191 .hd b{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pkCalcV2191 .hd button{border:0;background:none;font-size:16px;cursor:pointer;color:#64748b;transform:none!important}
+#pkCalcV2191 .bd{padding:10px 12px 12px}
+#pkCalcV2191 .rw{display:flex;align-items:center;gap:8px;margin:6px 0}
+#pkCalcV2191 .rw>label{width:62px;color:#475569;font-weight:600}
+#pkCalcV2191 input{height:30px;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:7px;padding:0 8px;font:inherit;font-size:13px;font-weight:700;text-align:right;width:90px}
+#pkCalcV2191 input:focus{outline:0;border-color:#1e3a8a;box-shadow:0 0 0 2px #dbe3f4}
+#pkCalcV2191 input.u{text-align:left;width:70px}
+#pkCalcV2191 .ch{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 4px 70px}
+#pkCalcV2191 .ch button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:2px 8px;font-size:11.5px;cursor:pointer;transform:none!important}
+#pkCalcV2191 .ch button.on{background:#1e3a8a;border-color:#1e3a8a;color:#fff}
+#pkCalcV2191 .sec{margin-top:10px;padding-top:8px;border-top:1px dashed #e2e8f0}
+#pkCalcV2191 .sec h5{margin:0 0 4px;font-size:12px;color:#1e3a8a}
+#pkCalcV2191 .res{margin:2px 0 0 70px;font-size:13px;color:#334155;min-height:18px}
+#pkCalcV2191 .res b{color:#0f172a;font-size:14px}
+#pkCalcV2191 .ft{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}
+#pkCalcV2191 .ft button{border:1px solid #cbd5e1;background:#fff;border-radius:7px;padding:5px 14px;font-size:12.5px;cursor:pointer;transform:none!important}
+#pkCalcV2191 .ft button.ok{background:#1e3a8a;border-color:#1e3a8a;color:#fff;font-weight:700}
+</style>
+<script id="v2191-pack-calc-js">
+(function(){
+function E(x){ return String(x==null?'':x).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function N(v){ var n=+String(v==null?'':v).replace(/[^0-9.]/g,''); return isFinite(n)?n:0; }
+function F(n){ return Number(n||0).toLocaleString(); }
+/* 포장단위 켜면 포장수량·단위 열을 최근단가(setamt) 왼쪽으로 */
+function mv(){ try{ var T=document.querySelector('.setTblV1316.pkOnV1901 table'); if(!T)return; T.querySelectorAll('tr').forEach(function(tr){ var q=tr.querySelector(':scope>.c-pkq'), u=tr.querySelector(':scope>.c-pku'); if(!q||!u)return; var a=tr.querySelector(':scope>td.setamt')||tr.querySelector(':scope>#setTamt')||tr.querySelector(':scope>th.setSkV1318[data-k="amt"]'); if(!a){ var ths=tr.querySelectorAll(':scope>th'); for(var i=0;i<ths.length;i++){ if(/^최근단가/.test((ths[i].textContent||'').trim())){ a=ths[i]; break; } } } if(!a)return; if(u.nextElementSibling===a&&q.nextElementSibling===u)return; tr.insertBefore(q,a); tr.insertBefore(u,a); }); }catch(_e){} }
+var mt=0; new MutationObserver(function(){ if(mt)return; mt=requestAnimationFrame(function(){ mt=0; mv(); }); }).observe(document.body,{childList:true,subtree:true});
+setInterval(mv,1000);
+/* 단위 칸 → 팝업 */
+var W=null;
+function close(){ if(W){ W.remove(); W=null; } }
+function open(ui){ close(); var code=ui.dataset.code, tr=ui.closest('tr'), qi=tr&&tr.querySelector('input.pkInV1901[data-k="q"]');
+  var nm=''; try{ var d=state.setDraft, sp=tr.querySelector('td.c-spec select'), ni=tr.querySelector('input[data-f="name"]'); nm=(ni?ni.value:'')+(sp&&sp.selectedOptions[0]?' · '+sp.selectedOptions[0].text:''); }catch(_e){}
+  W=document.createElement('div'); W.id='pkCalcV2191';
+  W.innerHTML='<div class="hd"><b title="'+E(nm)+'">📦 포장 계산 · '+E(code)+'</b><button type="button" data-x="1">✕</button></div><div class="bd">'
+   +'<div class="rw"><label>포장수량</label><input class="q" inputmode="numeric" value="'+E(qi?qi.value:'')+'"><span>개 / 1포장</span></div>'
+   +'<div class="rw"><label>단위</label><input class="u" value="'+E(ui.value||'EA')+'"></div>'
+   +'<div class="ch">'+['EA','SET','BOX','M','KG','롤','장'].map(function(x){ return '<button type="button" data-u="'+x+'">'+x+'</button>'; }).join('')+'</div>'
+   +'<div class="sec"><h5>① 박스(포장) 수 → 수량</h5><div class="rw"><label>박스</label><input class="bx" inputmode="numeric" placeholder="0"><span>박스</span></div><div class="res r1"></div></div>'
+   +'<div class="sec"><h5>② 수량 → 박스 + 나머지</h5><div class="rw"><label>수량</label><input class="ea" inputmode="numeric" placeholder="0"><span class="uu"></span></div><div class="res r2"></div></div>'
+   +'<div class="ft"><button type="button" data-x="1">닫기</button><button type="button" class="ok">저장</button></div></div>';
+  document.body.appendChild(W);
+  var r=ui.getBoundingClientRect(), L=Math.min(innerWidth-340,Math.max(8,r.left-150)), Tp=r.bottom+6; if(Tp+380>innerHeight)Tp=Math.max(8,r.top-386); W.style.left=L+'px'; W.style.top=Tp+'px';
+  var $=function(c){ return W.querySelector(c); };
+  function calc(){ var q=N($('.q').value), u=$('.u').value.trim()||'EA'; $('.uu').textContent=u; W.querySelectorAll('.ch button').forEach(function(b){ b.classList.toggle('on',b.dataset.u===u); });
+    var bx=N($('.bx').value); $('.r1').innerHTML=(!q?'<span style="color:#94a3b8">포장수량 먼저 입력</span>':(bx?F(bx)+'박스 × '+F(q)+' = <b>'+F(bx*q)+' '+E(u)+'</b>':''));
+    var ea=N($('.ea').value); if(!q){ $('.r2').innerHTML=''; } else if(ea){ var b=Math.floor(ea/q), rm=Math.round((ea-b*q)*1000)/1000; $('.r2').innerHTML='<b>'+F(b)+'박스</b>'+(rm?' + <b>'+F(rm)+' '+E(u)+'</b> 별도':' (딱 맞음)'); } else $('.r2').innerHTML=''; }
+  W.addEventListener('input',calc); calc();
+  W.addEventListener('click',function(e){ var t=e.target; if(t.closest('[data-x]')){ close(); return; } var c=t.closest('[data-u]'); if(c){ $('.u').value=c.dataset.u; calc(); return; }
+    if(t.closest('.ok')){ var q=$('.q').value, u=$('.u').value.trim(); if(qi&&String(N(q)||'')!==String(N(qi.value)||'')){ qi.value=q; qi.dispatchEvent(new Event('change',{bubbles:true})); } if(u!==ui.value){ ui.value=u; ui.dispatchEvent(new Event('change',{bubbles:true})); } close(); } });
+  W.addEventListener('keydown',function(e){ e.stopPropagation(); if(e.key==='Escape')close(); if(e.key==='Enter'){ e.preventDefault(); W.querySelector('.ok').click(); } });
+  setTimeout(function(){ var b=$('.bx'); b.focus(); },30); }
+document.addEventListener('mousedown',function(e){ var t=e.target; if(W&&!W.contains(t)&&!(t.closest&&t.closest('.setTblV1316 input.pkInV1901[data-k="u"]')))close(); var ui=t&&t.closest&&t.closest('.setTblV1316 input.pkInV1901[data-k="u"]'); if(ui){ e.preventDefault(); e.stopPropagation(); open(ui); } },true);
+document.addEventListener('focusin',function(e){ var t=e.target; if(t&&t.matches&&t.matches('.setTblV1316 input.pkInV1901[data-k="u"]')){ t.readOnly=true; t.removeAttribute('list'); } },true);
+setInterval(function(){ document.querySelectorAll('.setTblV1316 input.pkInV1901[data-k="u"][list]').forEach(function(i){ i.removeAttribute('list'); i.readOnly=true; }); },800);
+window.pkCalcOpenV2191=open;
+})();
+</script>
 </body>
 <style id="v949-goal-title-and-receipt-date">
 /* v949 · 목표설정은 제목 바로 오른쪽에 고정하고 선택 메뉴도 같은 줄에 표시 */
