@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2151';
+<script>window.APP_BUILD='v2152';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -51099,6 +51099,10 @@ setInterval(function(){ try{ localStorage.setItem('setDraftHbV1343',String(Date.
 var quiet=true;
 var cur={ts:SS,sig:'',empty:null}; var L=readLS(); if(L&&(+L.ts||0)>=SS){ cur.ts=+L.ts||0; quiet=false; }
 var started=false, pushT=null;
+/* v2152 [사용자 «옵션 팝업 닫고 조금 있으면 표가 움직임»] : 같은 아이디로 켜 둔 다른 창(옛 버전)과 초안을 서로 덮어 표가 옛 모양으로 바뀌었다 돌아옴
+   ① 이 창에서 사람이 손댄 지 20초 안 + 창이 앞에 있을 때만 «이 PC 수정»으로 올림(자동 채우기 등은 올리지 않음) ② 지금 창보다 옛 버전 창이 올린 초안은 받지 않음 */
+var MYB=parseInt(String(window.APP_BUILD||'').replace(/\D/g,''),10)||0, uAt=0; ['pointerdown','keydown','input','change','paste','drop'].forEach(function(ev){ document.addEventListener(ev,function(e){ if(e.isTrusted)uAt=Date.now(); },true); });
+function act(){ try{ return !document.hidden&&document.hasFocus()&&Date.now()-uAt<20000; }catch(_e){ return true; } }
 function render(){ try{ if(String(state.act||'')!=='pricemake')return; var a=document.activeElement; if(a&&a.closest&&a.closest('#result')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return 'busy'; if(typeof priceTable==='function')priceTable(); }catch(_e){} }
 function apply(src,why){ try{ quiet=false; var d=JSON.parse(JSON.stringify(src.d)); state.setDraft=d; cur.ts=+src.ts||Date.now(); cur.sig=sig(d); cur.empty=isEmpty(d); try{ localStorage.setItem(LSK,JSON.stringify({d:d,ts:cur.ts,u:me()})); }catch(_e){} window.__setDraftV1332={at:Date.now(),why:why,ts:cur.ts}; if(render()==='busy')setTimeout(render,1500); }catch(_e){} }
 function tick(){
@@ -51111,14 +51115,16 @@ function tick(){
     var s=sig(d);
     if(s!==cur.sig){ /* 이 PC 에서 바뀜 (빈 초안 → 빈 초안은 변경 아님 : 화면만 열었을 때 서버 초안을 덮지 않게) */
       var wasEmpty=cur.empty; cur.sig=s; cur.empty=isEmpty(d); if(cur.empty&&wasEmpty!==false)return;
+      if(!act()){ try{ localStorage.setItem(LSK,JSON.stringify({d:d,ts:cur.ts,u:u})); }catch(_e){} return; }
       quiet=false; cur.ts=Date.now(); try{ localStorage.setItem(LSK,JSON.stringify({d:d,ts:cur.ts,u:u})); }catch(_e){}
       schedule(); return; }
+    if(R&&R.d&&(+R.ts||0)>cur.ts+500&&(+R.b||0)<MYB){ cur.ts=+R.ts; window.__setDraftSkipV2152={at:Date.now(),b:R.b||0}; return; }
     if(R&&R.d&&(+R.ts||0)>cur.ts+500){ /* 다른 PC 에서 더 최근에 고침 */
       if(sig(R.d)!==s)apply(R,'remote'); else cur.ts=+R.ts; return; }
     if(!quiet&&cur.ts&&(!R||(+R.ts||0)<cur.ts-500)&&!pushT)schedule();   /* 서버 것이 옛것(불러오기로 덮임 등) → 다시 올림 */
   }catch(_e){}
 }
-function schedule(){ clearTimeout(pushT); pushT=setTimeout(function(){ pushT=null; try{ map()[me()]={d:JSON.parse(JSON.stringify(state.setDraft||null)),ts:cur.ts}; if(typeof saveSettings==='function')saveSettings(); if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} },2500); }
+function schedule(){ clearTimeout(pushT); pushT=setTimeout(function(){ pushT=null; try{ map()[me()]={d:JSON.parse(JSON.stringify(state.setDraft||null)),ts:cur.ts,b:MYB}; if(typeof saveSettings==='function')saveSettings(); if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} },2500); }
 setInterval(tick,1000);
 window.setDraftDiagV1332=function(){ var R=map()[me()]; return {me:me(),ss:SS,fresh:!!window.__setDraftFreshV1343,quiet:quiet,cur:cur.ts,srv:R&&R.ts,items:(state.setDraft&&state.setDraft.items||[]).length,ex:(state.setDraft&&state.setDraft.excluded||[]).length,last:window.__setDraftV1332||null}; };
 })();
