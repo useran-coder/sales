@@ -1,3 +1,4 @@
+/* wfp-v13 (12-13 사용자 캡처: 불러오기 창에 <span class="go"> 글자가 그대로 보임 → 태그 빼고 «⚡ 바로 받기» 버튼, 막대 0.4초마다 새로 그리던 것 바뀐 때만) */
 /* wfp-v12 (12-13 사용자 «불러오기가 완벽하게 안 됨»: 원인 = U+웹팩스 로그인 풀림. 탬퍼몽키 tm-2.0 과 같이 — 로그인 풀리면 로그인 창 열고 «로그인 기다리는 중», 로그인하면 받던 팩스 저절로 이어 받음 · 바로 받은 팩스는 서버 ~q_ 요청을 «done» 으로 바꿔 다른 PC 에 «요청 멈춤» 안 남김 · PDF 응답도 받음) */
 /* wfp-v11 (od-v81: 다른 PC가 요청한 팩스도 칩에 같이 표시 — 전엔 요청한 PC에만 보였음) */
 /* wfp-v10 (12-12 사용자 «불러오기 마무리 안 됨»: 멈춘 요청 다시 받기·칩 ⚡ 바로 받기·✕ 닫기 고침) · wfp-v9 (12-12 사용자: 탬퍼몽키 있으면 날짜별 «웹아웃룩에서 받기»가 «U+웹팩스에서 받기»로 바뀌고 바로 받음) · wfp-v8 («불러오기» 누르면 날짜 창 닫고 가운데 로딩 화면) · wfp-v7 (12-12 사용자: 날짜별 «웹아웃룩에서 받기» = 그날 안 올린 팩스를 ~q_ 요청(src:ol) → Aside olfax 루틴이 아웃룩 Fax 메일함 PDF로 받아 이 PC 주문서 함에 올림) · wfp-v6 (od-v66: «팩스 목록» 버튼을 날짜 오른쪽으로) · wfp-v5 (탬퍼몽키 «U+웹팩스 바로 불러오기» 스크립트가 있으면 «불러오기» 누르는 즉시 이 브라우저가 웹팩스에서 받아 올림 · 날짜 펼치면 그날 목록도 바로 새로 · 없으면 예전처럼 Aside 요청) · wfp-v4 (날짜 줄 눌러 펼침) · wfp-v3 (불러오기 진행 막대 #wfpProg: 동기화 칩 오른쪽, 요청한 팩스 들어옴·읽기 끝 %) · wfp-v2 (전체 선택·해제 한 버튼, 팩스 목록 hover 색) · wfp-v1 U+웹팩스 고르기: «날짜별 불러오기»에서 날짜의 팩스 목록을 펼쳐 여러 개 골라 요청
@@ -379,7 +380,7 @@
     var dd = document.getElementById('omDd'); if (dd) dd.classList.remove('on');
     ldCss(); LD = { day: day, at: Date.now(), done: 0 }; LDS = null;
     var o = document.getElementById('wfpLd'); if (!o) { o = document.createElement('div'); o.id = 'wfpLd'; document.body.appendChild(o);
-      o.addEventListener('click', function (ev) { if (ev.target.closest('[data-ldl]')) { openLogin(LD && LD.day); return; } if (ev.target.closest('[data-ldx]')) ldClose(); }); }
+      o.addEventListener('click', function (ev) { if (ev.target.closest('[data-ldl]')) { openLogin(LD && LD.day); return; } if (ev.target.closest('[data-ldg]')) { retryLate(); return; } if (ev.target.closest('[data-ldx]')) ldClose(); }); }
     clearInterval(LDT); LDT = setInterval(ldDraw, 400); ldDraw();
   }
   function ldClose() { LD = null; clearInterval(LDT); var o = document.getElementById('wfpLd'); if (o) o.remove(); }
@@ -392,12 +393,14 @@
     else { lbl = m || '요청 보내는 중…'; pc = /요청됨/.test(m) ? 5 : 2; }
     if (st && st.all && !LD.done) { LD.done = Date.now(); }
     var tip = TM ? '이 브라우저가 웹팩스에서 바로 받아 읽는 중' : 'Aside 가 받아 올리면 이어서 글자를 읽음 (최대 5분 정도)';
+    var late = !!(st && st.cls === 'late' && !RETRY); lbl = String(lbl || '').replace(/<[^>]*>/g, '').replace(/\s*⚡\s*(바로 받기|다시 요청)\s*$/, '').trim(); /* wfp-v13: 칩용 HTML(<span class="go">) 이 글자로 보이던 것 */
     o.className = cls;
-    o.innerHTML = '<div class="bx"><div class="t"><i class="sp"></i>' + (cls === 'ok' ? '불러오기 완료' : cls === 'bad' ? '불러오기 문제' : '팩스 불러오는 중') + '</div>' +
+    var html = '<div class="bx"><div class="t"><i class="sp"></i>' + (cls === 'ok' ? '불러오기 완료' : cls === 'bad' ? '불러오기 문제' : '팩스 불러오는 중') + '</div>' +
       '<div class="l">' + esc(lbl) + '</div><div class="bar"><b style="width:' + pc + '%"></b></div>' +
       '<div class="pc"><span>' + (st ? '들어옴 ' + st.got + '/' + st.tot + '장 · 읽기 끝 ' + st.red + '/' + st.tot + '장' : '') + '</span><b>' + pc + '%</b></div>' +
       '<div class="s">' + esc(cls === 'ok' ? '주문서 함에 들어옴 · 잠시 뒤 저절로 닫힘' : tip) + '</div>' +
-      '<div class="f">' + (wait ? '<button type="button" data-ldl="1" style="margin-right:8px;border-color:#d97706;color:#b45309">🔑 로그인 창 다시 열기</button>' : '') + '<button type="button" data-ldx="1">' + (cls ? '닫기' : '숨기고 계속 작업') + '</button></div></div>';
+      '<div class="f">' + (late ? '<button type="button" data-ldg="1" style="margin-right:8px;border-color:#d97706;color:#b45309">⚡ ' + (TM ? '바로 받기' : '다시 요청') + '</button>' : '') + (wait ? '<button type="button" data-ldl="1" style="margin-right:8px;border-color:#d97706;color:#b45309">🔑 로그인 창 다시 열기</button>' : '') + '<button type="button" data-ldx="1">' + (cls ? '닫기' : '숨기고 계속 작업') + '</button></div></div>';
+    if (o.__h !== html) { o.innerHTML = html; o.__h = html; } /* 바뀐 때만 다시 그림(0.4초마다 새로 그려 막대가 안 보이던 것) */
     if (LD.done && Date.now() - LD.done > 1500) ldClose();
   }
   window.wfpLoading = ldOpen;
