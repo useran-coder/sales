@@ -613,7 +613,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
       <button class="btn" id="addBtn">＋ 줄 추가</button>
       <button class="btn" id="rematchBtn">↻ 다시 매칭</button>
       <button class="btn" id="copyBtn">📋 표 복사</button>
-      <button class="btn" id="cwLock" title="표 열 너비 잠금 · 풀면 제목줄 칸 경계를 끌어 너비 조절 · 제목줄 오른쪽 마우스 = 저장 메뉴">🔓 열 너비</button><button class="btn" id="csvBtn">⬇ 엑셀(CSV)</button>
+      <button class="btn" id="cwLock" title="표 열 너비 잠금 · 풀면 제목줄 칸 경계를 끌어 너비 조절 · 제목줄 오른쪽 마우스 = 저장 메뉴">🔓 열 너비</button><button class="btn" id="csvBtn" title="표 내용을 엑셀 파일(.xls)로 내려받기">⬇ 엑셀</button>
     </div>
     <div id="ohead"><span class="ono" id="ohNo"></span>
       <span class="ol">발주일</span><input id="ohDate" autocomplete="off" spellcheck="false" placeholder="예: 12/05" title="이 주문서 발주일 (읽은 값 · 고칠 수 있음)">
@@ -659,7 +659,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v87';
+var VER='od-v88';
 /* od-v70 [사용자 요청] 주문서 함 카드로 고른 주문서(쪽)의 줄 = 행 전체 표시(tr.curp) — 여러 쪽 파일(이 주문서)·전체 업체별 둘 다, 첫 줄로 스크롤 */
 function curpOn(){var P=PAGES[CUR];if(!P)return false;if(VIEW==='all')return true;return !!(P.file&&P.file.n>1);}
 function curpGo(){setTimeout(function(){var tw=$('#tblWrap'),t=tw&&tw.querySelector('tr.curp');if(!tw)return;if(!t){if(VIEW==='one')tw.scrollTop=0;return;}
@@ -1994,9 +1994,19 @@ var OUTH=['No','발주업체','납기요청일','품번','품명','규격','수�
 function copyOld(s){var t=document.createElement('textarea');t.value=s;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy');}catch(e){}t.remove();}
 function copyText(s){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(s).catch(function(){copyOld(s);});return;}copyOld(s);}
 $('#copyBtn').onclick=function(){if(!ROWS.length)return toast('표가 비어 있음');copyText([OUTH].concat(outRows()).map(function(r){return r.join('\t');}).join('\n'));toast('표 복사 → 엑셀에 붙여넣기');};
+/* od-v88 [사용자 요청] «⬇ 엑셀» = 진짜 엑셀 파일(.xls, SheetJS 를 누를 때만 받아 씀 — 매출분석과 같은 주소) · 못 받으면 엑셀이 여는 표 파일(.xls) */
+function xlsLib(){if(window.XLSX&&window.XLSX.utils)return Promise.resolve(window.XLSX);return new Promise(function(res,rej){var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=function(){window.XLSX?res(window.XLSX):rej(new Error('xlsx'));};sc.onerror=function(){rej(new Error('xlsx'));};document.head.appendChild(sc);setTimeout(function(){rej(new Error('timeout'));},12000);});}
 $('#csvBtn').onclick=function(){if(!ROWS.length)return toast('표가 비어 있음');
-  var NG=custGroups(),cust=NG.length>1?'여러 업체 '+NG.length+'곳':$('#custIn').value.trim(),csv='﻿'+[['발주업체',cust,'발주일',INFO.date||'','입고요청',INFO.due||'']].concat([OUTH]).concat(outRows()).map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(',');}).join('\r\n');
-  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='주문매칭_'+(cust||'업체')+'_'+(INFO.date||new Date().toISOString().slice(0,10))+'.csv';a.click();};
+  var NG=custGroups(),cust=NG.length>1?'여러 업체 '+NG.length+'곳':$('#custIn').value.trim(),dt=INFO.date||new Date().toISOString().slice(0,10);
+  var num=function(v){if(typeof v==='number')return v;var t=String(v==null?'':v).trim();return /^-?[\d,]+(\.\d+)?$/.test(t)&&!/^0\d/.test(t)?+t.replace(/,/g,''):t;};
+  var aoa=[['발주업체',cust,'발주일',INFO.date||'','입고요청',INFO.due||''],OUTH.slice()].concat(outRows().map(function(r){return r.map(num);}));
+  var name=('주문매칭_'+(cust||'업체')+'_'+dt).replace(/[\\\/:*?"<>|]/g,'_')+'.xls',b=this;b.disabled=true;
+  xlsLib().then(function(X){var ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=OUTH.map(function(h,k){var w=String(h).length*2+2;aoa.slice(2,200).forEach(function(r){var t=String(r[k]==null?'':r[k]);w=Math.max(w,Math.min(60,t.replace(/[^\x00-\xff]/g,'xx').length+2));});return {wch:w};});
+    var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'주문매칭');var ab=X.write(wb,{bookType:'xls',type:'array'}),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ab],{type:'application/vnd.ms-excel'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},4000);toast('엑셀 저장 · '+name);})
+  .catch(function(){var e=function(v){return String(v==null?'':v).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});};
+    var h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">'+aoa.map(function(r,ri){return '<tr>'+r.map(function(v){return (ri===1?'<th>':'<td'+(typeof v==='string'?' style="mso-number-format:\'\\@\'"':'')+'>')+e(v)+(ri===1?'</th>':'</td>');}).join('')+'</tr>';}).join('')+'</table></body></html>';
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+h],{type:'application/vnd.ms-excel'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},4000);toast('엑셀 저장 · '+name);})
+  .then(function(){b.disabled=false;});};
 $('#addBtn').onclick=function(){if(VIEW==='all'&&PAGES.length)setView('one');ROWS.push({page:PAGES.length?CUR:null,touched:true,name:'',spec:'',unit:'EA',qty:'',note:'',alt:'',raw:'',cands:[],sel:null});render();var ins=document.querySelectorAll('#tblWrap tr:last-child input[data-f="name"]');if(ins[0])ins[0].focus();};
 $('#rematchBtn').onclick=function(){ROWS.forEach(function(r){r.pinned=false;matchRow(r);});render();drawBoxes();toast('다시 매칭함');};
 /* 발주업체 드롭다운: 출고 건수 많은 순 · 글자 넣으면 걸러 보기 · 방향키/Enter/Esc */
