@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2166';
+<script>window.APP_BUILD='v2167';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -51656,8 +51656,18 @@ function E(v){ return esc(String(v==null?'':v)); }
 function norm(arr){ return JSON.stringify((arr||[]).filter(function(x){ return x&&x.name; }).map(function(x){ return [x.code||'',x.name||'',x.spec||'',x.bigo||'',String(x.qty==null?'':x.qty),String(x.price==null?'':x.price).replace(/[^0-9.-]/g,''),String(x.cost==null?'':x.cost).replace(/[^0-9.-]/g,''),String(x.mat==null?'':x.mat).replace(/[^0-9.-]/g,'')]; })); }
 function isEmpty(d){ return !d||(!String(d.title||'').trim()&&!String(d.cust||'').trim()&&!((d.items||[]).some(function(x){return x&&x.name;}))&&!((d.excluded||[]).length)); }
 function savedOf(d){ if(window.setSavedOfV1717)return window.setSavedOfV1717(d); var t=String(d.title||'').trim(); return t?(state.priceSets||[]).find(function(s){ return s.title===t; })||null:null; }
+function allOf(d){ return norm(d.items)+'|'+norm(d.excluded)+'|'+String(d.cust||'').trim(); }
+/* v2167 [사용자 «불러오고 안 고쳤는데 초기화하면 저장하라는 창, 고쳤다 되돌려도 뜸 → 안 뜨게, 저장 버튼도 비활성»]
+   원인 : 불러온 뒤 화면이 자동으로 바꾸는 값(원래 품번·규격화 이름·옵션 길이 등)도 저장본과 달라 «수정»으로 봤음
+   고침 : 불러온 직후 사람이 손대기 전 상태를 기준(BASE)으로 같이 기억 — 지금 내용이 저장본 또는 그 기준과 같으면 수정 없음 */
+var BASE=null, uAt=0; ['keydown','input','paste','drop'].forEach(function(t){ document.addEventListener(t,function(e){ if(e.isTrusted&&e.target&&e.target.closest&&e.target.closest('#result'))uAt=Date.now(); },true); });
+document.addEventListener('pointerdown',function(e){ if(e.isTrusted&&e.target&&e.target.closest&&e.target.closest('#result .setTblV1316, #optPopV1619, #setStkV1470'))uAt=Date.now(); },true);
+function baseTake(t0){ try{ if(uAt>t0)return; var d=state.setDraft, s=savedOf(d); if(!s)return; BASE={t:s.title, v:allOf(d)}; }catch(_e){} }
+window.setBaseTakeV2167=function(){ var t0=Date.now(); BASE=null; [600,1500,3000,5000].forEach(function(ms){ setTimeout(function(){ baseTake(t0); try{ if(window.setSaveSyncV1343)window.setSaveSyncV1343(); }catch(_e){} },ms); }); };
+(function hook(){ if(typeof window.setLoadSetV1717!=='function'){ setTimeout(hook,500); return; } if(window.setLoadSetV1717.__v2167)return; var o=window.setLoadSetV1717; window.setLoadSetV1717=function(){ var r=o.apply(this,arguments); window.setBaseTakeV2167(); return r; }; window.setLoadSetV1717.__v2167=1; })();
 function unsaved(d){ if(isEmpty(d))return false; var s=savedOf(d); if(!s)return true;
-  return norm(s.items)!==norm(d.items)||norm(s.excluded)!==norm(d.excluded)||String(s.cust||'')!==String(d.cust||'').trim(); }
+  var v=allOf(d); if(norm(s.items)+'|'+norm(s.excluded)+'|'+String(s.cust||'').trim()===v)return false;
+  if(BASE&&BASE.t===s.title&&BASE.v===v)return false; return true; }
 window.setUnsavedV1336=function(){ return unsaved(state.setDraft); };
 function reset(){ state.setDraft={title:'',items:[{name:'',spec:'',code:'',bigo:'',qty:1,price:'',cost:''}]}; try{ priceTable(); }catch(_e){} }
 function close(){ var w=document.getElementById('setClrV1336'); if(w)w.remove(); }
