@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2225';
+<script>window.APP_BUILD='v2226';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -3143,10 +3143,14 @@ const DBN='dbpastec_sales', STORE='kv';
 let _idbConn=null;
 function idb(){
   if(_idbConn)return _idbConn;
-  _idbConn=new Promise((res,rej)=>{ const r=indexedDB.open(DBN,1);
-    r.onupgradeneeded=()=>{ r.result.createObjectStore(STORE); };
-    r.onsuccess=()=>{ const db=r.result; try{ db.onclose=()=>{_idbConn=null;}; db.onversionchange=()=>{try{db.close();}catch(_e){} _idbConn=null;}; }catch(_e){} res(db); };
-    r.onerror=()=>{ _idbConn=null; rej(r.error); }; });
+  /* v2227 : 버전 지정 없이 열고, kv 저장칸이 없으면(다른 화면이 빈 DB 를 먼저 만든 새 PC) 버전 올려 저장칸 만듦 */
+  const wire=db=>{ try{ db.onclose=()=>{_idbConn=null;}; db.onversionchange=()=>{try{db.close();}catch(_e){} _idbConn=null;}; }catch(_e){} return db; };
+  const open=ver=>new Promise((res,rej)=>{ const r=ver?indexedDB.open(DBN,ver):indexedDB.open(DBN);
+    r.onupgradeneeded=()=>{ const d=r.result; if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE); };
+    r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
+    r.onblocked=()=>{ try{ console.warn('[v2227] IndexedDB 저장칸 만들기 대기 — 다른 창이 DB 를 쥐고 있음'); }catch(_e){} }; });
+  _idbConn=open(0).then(db=>{ if(db.objectStoreNames.contains(STORE))return wire(db); const v=db.version||1; try{ db.close(); }catch(_e){} return open(v+1).then(wire); })
+    .catch(e=>{ _idbConn=null; throw e; });
   return _idbConn;
 }
 async function idbSet(k,v){ try{ const db=await idb(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readwrite'); tx.objectStore(STORE).put(v,k); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); }catch(e){ console.warn('persist fail',e); } }
