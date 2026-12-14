@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2226';
+<script>window.APP_BUILD='v2227';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -11461,14 +11461,14 @@ function rgpVendorsHtmlV764(key,rows,monthCount,colspan,year){
   var map=new Map();
   prod.forEach(function(r){
     var c=r.cust||'(미상)', o=map.get(c);
-    if(!o){ o={cust:c,amt:0,qty:0,last:r.d,mons:new Set(),mA:Array(13).fill(0),mQ:Array(13).fill(0)}; map.set(c,o); }
+    if(!o){ o={cust:c,amt:0,qty:0,last:r.d,mons:new Set(),mA:Array(13).fill(0),mQ:Array(13).fill(0),lp:0,lpd:null,pmn:0,pmx:0}; map.set(c,o); } var q27=+r.qty||0, p27=q27>0?((+r.price>0)?+r.price:Math.round(amtOf(r)/q27)):0; if(p27>0){ if(!o.lpd||r.d>=o.lpd){ o.lp=p27; o.lpd=r.d; } if(!o.pmn||p27<o.pmn)o.pmn=p27; if(p27>o.pmx)o.pmx=p27; }
     o.amt+=amtOf(r); o.qty+=(+r.qty||0); if(r.ym)o.mons.add(r.ym); if(r.d>o.last)o.last=r.d;
     if(r.d&&r.d.getFullYear()===yr){ var m=r.d.getMonth()+1; o.mA[m]+=amtOf(r); o.mQ[m]+=(+r.qty||0); }
   });
   var list=[...map.values()];
   var mv=function(o){ return (met==='qty')?o.qty:o.amt; };
   var mvY=function(o){ var a=(met==='qty')?o.mQ:o.mA, t=0; for(var m=1;m<=12;m++)t+=a[m]; return t; };
-  list.sort(function(a,b){ var x=mon?mvY(b)-mvY(a):mv(b)-mv(a); return x||String(a.cust).localeCompare(String(b.cust),'ko'); });
+  list.sort(function(a,b){ var x=(state._rgpPriceV2227&&!mon)?((b.lp||0)-(a.lp||0)):(mon?mvY(b)-mvY(a):mv(b)-mv(a)); return x||String(a.cust).localeCompare(String(b.cust),'ko'); });
   var mc=Math.max(1,+monthCount||1);
   var head,body,totRow,cg;
   if(mon){
@@ -11487,13 +11487,13 @@ function rgpVendorsHtmlV764(key,rows,monthCount,colspan,year){
   }else{
     var tA=list.reduce(function(a,o){return a+o.amt;},0), tQ=list.reduce(function(a,o){return a+o.qty;},0);
     cg='<colgroup><col style="width:52px"><col><col style="width:13%"><col style="width:11%"><col style="width:10%"><col style="width:9%"><col style="width:8%"><col style="width:10%"></colgroup>';
-    head='<tr><th>NO.</th><th class="l">업체명</th><th>매출액</th><th>월평균 매출액</th><th>출고수량</th><th>월평균 수량</th><th>거래월수</th><th>마지막출고</th></tr>';
+    head='<tr><th>NO.</th><th class="l">업체명</th><th>최근 단가</th><th>단가 범위</th><th>매출액</th><th>월평균 매출액</th><th>출고수량</th><th>월평균 수량</th><th>거래월수</th><th>마지막출고</th></tr>'; cg=cg.replace('<col>','<col><col style="width:8%"><col style="width:10%">');   /* v2227 업체별 단가 */
     body=list.length?list.map(function(o,i){
       return '<tr class="rgp-vtr'+(state._rgpVendSel===o.cust?' on':'')+'" data-cust="'+esc(o.cust)+'"><td>'+(i+1)+'</td><td class="l">'+esc(o.cust)+' '+((typeof catChip==='function')?catChip(o.cust):'')+'</td>'
-        +'<td>'+(o.amt?disp(o.amt):'')+'</td><td>'+(o.amt?disp(Math.round(o.amt/mc)):'')+'</td>'
+        +'<td><b>'+(o.lp?won(o.lp):'')+'</b></td><td class="sub2">'+(o.pmn?(o.pmn===o.pmx?won(o.pmn):won(o.pmn)+' ~ '+won(o.pmx)):'')+'</td>'+'<td>'+(o.amt?disp(o.amt):'')+'</td><td>'+(o.amt?disp(Math.round(o.amt/mc)):'')+'</td>'
         +'<td>'+(o.qty?won(o.qty):'')+'</td><td>'+(o.qty?won(Math.round(o.qty/mc)):'')+'</td>'
         +'<td>'+(o.mons.size?won(o.mons.size)+'개월':'')+'</td><td>'+(o.last?fmtD(o.last):'')+'</td></tr>';
-    }).join(''):'<tr><td colspan="8" class="rank-group-vendors-empty">조회기간에 출고 이력이 없습니다.</td></tr>';
+    }).join(''):'<tr><td colspan="10" class="rank-group-vendors-empty">조회기간에 출고 이력이 없습니다.</td></tr>';
     totRow='<tr class="rgp-vend-total"><td></td><td class="l">합 계</td><td>'+disp(tA)+'</td><td>'+disp(Math.round(tA/mc))+'</td><td>'+won(tQ)+'</td><td>'+won(Math.round(tQ/mc))+'</td><td></td><td></td></tr>';
   }
   var onS='background:#1e3a5f;color:#fff;border-color:#1e3a5f', onG='background:#0f766e;color:#fff;border-color:#0f766e';
@@ -57536,6 +57536,11 @@ function odRe(){ var el=document.querySelector('#pcOvV1516 input.len'), b=docume
 document.addEventListener('input',function(e){ var el=e.target; if(el&&el.matches&&el.matches('#pcOvV1516 input.len'))odRe(); },true);
 document.addEventListener('change',function(e){ var el=e.target; if(!el||!el.dataset||!el.dataset.odb)return; var ck={}; try{ ck=JSON.parse(localStorage.getItem('odBaseV2221')||'{}')||{}; }catch(_e){} if(el.checked)ck[el.dataset.odb]=1; else delete ck[el.dataset.odb]; try{ localStorage.setItem('odBaseV2221',JSON.stringify(ck)); }catch(_e){} odRe(); },true);</script>
 <style id="v2221-od-ck">#pcOvV1516 .odCk2221{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font-size:12px;color:#64748b;cursor:pointer}#pcOvV1516 .odCk2221 input{margin:0}</style>
+<script id="v2227-prod-price">/* v2227 제품단가 칸 누르면 그 품목 펼치고 업체 표를 최근 단가 순으로 */
+window.pmvV2227=function(rows){ if(window.__pmvR2227===rows&&window.__pmvM2227)return window.__pmvM2227; var M={}; try{ (rows||[]).forEach(function(r){ var q=+r.qty||0; if(!(q>0))return; var pr=(+r.price>0)?+r.price:Math.round(amtOf(r)/q); if(!(pr>0))return; var k=dfProdKey(r), e=M[k]; if(!e)e=M[k]={mn:pr,mx:pr}; if(pr<e.mn)e.mn=pr; if(pr>e.mx)e.mx=pr; }); }catch(_p){} window.__pmvR2227=rows; window.__pmvM2227=M; return M; };
+document.addEventListener('click',function(e){ var el=e.target&&e.target.closest&&e.target.closest('.pr2227[data-prk]'); if(!el)return; var k=el.getAttribute('data-prk'); state._rgpPriceV2227=true; if(state.rankGroupProductOpen!==k){ /* 줄 클릭 처리에 맡겨 펼침 */ return; } e.stopPropagation(); try{ var tr=el.closest('tr'); tr&&tr.click(); setTimeout(function(){ tr&&tr.click(); },0); }catch(_e){} },true);
+document.addEventListener('click',function(e){ var t=e.target; if(t&&t.closest&&t.closest('#tbl tbody tr')&&!t.closest('.pr2227'))state._rgpPriceV2227=false; },true);</script>
+<style id="v2227-prod-price-css">.pr2227{cursor:pointer;color:#1e3a8a;font-weight:600;border-bottom:1px dashed #94a3b8;white-space:nowrap}.pr2227:hover{color:#0f172a;border-bottom-color:#1e3a8a}</style>
 </body>
 <style id="v949-goal-title-and-receipt-date">
 /* v949 · 목표설정은 제목 바로 오른쪽에 고정하고 선택 메뉴도 같은 줄에 표시 */
@@ -64885,7 +64890,7 @@ function page(){
     {k:'name',t:'품명',cls:'l',w:'11%',cell:function(o){ var open=(state.rankGroupProductOpen===o.key);
         return '<span class="rgp-key" data-k="'+esc(o.key)+'" style="display:none"></span><span class="rank-group-product-caret">'+(open?'▼':'▶')+'</span>'+esc(o.name||'(품명 없음)'); },sortVal:function(o){return o.name||'';}},
     {k:'spec',t:'규격',cls:'l',w:'12%',cell:function(o){return esc(o.spec||'(규격 없음)');},sortVal:function(o){return o.spec||'';}},
-    {k:'cat',t:'품목구분',w:'5%',cls:'c',cell:function(o){return esc(o.cat||'기타');},sortVal:function(o){return o.cat||'';}},
+    {k:'pr2227',t:'제품단가',w:'8%',cls:'c',cell:function(o){ var e=window.pmvV2227(gRows)[o.key]; if(!e)return ''; return '<span class="pr2227" data-prk="'+esc(o.key)+'" title="누르면 아래에 업체별 단가">'+(e.mn===e.mx?won(e.mn):won(e.mn)+' ~ '+won(e.mx))+'</span>'; },sortVal:function(o){ var e=window.pmvV2227(gRows)[o.key]; return e?e.mx:0; }},
     {k:'amt',t:'매출액(원)',w:'8.5%',cell:function(o){return o.amt?disp(o.amt):'';},sortVal:function(o){return o.amt;}},
     {k:'avg',t:'월평균(원)',w:'8%',cell:function(o){return o.avg?disp(Math.round(o.avg)):'';},sortVal:function(o){return o.avg;}},
     {k:'share',t:'비중',w:'4.5%',cell:function(o){return o.amt?o.share.toFixed(1)+'%':'';},sortVal:function(o){return o.share;}},
