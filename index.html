@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2241';
+<script>window.APP_BUILD='v2242';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -55464,6 +55464,142 @@ function cellFromN(dn){ if(dn==='')return '<td class="c ar-muted" data-dn="">-</
 /* 업체별 상세 월별표 글자 11px (11.5·12px 였던 칸·머리글·굵은 글·전년 매출) — 10px 작은 글은 그대로 */
 #result table.ar-dm-tbl th,#result table.ar-dm-tbl td,#result table.ar-dm-tbl td b,#result table.ar-dm-tbl th b,#result table.ar-dm-tbl .ar-dm-prev-inline,#result table.ar-dm-tbl .ar-dm-prev-money,#result table.ar-dm-tbl td .ar-muted{font-size:11px!important}
 </style>
+<style id="v2242-ar-order-css">
+.smoV2242{margin:10px 0;border:1px solid #c7d2fe;background:#fbfcff}
+.smoV2242 .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.smoV2242 .hd b{font-size:14px;color:#1e3a5f}
+.smoV2242 .hd .sub{font-size:11.5px;color:#64748b}
+.smoV2242 .hd .rl{margin-left:auto;border:1px solid #cbd5e1;background:#fff;border-radius:7px;padding:3px 10px;font-size:11.5px;cursor:pointer;color:#475569}
+.smoV2242 .ks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.smoV2242 .k{border:1px solid #e2e8f0;border-radius:9px;background:#fff;padding:8px 11px;cursor:pointer;min-width:0}
+.smoV2242 .k span{display:block;font-size:11.5px;color:#64748b;font-weight:700}
+.smoV2242 .k b{display:block;font-size:17px;color:#0f172a;margin-top:2px;white-space:nowrap}
+.smoV2242 .k em{display:block;font-style:normal;font-size:11px;color:#64748b;margin-top:1px}
+.smoV2242 .k.sh{border-left:4px solid #0891b2}.smoV2242 .k.or{border-left:4px solid #7c3aed}.smoV2242 .k.tt{border-left:4px solid #dc2626}.smoV2242 .k.np{border-left:4px solid #f59e0b}
+.smoV2242 .k.cur{border-left:4px solid #94a3b8;cursor:default}
+.smoV2242 .k.np b{color:#b45309}.smoV2242 .k.tt b{color:#b91c1c}
+.smoV2242 .k.on{background:#eff6ff;border-color:#93c5fd}
+.smoV2242 .tw{margin-top:8px;max-height:380px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;background:#fff}
+.smoV2242 table{width:100%;border-collapse:collapse;font-size:11px}
+.smoV2242 th{position:sticky;top:0;background:#f1f5f9;color:#475569;font-weight:700;padding:6px 7px;text-align:right;white-space:nowrap;border-bottom:1px solid #e2e8f0}
+.smoV2242 td{padding:5px 7px;border-bottom:1px solid #f1f5f9;text-align:right;white-space:nowrap}
+.smoV2242 .l{text-align:left}.smoV2242 .c{text-align:center}
+.smoV2242 td.nm{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.smoV2242 tr.np td{background:#fff7ed}
+.smoV2242 .np-t{display:inline-block;font-size:10.5px;font-weight:700;color:#c2410c;border:1px solid #fdba74;border-radius:8px;padding:0 6px;background:#fff}
+.smoV2242 .tg{display:inline-block;font-size:10.5px;font-weight:700;border-radius:8px;padding:0 6px}
+.smoV2242 .tg.sh{color:#0e7490;background:#ecfeff}.smoV2242 .tg.or{color:#6d28d9;background:#f5f3ff}
+.smoV2242 .msg{font-size:12px;color:#64748b;padding:10px 4px}
+.smoV2242 .nt{font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.5}
+@media (max-width:1100px){.smoV2242 .ks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<script id="v2242-ar-order">
+/* 미수 업체별 상세 «주문접수·미반영 출고» — 출고매칭(Code Match) 서버 자료(smGet)로
+   ① 매출 반영 뒤 출고(매출분석 실적확정·매출자료 마지막 날 이후 출고, 아직 미수에 안 들어감)
+   ② 출고 전 주문 잔량(주문 수량 − 출고 수량, 잔량 정리·삭제·제외품목 뺌)
+   ③ 단가 미입력 줄은 금액 0 → 따로 셈 */
+(function(){
+var SM=null, LOADING=null, ERR='', VER=0, FILT='all';
+function W(v){ return Math.round(+v||0).toLocaleString('ko-KR'); }
+function X(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function clean(v){ return String(v==null?'':v).replace(/\s+/g,' ').trim(); }
+function norm(v){ return clean(v).toLowerCase().replace(/[\s\-_/().,]/g,''); }
+function num(v){ var s=String(v==null?'':v).replace(/,/g,'').trim(); if(s==='')return null; var n=Number(s); return isFinite(n)?n:null; }
+function amt(x){ var a=num(x.a); if(a!=null&&a!==0)return a; var q=num(x.q),u=num(x.up); return q!=null&&u!=null?q*u:0; }
+function noPrice(x){ var a=num(x.a),u=num(x.up); return !(a)&&!(u); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function dstr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function idbGetRaw(dbn,store,key){ return new Promise(function(res){ try{ var made=false, rq=indexedDB.open(dbn); rq.onupgradeneeded=function(){ made=true; try{ rq.transaction.abort(); }catch(_e){} };
+  rq.onerror=function(){ res(null); }; rq.onsuccess=function(){ var db=rq.result; if(made||!db.objectStoreNames.contains(store)){ db.close(); return res(null); }
+    try{ var g=db.transaction(store,'readonly').objectStore(store).get(key); g.onsuccess=function(){ db.close(); res(g.result||null); }; g.onerror=function(){ db.close(); res(null); }; }catch(_e){ db.close(); res(null); } }; }catch(_e){ res(null); } }); }
+function slimS(x){ return {k:x.k,d:x.d,o:x.o,ono:x.ono,c:x.c,p:x.p,n:x.n,s:x.s,q:x.q,up:x.up,a:x.a,mk:x.mk}; }
+function slimO(x){ return {k:x.k,od:x.od,o:x.o,no:x.no,c:x.c,p:x.p,n:x.n,s:x.s,q:x.q,up:x.up,a:x.a,dd:x.dd}; }
+function merge(db,res){ if(!res)return; if(res.reset){ db.ship.clear(); db.order.clear(); db.upload.clear(); db.rev=0; }
+  if(res.epoch!=null)db.epoch=String(res.epoch);
+  (res.ship||[]).forEach(function(x){ if(x.del)db.ship.delete(x.k); else db.ship.set(x.k,slimS(x)); });
+  (res.order||[]).forEach(function(x){ if(x.del)db.order.delete(x.k); else db.order.set(x.k,slimO(x)); });
+  (res.upload||[]).forEach(function(x){ if(x&&(x.kind==='excl'||x.kind==='close'))db.upload.set(x.id,{id:x.id,kind:x.kind,list:x.list,m:x.m,t:x.t,at:x.at}); });
+  if(res.rev!=null)db.rev=Math.max(db.rev||0,Number(res.rev)||0); }
+function call(p){ var f=window.auCall||(typeof auCall==='function'?auCall:null); if(!f)return Promise.reject(new Error('로그인 기능 없음')); return f(p,120000); }
+function load(force){
+  if(LOADING)return LOADING;
+  LOADING=(async function(){
+    var db=SM||{ship:new Map(),order:new Map(),upload:new Map(),rev:0,epoch:''};
+    if(!SM){ /* 이 PC 의 출고매칭 화면 저장본 → 없으면 서버 처음부터 */
+      try{ var id=(typeof AU!=='undefined'&&AU&&AU.id)||''; var c=await idbGetRaw('shipMatch','kv','cache:sm:'+id);
+        if(c){ db.rev=c.rev||0; db.epoch=c.epoch||''; (c.ship||[]).forEach(function(x){ db.ship.set(x.k,slimS(x)); }); (c.order||[]).forEach(function(x){ db.order.set(x.k,slimO(x)); }); merge(db,{upload:c.upload||[]}); } }catch(_e){}
+    }
+    var res=await call({action:'smGet',since:db.rev||0,epoch:db.epoch||''});
+    merge(db,res); SM=db; ERR=''; VER++;
+  })().catch(function(e){ ERR=String(e&&e.message||e); }).then(function(){ LOADING=null; try{ paint(true); }catch(_e){} });
+  return LOADING;
+}
+function exclSet(){ var last=null; SM.upload.forEach(function(u){ if(u.kind==='excl'&&(!last||(u.t||0)>(last.t||0)))last=u; }); return new Set(((last&&last.list)||[]).map(function(x){ return norm(x.p); })); }
+function closeSet(){ var M=new Map(); Array.from(SM.upload.values()).filter(function(u){ return u.kind==='close'&&u.m; }).map(function(u){ return {u:u,s:u.at||new Date(u.t||0).toISOString()}; }).sort(function(a,b){ return a.s<b.s?-1:a.s>b.s?1:(a.u.t||0)-(b.u.t||0); })
+  .forEach(function(o){ Object.keys(o.u.m).forEach(function(k){ if(o.u.m[k])M.set(k,1); else M.delete(k); }); }); return M; }
+/* 매출 반영 끝 = max(매출자료 마지막 출고일, 실적확정월 말일) */
+function cutDate(){ var last=''; try{ (CUR||[]).forEach(function(r){ if(r&&r.d instanceof Date){ var s=dstr(r.d); if(s>last)last=s; } }); }catch(_e){}
+  var cm=0; try{ cm=+fcCutoffMonth()||0; }catch(_e){} var y=+(last.slice(0,4))||new Date().getFullYear(), ce=cm>0?dstr(new Date(y,cm,0)):'';
+  return {d:(ce>last?ce:last)||'0000-00-00', last:last, cm:cm, ce:ce}; }
+var MEMO={k:'',v:null};
+function build(cust){ var mk=cust+'|'+VER+'|'+(typeof CUR!=='undefined'&&CUR?CUR.length:0); if(MEMO.k===mk)return MEMO.v; var v=build0(cust); MEMO={k:mk,v:v}; return v; }
+function build0(cust){
+  var C=cutDate(), EX=exclSet(), CL=closeSet(), cu=arCust(cust), ships=[], ords=[], shQ=new Map(), loose=new Map();
+  var mine=function(x){ return arCust(x.c)===cu; };
+  SM.ship.forEach(function(s){ if(!mine(s)||EX.has(norm(s.p)))return; var q=num(s.q)||0;
+    var key=s.mk||(s.ono?norm(s.o)+'|'+norm(s.ono):''); if(key&&SM.order.has(key))shQ.set(key,(shQ.get(key)||0)+q); else { var lk=norm(s.o)+'|'+norm(s.p); loose.set(lk,(loose.get(lk)||0)+q); }
+    if(String(s.d||'')>C.d)ships.push(s); });
+  var ol=[]; SM.order.forEach(function(o){ if(mine(o)&&!EX.has(norm(o.p))&&!CL.has(o.k))ol.push(o); });
+  ol.sort(function(a,b){ return String(a.od||'')<String(b.od||'')?-1:1; });
+  ol.forEach(function(o){ var q=num(o.q)||0; if(!(q>0))return; var rem=q-(shQ.get(o.k)||0); var lk=norm(o.o)+'|'+norm(o.p), lv=loose.get(lk)||0; if(rem>0&&lv>0){ var t=Math.min(rem,lv); rem-=t; loose.set(lk,lv-t); }
+    rem=Math.round(rem*1000)/1000; if(rem<=0)return; var a=num(o.a), up=num(o.up), v=up?rem*up:(a&&q?a/q*rem:0); ords.push({o:o,rem:rem,v:v,np:noPrice(o)}); });
+  var S={n:ships.length,v:0,np:0,npq:0}, O={n:ords.length,v:0,np:0,npq:0};
+  ships.forEach(function(s){ S.v+=amt(s); if(noPrice(s)){ S.np++; S.npq+=num(s.q)||0; } });
+  ords.forEach(function(x){ O.v+=x.v; if(x.np){ O.np++; O.npq+=x.rem; } });
+  return {C:C,ships:ships,ords:ords,S:S,O:O};
+}
+function curCust(){ try{ return state.ar.selectedCust||''; }catch(_e){ return ''; } }
+function html(cust){
+  var m=null, o=null; try{ m=arModel(state.ar.viewYear); o=(m.customers||[]).find(function(x){ return x.cust===arCust(cust); }); }catch(_e){}
+  var head='<div class="hd"><b>📦 주문접수 · 매출 미반영 출고</b><span class="sub">출고매칭(Code Match) 자료</span>';
+  if(!SM){ return '<div class="ar-card smoV2242" data-smo-c="'+X(cust)+'" data-smo-v="-1">'+head+'</div><div class="msg">'+(ERR?'⚠ 출고매칭 자료를 받지 못함 — '+X(ERR)+' <button type="button" class="rl" data-smo-rl="1">다시 받기</button>':'출고매칭 자료 받는 중…')+'</div></div>'; }
+  var R=build(cust), C=R.C, bal=o?+o.balance||0:0, tot=bal+R.S.v+R.O.v, npN=R.S.np+R.O.np;
+  head+='<span class="sub">· 매출 반영 끝 <b style="font-size:11.5px;color:#334155">'+X(C.d)+'</b>'+(C.cm?' (실적확정 '+C.cm+'월 · 매출자료 ~'+X(C.last)+')':'')+'</span><button type="button" class="rl" data-smo-rl="1" title="출고매칭 서버에서 새 자료 받기">↻ 새로 받기</button></div>';
+  var k=function(cls,f,t,v,e){ return '<div class="k '+cls+(f&&FILT===f?' on':'')+'"'+(f?' data-smo-f="'+f+'"':'')+'><span>'+t+'</span><b>'+v+'</b><em>'+e+'</em></div>'; };
+  var ks='<div class="ks">'+k('cur','', '현재 미수', W(bal)+'원','매출 반영분')
+    +k('sh','sh','+ 매출 미반영 출고',W(R.S.v)+'원',R.S.n+'줄 · '+X(C.d.slice(5))+' 뒤 출고'+(R.S.np?' · 단가 없음 '+R.S.np:''))
+    +k('or','or','+ 출고 전 주문 잔량',W(R.O.v)+'원',R.O.n+'줄 · 출고 뺀 남은 수량'+(R.O.np?' · 단가 없음 '+R.O.np:''))
+    +k('tt','all','= 예상 미수',W(tot)+'원','현재 미수 + 미반영 출고 + 주문 잔량')
+    +k('np','np','단가 미입력',npN+'줄','금액에 안 들어감 · 출고 '+R.S.np+' · 주문 '+R.O.np)+'</div>';
+  var rows=[]; R.ships.forEach(function(s){ rows.push({t:'sh',d:s.d,o:s.o,p:s.p,n:s.n,s:s.s,q:num(s.q)||0,up:num(s.up),v:amt(s),np:noPrice(s),dd:''}); });
+  R.ords.forEach(function(x){ var r=x.o; rows.push({t:'or',d:r.od,o:r.o,p:r.p,n:r.n,s:r.s,q:x.rem,oq:num(r.q)||0,up:num(r.up),v:x.v,np:x.np,dd:r.dd||''}); });
+  rows=rows.filter(function(r){ return FILT==='all'||(FILT==='np'?r.np:r.t===FILT); }).sort(function(a,b){ return (b.np?1:0)-(a.np?1:0)||String(b.d||'').localeCompare(String(a.d||'')); });
+  var tb='<div class="tw"><table><thead><tr><th class="c">구분</th><th class="l">일자</th><th class="l">주문번호</th><th class="l">품번</th><th class="l">품명</th><th class="l">규격</th><th>수량</th><th>단가</th><th>금액</th><th class="l">납기요청</th></tr></thead><tbody>'
+    +(rows.length?rows.slice(0,500).map(function(r){ return '<tr class="'+(r.np?'np':'')+'"><td class="c"><span class="tg '+r.t+'">'+(r.t==='sh'?'미반영 출고':'주문 잔량')+'</span></td><td class="l">'+X(r.d||'-')+'</td><td class="l">'+X(r.o||'-')+'</td><td class="l">'+X(r.p||'')+'</td><td class="l nm" title="'+X(r.n)+'">'+X(r.n||'')+'</td><td class="l nm" title="'+X(r.s)+'">'+X(r.s||'')+'</td><td>'+W(r.q)+(r.t==='or'&&r.oq&&r.oq!==r.q?'<span style="color:#94a3b8"> /'+W(r.oq)+'</span>':'')+'</td><td>'+(r.np?'<span class="np-t">단가 미입력</span>':W(r.up))+'</td><td>'+(r.np?'-':W(r.v))+'</td><td class="l">'+X(r.dd||'')+'</td></tr>'; }).join('')+(rows.length>500?'<tr><td colspan="10" class="c" style="color:#94a3b8">… 외 '+(rows.length-500)+'줄</td></tr>':'')
+      :'<tr><td colspan="10" class="c" style="color:#94a3b8;padding:14px">해당 줄 없음</td></tr>')+'</tbody></table></div>';
+  var nt='<div class="nt">· 매출 미반영 출고 = 매출 반영 끝 날짜 뒤 출고(매출자료에 아직 없음) · 주문 잔량 = 주문 수량 − 연결된 출고 수량(출고매칭 «잔량 정리»·제외품목 뺌), 잔량 수량 «남음 /주문»<br>· 금액 = 공급가(없으면 수량×단가) · 단가·공급가 모두 없는 줄은 «단가 미입력»으로 금액에 안 들어감 · 카드 누르면 그 줄만</div>';
+  return '<div class="ar-card smoV2242" data-smo-c="'+X(cust)+'" data-smo-v="'+VER+'|'+FILT+'">'+head+ks+tb+nt+'</div>';
+}
+var busy=false;
+function paint(force){
+  if(busy)return; var r=document.getElementById('result'); if(!r)return;
+  var on=false; try{ on=state.act==='ar'&&state.ar.tab==='detail'&&!!curCust()&&!/[?&]emb=1/.test(location.search); }catch(_e){}   /* 홈 숨은 화면(emb)은 안 받음 */
+  var old=r.querySelector('.smoV2242'); if(!on){ if(old)old.remove(); return; }
+  var anchor=r.querySelector('.ar-search-top-v1199 .ar-kpis')||r.querySelector('.ar-kpis'); if(!anchor)return;
+  var cust=curCust(), sig=SM?VER+'|'+FILT:'-1';
+  if(!force&&old&&old.getAttribute('data-smo-c')===cust&&old.getAttribute('data-smo-v')===sig&&old.previousElementSibling===anchor)return;
+  busy=true; try{ var t=document.createElement('div'); t.innerHTML=html(cust); var el=t.firstElementChild; if(old)old.remove(); anchor.insertAdjacentElement('afterend',el); }catch(e){ try{ console.warn('[smo]',e); }catch(_c){} } finally{ busy=false; }
+  if(!SM&&!LOADING&&!ERR)load();
+}
+document.addEventListener('click',function(e){ var t=e.target, b; if(!t||!t.closest||!t.closest('.smoV2242'))return;
+  if((b=t.closest('[data-smo-rl]'))){ ERR=''; load(); try{ var m=document.querySelector('.smoV2242 .msg'); if(m)m.textContent='출고매칭 자료 받는 중…'; }catch(_e){} return; }
+  if((b=t.closest('[data-smo-f]'))){ var f=b.getAttribute('data-smo-f'); FILT=(FILT===f&&f!=='all')?'all':f; paint(true); } });
+var raf=0; function sched(){ if(busy||raf)return; raf=requestAnimationFrame(function(){ raf=0; paint(false); }); }
+function watch(){ var r=document.getElementById('result'); if(!r){ setTimeout(watch,500); return; } new MutationObserver(sched).observe(r,{childList:true,subtree:true}); sched(); }
+watch();
+window.smoReloadVSMO=function(){ ERR=''; return load(); };
+})();
+</script>
 <style id="v1742-ar-menu-css">
 /* v1742 : 미수 전용 화면 — 🗓️ 달력보기 버튼(미수관리 바로 오른쪽) */
 #arCalBtnV1742{background:#f1f5f9;color:#1e3a5f;border-color:#e2e8f0}
