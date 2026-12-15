@@ -1,3 +1,4 @@
+/* wfp-v14 (12-15 사용자 «앞으로 아웃룩을 통해 불러오기»: 탬퍼몽키 tm-3.0 이면 팩스 파일을 아웃룩 Fax 메일함(fax@dbang.co.kr) HUB 팩스 메일 PDF로 받음 · 보낸 번호+시각(20분 안)으로 맞춤 · 아웃룩 못 찾으면 U+웹팩스로 받음 · 아웃룩 로그인 필요하면 아웃룩 창 열어 줌) */
 /* wfp-v13 (12-13 사용자 캡처: 불러오기 창에 <span class="go"> 글자가 그대로 보임 → 태그 빼고 «⚡ 바로 받기» 버튼, 막대 0.4초마다 새로 그리던 것 바뀐 때만) */
 /* wfp-v12 (12-13 사용자 «불러오기가 완벽하게 안 됨»: 원인 = U+웹팩스 로그인 풀림. 탬퍼몽키 tm-2.0 과 같이 — 로그인 풀리면 로그인 창 열고 «로그인 기다리는 중», 로그인하면 받던 팩스 저절로 이어 받음 · 바로 받은 팩스는 서버 ~q_ 요청을 «done» 으로 바꿔 다른 PC 에 «요청 멈춤» 안 남김 · PDF 응답도 받음) */
 /* wfp-v11 (od-v81: 다른 PC가 요청한 팩스도 칩에 같이 표시 — 전엔 요청한 PC에만 보였음) */
@@ -105,7 +106,7 @@
     MUTE = true;
     try {
       css();
-      if (TM) dd.querySelectorAll('a[data-olget]').forEach(function (a) { if (a.dataset.tmL) return; a.dataset.tmL = 1; a.textContent = 'U+웹팩스에서 받기 ⚡'; a.title = '안 올린 팩스를 이 브라우저가 U+웹팩스에서 바로 받아 주문서 함에 올림 (탬퍼몽키)'; var s = a.nextElementSibling; if (s && s.tagName === 'SPAN') s.textContent = '· 안 올린 팩스를 U+웹팩스에서 바로 받아 이 PC 주문서 함에 올림'; }); /* wfp-v9 */
+      if (TM) dd.querySelectorAll('a[data-olget]').forEach(function (a) { if (a.dataset.tmL) return; a.dataset.tmL = 1; var O3 = tm3(); a.textContent = O3 ? '아웃룩에서 받기 ⚡' : 'U+웹팩스에서 받기 ⚡'; a.title = O3 ? '안 올린 팩스를 이 브라우저가 아웃룩 Fax 메일함(fax@dbang.co.kr) PDF로 바로 받아 주문서 함에 올림 (탬퍼몽키)' : '안 올린 팩스를 이 브라우저가 U+웹팩스에서 바로 받아 주문서 함에 올림 (탬퍼몽키)'; var s = a.nextElementSibling; if (s && s.tagName === 'SPAN') s.textContent = O3 ? '· 안 올린 팩스를 아웃룩 Fax 메일함에서 바로 받아 이 PC 주문서 함에 올림' : '· 안 올린 팩스를 U+웹팩스에서 바로 받아 이 PC 주문서 함에 올림'; }); /* wfp-v9 */
       dd.querySelectorAll('.wfpB,.wfpL').forEach(function (e) { e.remove(); });
       dd.querySelectorAll('label.r input[data-ds]').forEach(function (c) {
         var day = c.dataset.ds; if (!/^\d{4}-\d\d-\d\d$/.test(day)) return;
@@ -128,6 +129,8 @@
   var TM = (document.documentElement && document.documentElement.dataset.wfpTm) || '', TMW = {}, TMN = 0;
   var TM_URL = 'https://useran-coder.github.io/sales/webfax-tm.user.js';
   var WFL = null, PEND = null; /* wfp-v12: WFL 웹팩스 로그인 상태(탬퍼몽키 tm-2.0 이 알려 줌) · PEND 로그인 기다리는 불러오기 {day, items} */
+  function tm3() { var m = /tm-(\d+)/.exec(TM || ''); return m && +m[1] >= 3; }
+  var OLOPEN = 0;
   function tm2() { var m = /tm-(\d+)/.exec(TM || ''); return m && +m[1] >= 2; }
   window.addEventListener('message', function (ev) {
     var d = ev.data; if (ev.origin !== location.origin || !d || !d.wfpTmRes) return;
@@ -149,7 +152,7 @@
   function tm(req, ms) {
     return new Promise(function (res, rej) {
       var rid = 'r' + (++TMN) + '_' + Date.now(), to = setTimeout(function () { delete TMW[rid]; rej(new Error('탬퍼몽키 응답 없음')); }, ms || 70000);
-      TMW[rid] = function (d) { clearTimeout(to); if (d.ok) res(d); else { var e = new Error(d.error || '실패'); e.login = !!d.login; rej(e); } };
+      TMW[rid] = function (d) { clearTimeout(to); if (d.ok) res(d); else { var e = new Error(d.error || '실패'); e.login = !!d.login; e.ol = !!d.ol; rej(e); } };
       window.postMessage(Object.assign({ rid: rid }, req), location.origin);
     });
   }
@@ -181,8 +184,10 @@
     PEND = null;
     for (i = 0; i < items.length; i++) {
       var f = items[i], who = (f.from && f.from !== '-' ? f.from : (f.num || '미상')).replace(/[\\/:*?"<>|]/g, '').trim();
-      MSG[day] = '웹팩스에서 받는 중 ' + (i + 1) + '/' + items.length + '…'; inject();
-      try { var d = await tm({ wfpTmReq: 'file', id: f.id }); var pdf = /pdf/i.test(d.type || ''); files.push(new File([d.buf], f.key + '_' + who + (pdf ? '.pdf' : '.tif'), { type: d.type || 'image/tiff' })); got.push(f); }
+      MSG[day] = (tm3() ? '아웃룩에서' : '웹팩스에서') + ' 받는 중 ' + (i + 1) + '/' + items.length + '…'; inject();
+      try { var d = null; /* wfp-v14: 아웃룩 먼저 */
+        if (tm3()) { try { d = await tm({ wfpTmReq: 'olfile', day: day, t: f.t || '', num: f.num || '' }, 90000); } catch (eo) { d = null; if (eo.ol && Date.now() - OLOPEN > 600000) { OLOPEN = Date.now(); window.open('https://outlook.cloud.microsoft/mail/', '_blank'); } } }
+        if (!d) d = await tm({ wfpTmReq: 'file', id: f.id }); var pdf = /pdf/i.test(d.type || ''); files.push(new File([d.buf], f.key + '_' + who + (pdf ? '.pdf' : '.tif'), { type: d.type || 'image/tiff' })); got.push(f); }
       catch (e) { if (e.login) { login = true; rest = items.slice(i); break; } bad.push(String(f.t || '').slice(0, 5) + ' ' + who); }
     }
     if (login) { /* wfp-v12: 로그인 창 열고 기다렸다가(tm-2.0 'login' 알림) 남은 것 이어 받기 */
@@ -410,6 +415,6 @@
   }, 60000);
   window.wfpProg = prog; window.wfpTrack = track;
   window.wfpTm = function () { return TM; };
-  window.WFP_VER = 'wfp-v12';
+  window.WFP_VER = 'wfp-v14';
   window.wfpLogin = function () { openLogin(); };
 })();

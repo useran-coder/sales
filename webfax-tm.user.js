@@ -1,22 +1,30 @@
 // ==UserScript==
 // @name         주문서 매칭 · U+웹팩스 바로 불러오기
 // @namespace    https://useran-coder.github.io/sales/
-// @version      2.0
+// @version      3.0
 // @description  주문서 매칭(order.html)에서 «불러오기»를 누르면 이 브라우저의 U+웹팩스 로그인으로 팩스를 바로 받아 주문서 함에 올림 · 로그인 유지 · 로그인 풀리면 로그인 창 열고 로그인하면 저절로 이어 받음
 // @author       동방파스텍
 // @match        https://useran-coder.github.io/sales/order.html*
 // @match        https://webfax.uplus.co.kr/*
+// @match        https://outlook.cloud.microsoft/*
+// @match        https://outlook.office.com/*
+// @match        https://outlook.office365.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_addValueChangeListener
 // @grant        GM_openInTab
 // @connect      webfax.uplus.co.kr
+// @connect      outlook.office.com
 // @run-at       document-start
 // @noframes
 // @updateURL    https://useran-coder.github.io/sales/webfax-tm.user.js
 // @downloadURL  https://useran-coder.github.io/sales/webfax-tm.user.js
 // ==/UserScript==
+/* tm-3.0 (12-15 사용자 «앞으로 아웃룩을 통해 불러오기»)
+   - 아웃룩 웹(outlook.cloud.microsoft)이 열려 있으면 1분마다 그 로그인의 메일 읽기 토큰을 탬퍼몽키 저장소에 둠 (아웃룩 탭에서만 읽음, 메일은 안 바꿈)
+   - 주문서 매칭의 'olfile' 요청: fax@dbang.co.kr 받은편지함에서 그날 HUB 팩스 메일을 찾아 첨부 PDF 이름(보낸번호_…_YYYYMMDD-HHMMSS)이 팩스 번호·시각(20분 안)과 맞는 것을 돌려줌
+   - 토큰 없거나 만료면 ol:true → 주문서 매칭이 아웃룩 창 열고 이번엔 U+웹팩스로 받음 */
 /* tm-2.0 (12-13 사용자 «불러오기가 완벽하게 안 됨» · 다른 PC 크롬)
    원인: U+웹팩스 로그인(세션)이 시간이 지나면 풀려서 list/file 이 «로그인 필요»로 멈췄음.
    - 주문서 매칭이 열려 있는 동안 4분마다 웹팩스에 살짝 접속해 로그인 유지 (keepalive)
@@ -25,8 +33,27 @@
    - 크롬(MV3)·엣지·Aside 공통: ev.source 대신 origin 비교 (샌드박스 window 프록시) · @noframes */
 (function () {
   'use strict';
-  var VER = 'tm-2.0', BASE = 'https://webfax.uplus.co.kr';
+  var VER = 'tm-3.0', BASE = 'https://webfax.uplus.co.kr', OLB = 'https://outlook.office.com/api/v2.0/users/fax@dbang.co.kr', K_OL = 'wfpOlTok';
   var K_LOGIN = 'wfpLoginAt', K_WANT = 'wfpWantLogin';
+
+  /* ───────── 아웃룩 쪽: 메일 읽기 토큰 넘겨 주기 (tm-3.0) ───────── */
+  if (/^outlook\./.test(location.hostname)) {
+    var olGrab = function () {
+      try {
+        var best = null;
+        [localStorage, sessionStorage].forEach(function (st) {
+          for (var i = 0; i < st.length; i++) {
+            var k = st.key(i); if (!/accesstoken/i.test(k) || !/outlook\.office/i.test(k) || !/mail\.read/i.test(k)) continue;
+            var v = null; try { v = JSON.parse(st.getItem(k)); } catch (e) {} if (!v || !v.secret) continue;
+            var exp = (+(v.expiresOn || v.expires_on || 0)) * 1000; if (!best || exp > best.exp) best = { tok: v.secret, exp: exp };
+          }
+        });
+        if (best && best.exp > Date.now() + 60000) GM_setValue(K_OL, best);
+      } catch (e) {}
+    };
+    setTimeout(olGrab, 3000); setInterval(olGrab, 60000);
+    return;
+  }
 
   /* ───────── 웹팩스 쪽: 로그인 됐는지 알려 주기 ───────── */
   if (location.hostname === 'webfax.uplus.co.kr') {
@@ -111,6 +138,50 @@
   setInterval(function () { status().catch(function () {}); }, 4 * 60000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') status().catch(function () {}); });
 
+  /* tm-3.0 아웃룩 Fax 메일함 */
+  function olTok() { var o = null; try { o = GM_getValue(K_OL, null); } catch (e) {} return o && o.tok && o.exp > Date.now() + 30000 ? o.tok : null; }
+  function olErr(m) { return Object.assign(new Error(m), { ol: 1 }); }
+  async function olGetJ(url, tok) {
+    var r = await gx({ method: 'GET', url: url, headers: { Authorization: 'Bearer ' + tok, Accept: 'application/json' } });
+    if (r.status === 401 || r.status === 403) throw olErr('아웃룩 로그인 필요 (아웃룩 웹을 열어 두세요)');
+    if (r.status !== 200) throw new Error('아웃룩 응답 ' + r.status);
+    return JSON.parse(text(r));
+  }
+  var OLC = {}, OLA = {};
+  async function olMsgs(day, tok) {
+    var c = OLC[day]; if (c && Date.now() - c.at < 60000) return c.v;
+    var d0 = new Date(day + 'T00:00:00'), d1 = new Date(d0.getTime() + 86400000);
+    var u = OLB + '/mailfolders/inbox/messages?$top=200&$select=Subject,ReceivedDateTime,HasAttachments&$orderby=ReceivedDateTime desc&$filter=' + encodeURIComponent('ReceivedDateTime ge ' + d0.toISOString() + ' and ReceivedDateTime lt ' + d1.toISOString());
+    var j = await olGetJ(u, tok), v = (j.value || []).filter(function (m) { return m.HasAttachments; });
+    OLC[day] = { at: Date.now(), v: v }; return v;
+  }
+  async function olAtts(id, tok) {
+    if (OLA[id]) return OLA[id];
+    var j = await olGetJ(OLB + '/messages/' + id + '/attachments?$select=Name,IsInline,ContentType', tok);
+    return (OLA[id] = j.value || []);
+  }
+  async function olFile(q) {
+    var tok = olTok(); if (!tok) throw olErr('아웃룩 로그인 필요 (아웃룩 웹을 열어 두세요)');
+    var day = q.day, hm = /^(\d\d):(\d\d)(?::(\d\d))?/.exec(q.t || ''); if (!hm) throw new Error('팩스 시각 모름');
+    var want = new Date(day + 'T' + hm[1] + ':' + hm[2] + ':' + (hm[3] || '00')).getTime(), num = String(q.num || '').replace(/\D/g, '');
+    var ms = (await olMsgs(day, tok)).filter(function (m) { var t = Date.parse(m.ReceivedDateTime); return t >= want - 120000 && t <= want + 7200000; });
+    var best = null;
+    for (var i = 0; i < ms.length; i++) {
+      var as = await olAtts(ms[i].Id, tok);
+      as.forEach(function (a) {
+        var m = /__(\d*)_.*_(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)\.pdf$/i.exec(a.Name || ''); if (!m || a.IsInline) return;
+        var t = new Date(m[2] + '-' + m[3] + '-' + m[4] + 'T' + m[5] + ':' + m[6] + ':' + m[7]).getTime(), df = Math.abs(t - want);
+        var okNum = num ? m[1] === num : true; if (!okNum || df > (num ? 20 : 3) * 60000) return;
+        if (!best || df < best.df) best = { df: df, mid: ms[i].Id, aid: a.Id, name: a.Name };
+      });
+    }
+    if (!best) throw new Error('아웃룩 메일 못 찾음');
+    var j = await olGetJ(OLB + '/messages/' + best.mid + '/attachments/' + best.aid, tok);
+    var bin = atob(j.ContentBytes || ''), u8 = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+    if (!isPdf(u8.buffer)) throw new Error('아웃룩 첨부가 PDF 아님');
+    return { buf: u8.buffer, type: 'application/pdf', name: best.name };
+  }
+
   window.addEventListener('message', async function (ev) {
     if (ev.origin !== location.origin || !ev.data || !ev.data.wfpTmReq) return; /* 탬퍼몽키 샌드박스에선 window가 프록시라 ev.source 비교 불가 */
     var q = ev.data, rid = q.rid;
@@ -124,6 +195,10 @@
         if (!/downloadImageBtn-\d+/.test(html) && loggedOut(r)) { setLogin(false); return reply({ rid: rid, ok: false, login: true, error: '웹팩스 로그인 필요' }); }
         setLogin(true);
         return reply({ rid: rid, ok: true, html: html });
+      }
+      if (q.wfpTmReq === 'olfile') {
+        try { var of = await olFile(q); return reply({ rid: rid, ok: true, buf: of.buf, type: of.type, name: of.name, src: 'ol' }); }
+        catch (e) { return reply({ rid: rid, ok: false, ol: !!e.ol, error: String(e && e.message || e) }); }
       }
       if (q.wfpTmReq === 'file') {
         var f = await gx({ method: 'POST', url: BASE + '/fax/received/images', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: 'recvFaxIds=' + encodeURIComponent(q.id), responseType: 'arraybuffer' });
