@@ -1,3 +1,4 @@
+/* wfp-v15 (12-15 사용자 «인식률을 아주 좋게»: 아웃룩으로 받은 팩스는 HUB 메일 본문의 판독 결과(거래처·납기·품목 «품명 · 규격 × 수량 단위»)를 그 쪽 품목으로 넣고 매칭 · 이 PC 글자 읽기 결과 대신 씀 · HUB 가 품목 못 찾은 쪽은 이 PC 읽기 그대로) */
 /* wfp-v14 (12-15 사용자 «앞으로 아웃룩을 통해 불러오기»: 탬퍼몽키 tm-3.0 이면 팩스 파일을 아웃룩 Fax 메일함(fax@dbang.co.kr) HUB 팩스 메일 PDF로 받음 · 보낸 번호+시각(20분 안)으로 맞춤 · 아웃룩 못 찾으면 U+웹팩스로 받음 · 아웃룩 로그인 필요하면 아웃룩 창 열어 줌) */
 /* wfp-v13 (12-13 사용자 캡처: 불러오기 창에 <span class="go"> 글자가 그대로 보임 → 태그 빼고 «⚡ 바로 받기» 버튼, 막대 0.4초마다 새로 그리던 것 바뀐 때만) */
 /* wfp-v12 (12-13 사용자 «불러오기가 완벽하게 안 됨»: 원인 = U+웹팩스 로그인 풀림. 탬퍼몽키 tm-2.0 과 같이 — 로그인 풀리면 로그인 창 열고 «로그인 기다리는 중», 로그인하면 받던 팩스 저절로 이어 받음 · 바로 받은 팩스는 서버 ~q_ 요청을 «done» 으로 바꿔 다른 PC 에 «요청 멈춤» 안 남김 · PDF 응답도 받음) */
@@ -180,14 +181,14 @@
     } catch (e) { if (e.login) { WFL = false; MSG[day] = '웹팩스 로그인 풀림 → 아래 «🔑 웹팩스 로그인» 누르고 로그인하면 목록 새로'; LREF[day] = 0; inject(); } }
   }
   async function direct(day, items) {
-    var files = [], bad = [], login = false, got = [], i, rest = [];
+    var files = [], bad = [], login = false, got = [], i, rest = [], hubs = [];
     PEND = null;
     for (i = 0; i < items.length; i++) {
       var f = items[i], who = (f.from && f.from !== '-' ? f.from : (f.num || '미상')).replace(/[\\/:*?"<>|]/g, '').trim();
       MSG[day] = (tm3() ? '아웃룩에서' : '웹팩스에서') + ' 받는 중 ' + (i + 1) + '/' + items.length + '…'; inject();
       try { var d = null; /* wfp-v14: 아웃룩 먼저 */
         if (tm3()) { try { d = await tm({ wfpTmReq: 'olfile', day: day, t: f.t || '', num: f.num || '' }, 90000); } catch (eo) { d = null; if (eo.ol && Date.now() - OLOPEN > 600000) { OLOPEN = Date.now(); window.open('https://outlook.cloud.microsoft/mail/', '_blank'); } } }
-        if (!d) d = await tm({ wfpTmReq: 'file', id: f.id }); var pdf = /pdf/i.test(d.type || ''); files.push(new File([d.buf], f.key + '_' + who + (pdf ? '.pdf' : '.tif'), { type: d.type || 'image/tiff' })); got.push(f); }
+        if (!d) d = await tm({ wfpTmReq: 'file', id: f.id }); var pdf = /pdf/i.test(d.type || ''), fnm = f.key + '_' + who + (pdf ? '.pdf' : '.tif'); files.push(new File([d.buf], fnm, { type: d.type || 'image/tiff' })); if (d.hub) hubs.push({ name: fnm, body: d.hub }); got.push(f); }
       catch (e) { if (e.login) { login = true; rest = items.slice(i); break; } bad.push(String(f.t || '').slice(0, 5) + ' ' + who); }
     }
     if (login) { /* wfp-v12: 로그인 창 열고 기다렸다가(tm-2.0 'login' 알림) 남은 것 이어 받기 */
@@ -203,12 +204,54 @@
       var n0 = (window.PAGES || []).length;
       try { await window.openFiles(files); } catch (e) { MSG[day] = '주문서 함에 올리기 실패: ' + (e.message || e); inject(); return; }
       (window.PAGES || []).slice(n0).forEach(function (P) { P.fax = 1; });
+      if (hubs.length) hubApplyLater(hubs);
     }
     PICK[day] = {};
     MSG[day] = '✓ ' + files.length + '건 바로 불러옴' + (bad.length ? ' · 실패 ' + bad.length + '건: ' + bad.join(', ') : '') + (login ? ' · 나머지 ' + rest.length + '건은 웹팩스 로그인하면 저절로' : '');
     if (typeof window.toast === 'function') window.toast('📠 팩스 ' + files.length + '건 바로 불러옴');
     inject();
   }
+  /* wfp-v15: HUB 판독 결과 넣기 */
+  function hubParse(body) {
+    var secs = [];
+    String(body || '').split('HUB에서 보기')[0].split(/\n(?=\d+\. )/).forEach(function (s) {
+      var m = /^(\d+)\. ([\d,]+)쪽/.exec(s); if (!m) return;
+      var pgs = m[2].split(',').map(Number), cu = /거래처: (.+?)(?: \(HUB 거래처: (.+?)\))?\r?\n/.exec(s), due = /납기 (\d{4}-\d\d-\d\d)/.exec(s), items = [], re = /^\s*- (.+?) × ([\d,.]+) ?(.*)$/gm, x;
+      while ((x = re.exec(s))) { var ps = x[1].split(' · '); items.push({ name: ps[0].trim(), spec: ps.slice(1).join(' ').trim(), qty: x[2], unit: x[3].trim() }); }
+      secs.push({ pgs: pgs, cust: cu && cu[1], hcust: cu && cu[2], due: due && due[1], items: items });
+    });
+    return secs;
+  }
+  function hubApply(h) {
+    var P0 = window.PAGES || [], idx = {}, n = 0;
+    P0.forEach(function (P, i) { var nm = (P.file && P.file.name) || P.name || ''; if (nm === h.name || (P.name || '').indexOf(h.name) === 0) { var m = / (\d+)쪽$/.exec(P.name || ''); idx[m ? +m[1] : 1] = i; } });
+    var UM = { '박스': 'BOX', 'BOX': 'BOX', 'EA': 'EA', 'SET': 'SET', '조': '조', '개': 'EA' };
+    hubParse(h.body).forEach(function (s) {
+      var i = idx[s.pgs[0]]; if (i == null) return; var P = P0[i];
+      if (!P.cust && typeof findCust === 'function') { [s.hcust, s.cust].some(function (c) { if (!c || /미상|미확인/.test(c)) return false; INFO.cust = ''; findCust(c); if (INFO.cust) { P.cust = INFO.cust; P.custBy = 'hub'; return true; } return false; }); }
+      if (s.due && !P.due) P.due = s.due;
+      if (!s.items.length) return;
+      var rows = s.items.map(function (x) { var uk = UM[x.unit.toUpperCase()] || UM[x.unit] || (/^(통|롤|M|KG|BOX|PCS|매|본|장)$/i.test(x.unit) ? x.unit.toUpperCase() : ''), u = uk || 'EA'; var r = { page: i, name: x.name, spec: x.spec, unit: u, qty: parseQty(x.qty), note: uk ? '' : x.unit, alt: '', raw: 'HUB 판독: ' + x.name + ' ' + x.spec + ' × ' + x.qty + ' ' + x.unit, touched: true, cands: [], sel: null, qe: 1 }; matchRow(r); return r; });
+      var cover = s.pgs.map(function (p) { return idx[p]; }).filter(function (v) { return v != null; });
+      ROWS = ROWS.filter(function (r) { return cover.indexOf(r.page) < 0; }); rows.forEach(function (r) { ROWS.push(r); });
+      P.qeText = s.items.map(function (x) { return [x.name, x.spec].filter(Boolean).join(' ') + ' ' + x.qty + (x.unit || ''); }).join('\n'); P.qeMode = 'text'; P.hand = 1; P.at = Date.now(); n++;
+    });
+    return n;
+  }
+  function hubApplyLater(hubs) {
+    var t0 = Date.now(), left = hubs.slice();
+    (function tick() {
+      var P0 = window.PAGES || [], n = 0;
+      left = left.filter(function (h) {
+        var ps = P0.filter(function (P) { var nm = (P.file && P.file.name) || P.name || ''; return nm === h.name || (P.name || '').indexOf(h.name) === 0; });
+        if (!ps.length || ps.some(function (P) { return !P.fin; })) return Date.now() - t0 < 600000;
+        try { n += hubApply(h); } catch (e) { console.warn('HUB 판독 넣기', e); } return false;
+      });
+      if (n) { try { render(); drawBoxes(); drawPgBtns(); } catch (e) {} try { window.odSaveNow && window.odSaveNow(); window.odSync && window.odSync(); } catch (e) {} if (typeof window.toast === 'function') window.toast('📠 HUB 판독 품목 ' + n + '장 넣음'); }
+      if (left.length) setTimeout(tick, 3000);
+    })();
+  }
+  window.wfpHubApply = hubApply;
   function qDone(day, list) { /* wfp-v12: 서버에 남은 ~q_ 요청(Aside·다른 PC)이 있으면 «done» 으로 → 다른 PC 에 «요청 멈춤» 안 남음 */
     if (!S) return; var pg = {}, n = 0, now = Date.now();
     list.forEach(function (f) { var u = '~q_' + f.id, o = S[u] && S[u].m; if (!o || o.st === 'done') return;
@@ -415,6 +458,6 @@
   }, 60000);
   window.wfpProg = prog; window.wfpTrack = track;
   window.wfpTm = function () { return TM; };
-  window.WFP_VER = 'wfp-v14';
+  window.WFP_VER = 'wfp-v15';
   window.wfpLogin = function () { openLogin(); };
 })();

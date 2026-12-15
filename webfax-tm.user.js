@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         주문서 매칭 · U+웹팩스 바로 불러오기
 // @namespace    https://useran-coder.github.io/sales/
-// @version      3.0
+// @version      3.1
 // @description  주문서 매칭(order.html)에서 «불러오기»를 누르면 이 브라우저의 U+웹팩스 로그인으로 팩스를 바로 받아 주문서 함에 올림 · 로그인 유지 · 로그인 풀리면 로그인 창 열고 로그인하면 저절로 이어 받음
 // @author       동방파스텍
 // @match        https://useran-coder.github.io/sales/order.html*
@@ -21,6 +21,7 @@
 // @updateURL    https://useran-coder.github.io/sales/webfax-tm.user.js
 // @downloadURL  https://useran-coder.github.io/sales/webfax-tm.user.js
 // ==/UserScript==
+/* tm-3.1 (12-15 «인식률»): olfile 이 HUB 메일 본문(판독 결과 글)도 같이 돌려줌 */
 /* tm-3.0 (12-15 사용자 «앞으로 아웃룩을 통해 불러오기»)
    - 아웃룩 웹(outlook.cloud.microsoft)이 열려 있으면 1분마다 그 로그인의 메일 읽기 토큰을 탬퍼몽키 저장소에 둠 (아웃룩 탭에서만 읽음, 메일은 안 바꿈)
    - 주문서 매칭의 'olfile' 요청: fax@dbang.co.kr 받은편지함에서 그날 HUB 팩스 메일을 찾아 첨부 PDF 이름(보낸번호_…_YYYYMMDD-HHMMSS)이 팩스 번호·시각(20분 안)과 맞는 것을 돌려줌
@@ -33,7 +34,7 @@
    - 크롬(MV3)·엣지·Aside 공통: ev.source 대신 origin 비교 (샌드박스 window 프록시) · @noframes */
 (function () {
   'use strict';
-  var VER = 'tm-3.0', BASE = 'https://webfax.uplus.co.kr', OLB = 'https://outlook.office.com/api/v2.0/users/fax@dbang.co.kr', K_OL = 'wfpOlTok';
+  var VER = 'tm-3.1', BASE = 'https://webfax.uplus.co.kr', OLB = 'https://outlook.office.com/api/v2.0/users/fax@dbang.co.kr', K_OL = 'wfpOlTok';
   var K_LOGIN = 'wfpLoginAt', K_WANT = 'wfpWantLogin';
 
   /* ───────── 아웃룩 쪽: 메일 읽기 토큰 넘겨 주기 (tm-3.0) ───────── */
@@ -179,7 +180,8 @@
     var j = await olGetJ(OLB + '/messages/' + best.mid + '/attachments/' + best.aid, tok);
     var bin = atob(j.ContentBytes || ''), u8 = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
     if (!isPdf(u8.buffer)) throw new Error('아웃룩 첨부가 PDF 아님');
-    return { buf: u8.buffer, type: 'application/pdf', name: best.name };
+    var hub = ''; try { var rb = await gx({ method: 'GET', url: OLB + '/messages/' + best.mid + '?$select=Body', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/json', Prefer: 'outlook.body-content-type="text"' } }); if (rb.status === 200) hub = (JSON.parse(text(rb)).Body || {}).Content || ''; } catch (e) {}
+    return { buf: u8.buffer, type: 'application/pdf', name: best.name, hub: hub };
   }
 
   window.addEventListener('message', async function (ev) {
@@ -197,7 +199,7 @@
         return reply({ rid: rid, ok: true, html: html });
       }
       if (q.wfpTmReq === 'olfile') {
-        try { var of = await olFile(q); return reply({ rid: rid, ok: true, buf: of.buf, type: of.type, name: of.name, src: 'ol' }); }
+        try { var of = await olFile(q); return reply({ rid: rid, ok: true, buf: of.buf, type: of.type, name: of.name, src: 'ol', hub: of.hub }); }
         catch (e) { return reply({ rid: rid, ok: false, ol: !!e.ol, error: String(e && e.message || e) }); }
       }
       if (q.wfpTmReq === 'file') {
