@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2258';
+<script>window.APP_BUILD='v2259';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -22443,6 +22443,74 @@ window.arDetailHtmlV1231=function(cust){
       return svg+billRows+sum;
     }catch(_e){ try{ console.warn('v1719',_e); }catch(_c){} return svg; }
   };
+/* v2259-ar-plan */
+/* v2259 : 업체별 상세 — 수금계획(입금약속) 을 월별 추이 그래프·월별 매출·수금 표에 표시
+   자료 = 수금계획(arPlanItemsV1781 : 업체·회수예정일·수금예정액·진행상태, 같은 날은 최근 주차) */
+(function(){
+  if(typeof arMonthlySvg!=='function'||typeof arDetail!=='function')return;
+  function W(v){ return Math.round(+v||0).toLocaleString('ko-KR'); }
+  function M(v){ try{ return arChartMoney(v); }catch(_e){ return W(v); } }
+  function X(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function md(s){ return (+s.slice(5,7))+'/'+(+s.slice(8,10)); }
+  var DOW=['일','월','화','수','목','금','토'];
+  function dw(s){ var d=new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)); return DOW[d.getDay()]; }
+  function plans(){ try{ if(state.ar.tab!=='detail')return []; var c=state.ar.selectedCust||''; if(!c||!window.arPlanItemsV1781)return [];
+      return window.arPlanItemsV1781(c).filter(function(it){ return it&&/^\d{4}-\d{2}-\d{2}$/.test(String(it.d||''))&&+it.a>0; }).sort(function(a,b){ return a.d<b.d?-1:1; }); }catch(_e){ return []; } }
+  function sub(it){ return [it.st,it.pay,it.how&&it.ctc?it.how+' '+it.ctc:(it.how||it.ctc)].filter(Boolean).join(' · '); }
+  /* ① 그래프 */
+  var baseS=arMonthlySvg;
+  arMonthlySvg=function(model,showValues){
+    var out=baseS.apply(this,arguments);
+    try{
+      var P=plans(); if(!P.length)return out;
+      var y=+model.year, hm=/viewBox="0 0 (\d+) (\d+)"/.exec(out); if(!hm)return out;
+      var Wd=+hm[1],H=+hm[2],L=52,R=8,T=showValues?44:20,B=42,pw=Wd-L-R,ph=H-T-B,a=model.months||[];
+      var max=Math.max(1,(model.__mxV1719||0),...a.map(function(m){ return Math.max(m.sales,m.receipts,m.balance); }));
+      var xf=function(i){ return L+pw*(i+.5)/12; }, yf=function(v){ return T+ph-Math.min(v,max)/max*ph; };
+      var g='<g class="plnV2259">', nx=[];
+      P.forEach(function(it){ var py=+it.d.slice(0,4), mi=+it.d.slice(5,7)-1;
+        if(py===y){ var x=xf(mi)+18, yy=yf(it.a);
+          g+='<g><title>'+X('수금계획 '+it.d+' ('+dw(it.d)+') '+W(it.a)+'원'+(sub(it)?'\n'+sub(it):''))+'</title><rect x="'+(x-4.5)+'" y="'+(yy-4.5)+'" width="9" height="9" fill="#7c3aed" stroke="#fff" stroke-width="1.2" transform="rotate(45 '+x+' '+yy+')"/>'
+            +'<text x="'+(mi>=10?x+6:x)+'" y="'+Math.max(12,yy-9)+'" text-anchor="'+(mi>=10?'end':'middle')+'" style="fill:#6d28d9;font-size:9.5px;font-weight:800">계획 '+md(it.d)+' '+M(it.a)+'</text></g>'; }
+        else if(py>y)nx.push(it); });
+      if(nx.length){ var t=nx.slice(0,2).map(function(it){ return it.d.slice(0,4)+'년 '+md(it.d)+' '+M(it.a)+(it.st?' ('+it.st+')':''); }).join(' · ')+(nx.length>2?' 외 '+(nx.length-2)+'건':'');
+        g+='<g><title>'+X(nx.map(function(it){ return '수금계획 '+it.d+' ('+dw(it.d)+') '+W(it.a)+'원'+(sub(it)?' · '+sub(it):''); }).join('\n'))+'</title><rect x="'+(Wd-R-10)+'" y="'+(T+6)+'" width="8" height="8" fill="#7c3aed" transform="rotate(45 '+(Wd-R-6)+' '+(T+10)+')"/>'
+          +'<text x="'+(Wd-R-16)+'" y="'+(T+14)+'" text-anchor="end" style="fill:#6d28d9;font-size:10px;font-weight:800">수금계획 → '+X(t)+'</text></g>'; }
+      g+='</g>';
+      out=out.replace(/<\/svg>/,g+'</svg>');
+      var tot=P.filter(function(it){ return it.d>=(function(){ try{ return String(state.ar.asOf||arLatestDate()||''); }catch(_e){ return ''; } })(); });
+      if(tot.length&&out.indexOf('class="arBillSumV1719"')>=0){ var sp='<span class="it plnV2259"><i></i>수금계획 <b>'+X(tot.slice(0,3).map(function(it){ return (+it.d.slice(0,4)!==y?it.d.slice(0,4)+'년 ':'')+md(it.d)+' '+M(it.a)+(it.st?' '+it.st:''); }).join(' · '))+'</b></span>';
+        var k=out.lastIndexOf('</div>'); out=out.slice(0,k)+sp+out.slice(k); }
+    }catch(e){ try{ console.warn('v2259',e); }catch(_e){} }
+    return out;
+  };
+  /* ② 월별 매출·수금 표 */
+  var baseD=arDetail;
+  arDetail=function(model){
+    var html=baseD.apply(this,arguments);
+    try{
+      if(html.indexOf('ar-dm-tbl')<0)return html; var P=plans(); if(!P.length)return html;
+      var y=+model.year, box=document.createElement('div'); box.innerHTML=html;
+      var tbl=box.querySelector('table.ar-dm-tbl'); if(!tbl||tbl.querySelector('.plnRowV2259'))return html;
+      var ths=[].slice.call(tbl.querySelectorAll('thead th')), ci=-1, ti=-1, hi=-1;
+      ths.forEach(function(th,i){ var tx=th.textContent.replace(/\s+/g,''); if(ci<0&&/^현금수금/.test(tx))ci=i; if(ti<0&&/^총수금/.test(tx))ti=i; if(hi<0&&/^현재미수금/.test(tx))hi=i; });
+      var col=ti>=0?ti:ci; if(col<0)return html;
+      var rows={}; tbl.querySelectorAll('tbody tr[data-rm1183]').forEach(function(tr){ rows[+tr.getAttribute('data-rm1183')]=tr; });
+      var bal=0; (model.customers||[]).some(function(o){ if(o.cust===state.ar.selectedCust){ bal=+o.balance||0; return true; } });
+      var later=[];
+      P.forEach(function(it){ var py=+it.d.slice(0,4), mi=+it.d.slice(5,7)-1;
+        if(py===y&&rows[mi]&&rows[mi].children[col]){ rows[mi].children[col].insertAdjacentHTML('beforeend','<span class="plnBgV2259" title="'+X('수금계획 '+it.d+' ('+dw(it.d)+') '+W(it.a)+'원'+(sub(it)?' · '+sub(it):''))+'">◆ 계획 '+md(it.d)+'<br>'+M(it.a)+'</span>'); }
+        else if(py>y)later.push(it); });
+      if(later.length){ var n=(tbl.querySelector('tbody tr[data-rm1183]')||{children:[]}).children.length||ths.length, last=rows[11]||null, sum=later.reduce(function(s,it){ return s+it.a; },0);
+        var tr=document.createElement('tr'); tr.className='plnRowV2259';
+        tr.innerHTML='<td class="pl" colspan="'+n+'"><b style="margin-right:10px">계획</b>'+later.map(function(it){ return '◆ <b>'+it.d+' ('+dw(it.d)+')</b> 수금계획 <b>'+W(it.a)+'원</b>'+(sub(it)?' · '+X(sub(it)):''); }).join('<br>')
+          +(bal>0?'<br>계획대로 들어오면 미수 <b>'+W(bal)+'</b> → <b>'+W(Math.max(0,bal-sum))+'원</b>':'')+'</td>';
+        if(last&&last.parentNode){ var nx=last.nextElementSibling; while(nx&&nx.classList&&nx.classList.contains('ar-transfer-detail-row')){ last=nx; nx=nx.nextElementSibling; } last.after(tr); } else { var tb=tbl.querySelector('tbody'); if(tb)tb.appendChild(tr); } }
+      if(later.length)[60,400,1200,3000].forEach(function(ms){ setTimeout(function(){ try{ document.querySelectorAll('table.ar-dm-tbl tr.plnRowV2259').forEach(function(r){ var t=r.closest('table'), hr=t&&t.querySelector('thead tr:last-child'), n2=hr?hr.children.length:0; if(n2&&r.firstElementChild)r.firstElementChild.colSpan=n2; }); }catch(_e){} },ms); });   /* 뒤에 열 늘리는 코드(v1999 등) 뒤 칸 수 맞춤 */
+      return box.innerHTML;
+    }catch(e){ try{ console.warn('v2259',e); }catch(_e){} return html; }
+  };
+})();
   /* v1816 : 범례 «미수(현재)» ↔ «수금예상(결제일 기준)» 자리 바꿈 */
   (function(){
     var baseL=arMonthlySvg;
@@ -55630,6 +55698,13 @@ window.smoReloadVSMO=function(){ ERR=''; return load(); }; window.smoReload=func
 .arCalV1725 .mlV2246 .ml b{margin-left:auto;font-weight:700;color:#475569;flex:none}
 .arCalV1725 .mlMoreV2246{align-self:flex-start;margin:1px 0 0 3px;border:0;background:none;color:#2563eb;font-size:10.5px;padding:0 2px;cursor:pointer}
 .arCalV1725 .mlMoreV2246:hover{text-decoration:underline}
+</style>
+<style id="v2259-ar-plan-css">
+.ar-dm-tbl .plnBgV2259{display:block;margin-top:2px;font-size:10px;font-weight:700;color:#7c3aed;white-space:normal;line-height:1.35}
+.ar-dm-tbl tr.plnRowV2259 td{background:#faf5ff;color:#5b21b6;font-size:11px;border-top:1px dashed #c4b5fd}
+.ar-dm-tbl tr.plnRowV2259 td.pl{text-align:left;white-space:normal;line-height:1.6}
+.ar-dm-tbl tr.plnRowV2259 b{color:#6d28d9}
+.arBillSumV1719 .it.plnV2259{color:#6d28d9} .arBillSumV1719 .it.plnV2259 i{display:inline-block;width:9px;height:9px;border-radius:2px;background:#7c3aed;margin-right:4px;transform:rotate(45deg)}
 </style>
 <style id="v1742-ar-menu-css">
 /* v1742 : 미수 전용 화면 — 🗓️ 달력보기 버튼(미수관리 바로 오른쪽) */
