@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2259';
+<script>window.APP_BUILD='v2260';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -23145,7 +23145,7 @@ window.arDetailHtmlV1231=function(cust){
       if(k!=='chk'&&!e.chk&&has(e)){ e.chk=today(); e.chkA=1; }
       if(k!=='chk'&&e.chk&&(e.chkA||e.chk===today())&&!KEYS.some(function(x){ return x!=='chk'&&e[x]!=null&&e[x]!==''&&e[x]!==0; })){ delete e.chk; delete e.chkA; }
       e.upd=Date.now(); try{ if(typeof AU!=='undefined'&&AU&&AU.name)e.by=AU.name; }catch(_e){}
-      if(!has(e))delete p.weeks[wk]; syncTop(c); dirty(); }
+      if(!has(e)){ delete p.weeks[wk]; (p.delW||(p.delW={}))[wk]=Date.now(); } else if(p.delW)delete p.delW[wk]; syncTop(c); dirty(); }   /* v2260 : 지운 칸 기록(다른 PC 옛 값이 되살리지 않게) */
     var saveT=0; function dirty(){ window.__plnRevV1781=(window.__plnRevV1781||0)+1; clearTimeout(saveT); saveT=setTimeout(function(){ try{ arSave(); }catch(_e){} },500); flash('저장 중…'); }
     function flash(t){ var el=document.getElementById('plnSvV1781'); if(el){ el.textContent=t; el.className='sv on'; clearTimeout(flash._t); flash._t=setTimeout(function(){ var e2=document.getElementById('plnSvV1781'); if(e2){ e2.textContent='✓ 저장됨 '+new Date().toTimeString().slice(0,5); e2.className='sv'; } },900); } }
     /* 달력·차트용 : 업체별 수금계획(회수예정일 기준, 같은 업체·같은 날은 최근 주차만) */
@@ -55706,6 +55706,50 @@ window.smoReloadVSMO=function(){ ERR=''; return load(); }; window.smoReload=func
 .ar-dm-tbl tr.plnRowV2259 b{color:#6d28d9}
 .arBillSumV1719 .it.plnV2259{color:#6d28d9} .arBillSumV1719 .it.plnV2259 i{display:inline-block;width:9px;height:9px;border-radius:2px;background:#7c3aed;margin-right:4px;transform:rotate(45deg)}
 </style>
+<script id="v2260-plan-merge">
+/* v2260 : 수금계획(state.ar.collectionPlans) 동기화
+   원인 = 서버 미수자료 받기(arApplyShared)가 collectionPlans 를 서버 것으로 통째로 바꿈 →
+          이 PC에서 입력한 계획이 서버에 올라가기 전(새 버전 새로고침·다른 PC 옛 자료 받기)이면 사라짐.
+   고침 = 받기 전 이 PC 계획을 잡아 두고, 받은 뒤 업체·주차별로 고친 시각(upd)이 늦은 쪽을 남김.
+          지운 칸은 delW[주차]=시각 으로 남겨 옛 값이 되살아나지 않게. 이 PC 쪽이 더 새로우면 다시 저장·전송. */
+(function(){
+  function cl(o){ try{ return JSON.parse(JSON.stringify(o||{})); }catch(_e){ return {}; } }
+  function mxU(p){ var m=0; Object.keys((p&&p.weeks)||{}).forEach(function(k){ m=Math.max(m,+(p.weeks[k]&&p.weeks[k].upd)||0); }); Object.keys((p&&p.delW)||{}).forEach(function(k){ m=Math.max(m,+p.delW[k]||0); }); return m; }
+  function merge(L,R){ var out={}, keepL=false;
+    Object.keys(L).concat(Object.keys(R)).forEach(function(c){ if(out[c])return; var l=L[c], r=R[c];
+      if(!l){ out[c]=r; return; } if(!r){ if(mxU(l)>0){ out[c]=l; keepL=true; } return; }
+      var base=cl(mxU(l)>mxU(r)?l:r), wk={}, dl={}, lw=l.weeks||{}, rw=r.weeks||{}, ld=l.delW||{}, rd=r.delW||{};
+      Object.keys(ld).concat(Object.keys(rd)).forEach(function(k){ dl[k]=Math.max(+ld[k]||0,+rd[k]||0); });
+      Object.keys(lw).concat(Object.keys(rw)).forEach(function(k){ if(wk[k])return; var le=lw[k], re=rw[k], lu=le?(+le.upd||0):-1, ru=re?(+re.upd||0):-1;
+        var pick=lu>ru?le:re, pu=Math.max(lu,ru); if(pick===le&&le&&lu>ru&&JSON.stringify(le)!==JSON.stringify(re))keepL=true;
+        if(dl[k]&&pu<=dl[k]){ if(re&&ru<=dl[k]&&(+ld[k]||0)>(+rd[k]||0))keepL=true; return; }
+        wk[k]=cl(pick); });
+      Object.keys(ld).forEach(function(k){ if((+ld[k]||0)>(+rd[k]||0))keepL=true; });
+      base.weeks=wk; if(Object.keys(dl).length)base.delW=dl; else delete base.delW;
+      out[c]=base; });
+    return {p:out,keepL:keepL}; }
+  window.arPlanMergeV2260=merge;
+  var saveT=0;
+  function wrapF(){ wrap(true); }
+  function wrap(force){
+    try{ var o=window.arApplyShared; if(typeof o!=='function'||o.__v2260)return; if(!o.__v1537&&!force)return;   /* v1537 래퍼가 먼저 감싼 뒤 그 바깥에 */
+      var w=function(v){
+        var L=null; try{ L=cl(state.ar&&state.ar.collectionPlans); }catch(_e){}
+        var out=o.apply(this,arguments);
+        try{ if(L&&Object.keys(L).length&&state.ar){ var R=state.ar.collectionPlans||{}, m=merge(L,R);
+            if(JSON.stringify(m.p)!==JSON.stringify(R)){ state.ar.collectionPlans=m.p; window.__plnRevV1781=(window.__plnRevV1781||0)+1; }
+            if(m.keepL){ clearTimeout(saveT); saveT=setTimeout(function(){ try{ if(typeof window.arSave==='function')window.arSave(); }catch(_s){} },1500); }   /* 이 PC 계획이 더 새로움 → 저장·전송 */
+          } }catch(e){ try{ console.warn('v2260',e); }catch(_c){} }
+        return out; };
+      Object.keys(o).forEach(function(k){ try{ if(!(k in w))w[k]=o[k]; }catch(_k){} });
+      w.__v2260=true;
+      window.arApplyShared=w; try{ arApplyShared=w; }catch(_e){}
+    }catch(_e){}
+  }
+  wrap(); var n=0, t=setInterval(function(){ wrap(); if(++n>30)clearInterval(t); },500);   /* 다른 래퍼(v1537 등)가 나중에 감싸도 맨 바깥 유지 */
+  window.addEventListener('load',function(){ setTimeout(wrap,100); setTimeout(wrap,3200); setTimeout(wrapF,8000); },{once:true});
+})();
+</script>
 <style id="v1742-ar-menu-css">
 /* v1742 : 미수 전용 화면 — 🗓️ 달력보기 버튼(미수관리 바로 오른쪽) */
 #arCalBtnV1742{background:#f1f5f9;color:#1e3a5f;border-color:#e2e8f0}
