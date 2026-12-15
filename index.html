@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2243';
+<script>window.APP_BUILD='v2244';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -55464,7 +55464,7 @@ function cellFromN(dn){ if(dn==='')return '<td class="c ar-muted" data-dn="">-</
 /* 업체별 상세 월별표 글자 11px (11.5·12px 였던 칸·머리글·굵은 글·전년 매출) — 10px 작은 글은 그대로 */
 #result table.ar-dm-tbl th,#result table.ar-dm-tbl td,#result table.ar-dm-tbl td b,#result table.ar-dm-tbl th b,#result table.ar-dm-tbl .ar-dm-prev-inline,#result table.ar-dm-tbl .ar-dm-prev-money,#result table.ar-dm-tbl td .ar-muted{font-size:11px!important}
 </style>
-<style id="v2243-ar-order-css">
+<style id="v2244-ar-order-css">
 .smoV2242{margin:10px 0;border:1px solid #c7d2fe;background:#fbfcff}
 .smoV2242 .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .smoV2242 .hd b{font-size:14px;color:#1e3a5f}
@@ -55500,7 +55500,7 @@ function cellFromN(dn){ if(dn==='')return '<td class="c ar-muted" data-dn="">-</
 #result table.ar-dm-tbl thead th small{font-size:10px!important;font-weight:400!important}
 @media (max-width:1100px){.smoV2242 .ks{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<script id="v2243-ar-order">
+<script id="v2244-ar-order">
 /* 미수 업체별 상세 «주문접수·미반영 출고» — 출고매칭(Code Match) 서버 자료(smGet)로
    ① 매출 반영 뒤 출고(매출분석 실적확정·매출자료 마지막 날 이후 출고, 아직 미수에 안 들어감)
    ② 출고 전 주문 잔량(주문 수량 − 출고 수량, 잔량 정리·삭제·제외품목 뺌)
@@ -55538,7 +55538,7 @@ function load(force){
     }
     var res=await call({action:'smGet',since:db.rev||0,epoch:db.epoch||''});
     merge(db,res); SM=db; ERR=''; VER++;
-  })().catch(function(e){ ERR=String(e&&e.message||e); }).then(function(){ LOADING=null; try{ paint(true); }catch(_e){} });
+  })().catch(function(e){ ERR=String(e&&e.message||e); }).then(function(){ LOADING=null; try{ paint(true); }catch(_e){} try{ if(/[?&]emb=1/.test(location.search)&&window.parent!==window)window.parent.postMessage({arEmb:'smo',cust:curCust()},location.origin); }catch(_e){} });
   return LOADING;
 }
 function exclSet(){ var last=null; SM.upload.forEach(function(u){ if(u.kind==='excl'&&(!last||(u.t||0)>(last.t||0)))last=u; }); return new Set(((last&&last.list)||[]).map(function(x){ return norm(x.p); })); }
@@ -55565,6 +55565,13 @@ function build0(cust){
   ords.forEach(function(x){ O.v+=x.v; if(x.np){ O.np++; O.npq+=x.rem; } });
   return {C:C,ships:ships,ords:ords,S:S,O:O};
 }
+function rowsOf(R){ var rows=[]; R.ships.forEach(function(s){ rows.push({t:'sh',d:s.d,o:s.o,p:s.p,n:s.n,s:s.s,q:num(s.q)||0,up:num(s.up),v:amt(s),np:noPrice(s),dd:''}); });
+  R.ords.forEach(function(x){ var r=x.o; rows.push({t:'or',d:r.od,o:r.o,p:r.p,n:r.n,s:r.s,q:x.rem,oq:num(r.q)||0,up:num(r.up),v:x.v,np:x.np,dd:r.dd||''}); }); return rows; }
+/* 홈 검색 «미수관리»(숨은 화면 emb) 가 읽는 자료 */
+window.smoDataVSMO=function(cust){ cust=cust||curCust(); if(!SM)return {st:LOADING?'loading':(ERR?'err':'none'),err:ERR};
+  var R=build(cust), bal=0; try{ var m=arModel(state.ar.viewYear), o=(m.customers||[]).find(function(x){ return x.cust===arCust(cust); }); bal=o?+o.balance||0:0; }catch(_e){}
+  return {st:'ok',cut:R.C,S:R.S,O:R.O,bal:bal,rows:rowsOf(R)}; };
+window.smoData=function(c){ return window.smoDataVSMO(c); };   /* 버전 없는 이름 (홈이 씀) */
 function curCust(){ try{ return state.ar.selectedCust||''; }catch(_e){ return ''; } }
 function html(cust){
   var m=null, o=null; try{ m=arModel(state.ar.viewYear); o=(m.customers||[]).find(function(x){ return x.cust===arCust(cust); }); }catch(_e){}
@@ -55580,8 +55587,7 @@ function html(cust){
     +k('or','or','+ 출고 전 주문 잔량',W(R.O.v)+'원',R.O.n+'줄 · 출고 뺀 남은 수량'+(R.O.np?' · 단가 없음 '+R.O.np:''))
     +k('tt','all','= 예상 미수',W(tot)+'원','현재 미수 + 미반영 출고 + 주문 잔량')
     +k('np','np','단가 미입력',npN+'줄','금액에 안 들어감 · 출고 '+R.S.np+' · 주문 '+R.O.np)+'</div>';
-  var rows=[]; R.ships.forEach(function(s){ rows.push({t:'sh',d:s.d,o:s.o,p:s.p,n:s.n,s:s.s,q:num(s.q)||0,up:num(s.up),v:amt(s),np:noPrice(s),dd:''}); });
-  R.ords.forEach(function(x){ var r=x.o; rows.push({t:'or',d:r.od,o:r.o,p:r.p,n:r.n,s:r.s,q:x.rem,oq:num(r.q)||0,up:num(r.up),v:x.v,np:x.np,dd:r.dd||''}); });
+  var rows=rowsOf(R);
   rows=rows.filter(function(r){ return FILT==='all'||(FILT==='np'?r.np:r.t===FILT); }).sort(function(a,b){ return (b.np?1:0)-(a.np?1:0)||String(b.d||'').localeCompare(String(a.d||'')); });
   var tb='<div class="tw"><table><thead><tr><th class="c">구분</th><th class="l">일자</th><th class="l">주문번호</th><th class="l">품번</th><th class="l">품명</th><th class="l">규격</th><th>수량</th><th>단가</th><th>금액</th><th class="l">납기요청</th></tr></thead><tbody>'
     +(rows.length?rows.slice(0,500).map(function(r){ return '<tr class="'+(r.np?'np':'')+'"><td class="c"><span class="tg '+r.t+'">'+(r.t==='sh'?'미반영 출고':'주문 잔량')+'</span></td><td class="l">'+X(r.d||'-')+'</td><td class="l">'+X(r.o||'-')+'</td><td class="l">'+X(r.p||'')+'</td><td class="l nm" title="'+X(r.n)+'">'+X(r.n||'')+'</td><td class="l nm" title="'+X(r.s)+'">'+X(r.s||'')+'</td><td>'+W(r.q)+(r.t==='or'&&r.oq&&r.oq!==r.q?'<span style="color:#94a3b8"> /'+W(r.oq)+'</span>':'')+'</td><td>'+(r.np?'<span class="np-t">단가 미입력</span>':W(r.up))+'</td><td>'+(r.np?'-':W(r.v))+'</td><td class="l">'+X(r.dd||'')+'</td></tr>'; }).join('')+(rows.length>500?'<tr><td colspan="10" class="c" style="color:#94a3b8">… 외 '+(rows.length-500)+'줄</td></tr>':'')
@@ -55593,7 +55599,8 @@ var busy=false, lastTg=0, lastF=0;
 function paint(force){
   if(busy)return; var r=document.getElementById('result'); if(!r)return;
   try{ r.querySelectorAll('table.ar-dm-tbl thead th').forEach(function(th){ if(th.children.length)return; var t=th.textContent||''; if(/\(누계\)\s*$/.test(t)){ busy=true; th.innerHTML=X(t.replace(/\s*\(누계\)\s*$/,''))+'<small>(누계)</small>'; busy=false; } }); }catch(_e){ busy=false; }   /* 월별표 머리 «(누계)» 작은 글 */
-  var on=false; try{ on=state.act==='ar'&&state.ar.tab==='detail'&&!!curCust()&&!/[?&]emb=1/.test(location.search); }catch(_e){}   /* 홈 숨은 화면(emb)은 안 받음 */
+  var on=false, emb=/[?&]emb=1/.test(location.search); try{ on=state.act==='ar'&&state.ar.tab==='detail'&&!!curCust(); }catch(_e){}
+  if(emb){ if(on&&!SM&&!LOADING&&!ERR)load(); return; }   /* 홈 숨은 화면 = 카드는 안 그리고 자료만 받음 (홈이 smoData 로 그림) */
   var old=r.querySelector('.smoV2242'); if(!on){ if(old)old.remove(); return; }
   var anchor=r.querySelector('.ar-search-top-v1199 .ar-kpis')||r.querySelector('.ar-kpis'); if(!anchor)return;
   var cust=curCust(), sig=SM?VER+'|'+FILT+'|'+(OPEN?1:0):'-1';
@@ -55608,7 +55615,7 @@ document.addEventListener('click',function(e){ var t=e.target, b; if(!t||!t.clos
 var raf=0; function sched(){ if(busy||raf)return; raf=requestAnimationFrame(function(){ raf=0; paint(false); }); }
 function watch(){ var r=document.getElementById('result'); if(!r){ setTimeout(watch,500); return; } new MutationObserver(sched).observe(r,{childList:true,subtree:true}); sched(); }
 watch();
-window.smoReloadVSMO=function(){ ERR=''; return load(); };
+window.smoReloadVSMO=function(){ ERR=''; return load(); }; window.smoReload=function(){ return window.smoReloadVSMO(); };
 })();
 </script>
 <style id="v1742-ar-menu-css">
