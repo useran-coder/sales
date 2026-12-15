@@ -1,3 +1,4 @@
+/* wfp-v16 (12-16 od-v91: HUB 판독 줄도 원본 번호 상자 — 같은 쪽 글자 읽기 줄과 글자·수량으로 짝지어 상자·비고 옮김) */
 /* wfp-v15 (12-15 사용자 «인식률을 아주 좋게»: 아웃룩으로 받은 팩스는 HUB 메일 본문의 판독 결과(거래처·납기·품목 «품명 · 규격 × 수량 단위»)를 그 쪽 품목으로 넣고 매칭 · 이 PC 글자 읽기 결과 대신 씀 · HUB 가 품목 못 찾은 쪽은 이 PC 읽기 그대로) */
 /* wfp-v14 (12-15 사용자 «앞으로 아웃룩을 통해 불러오기»: 탬퍼몽키 tm-3.0 이면 팩스 파일을 아웃룩 Fax 메일함(fax@dbang.co.kr) HUB 팩스 메일 PDF로 받음 · 보낸 번호+시각(20분 안)으로 맞춤 · 아웃룩 못 찾으면 U+웹팩스로 받음 · 아웃룩 로그인 필요하면 아웃룩 창 열어 줌) */
 /* wfp-v13 (12-13 사용자 캡처: 불러오기 창에 <span class="go"> 글자가 그대로 보임 → 태그 빼고 «⚡ 바로 받기» 버튼, 막대 0.4초마다 새로 그리던 것 바뀐 때만) */
@@ -233,7 +234,9 @@
       if (!s.items.length) return;
       var rows = s.items.map(function (x) { var uk = UM[x.unit.toUpperCase()] || UM[x.unit] || (/^(통|롤|M|KG|BOX|PCS|매|본|장)$/i.test(x.unit) ? x.unit.toUpperCase() : ''), u = uk || 'EA'; var r = { page: i, name: x.name, spec: x.spec, unit: u, qty: parseQty(x.qty), note: uk ? '' : x.unit, alt: '', raw: 'HUB 판독: ' + x.name + ' ' + x.spec + ' × ' + x.qty + ' ' + x.unit, touched: true, cands: [], sel: null, qe: 1 }; matchRow(r); return r; });
       var cover = s.pgs.map(function (p) { return idx[p]; }).filter(function (v) { return v != null; });
+      var olds = ROWS.filter(function (r) { return cover.indexOf(r.page) >= 0 && !r.qe && r.box; }); /* wfp-v16: 글자 읽기 줄 상자를 HUB 줄에 옮김(원본 ① 표시) */
       ROWS = ROWS.filter(function (r) { return cover.indexOf(r.page) < 0; }); rows.forEach(function (r) { ROWS.push(r); });
+      if (typeof window.odHubBox === 'function') cover.forEach(function (p) { try { window.odHubBox(p, olds.filter(function (o) { return o.page === p; })); } catch (e) {} });
       P.qeText = s.items.map(function (x) { return [x.name, x.spec].filter(Boolean).join(' ') + ' ' + x.qty + (x.unit || ''); }).join('\n'); P.qeMode = 'text'; P.hand = 1; P.at = Date.now(); n++;
     });
     return n;
