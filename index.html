@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2274';
+<script>window.APP_BUILD='v2275';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -4104,7 +4104,7 @@ function runHeaderCustSearch(){
   function applyHeaderSearchModeUI(){ const sale=state._headSearchMode==='sales'; const cust=state._headSearchMode==='cust';
     /* v1515 : 📦 제품 검색 모드 (기본) */
     if(state._headSearchMode==='item'){ if(hs){hs.classList.remove('on');hs.setAttribute('aria-pressed','false');} if(hm){hm.classList.remove('on');hm.setAttribute('aria-pressed','false');}
-      if(hi){ hi.placeholder='품번 · 품명 · 규격 (매출 추이 · 출고 업체)'; hi.setAttribute('aria-label','제품 검색'); hi.title='품번·품명·규격 낱말이 모두 들어간 제품의 월별 매출 추이와 품목·규격별 매출, 출고 업체를 보여 줍니다. 예) 도어록보강 NC40'; }
+      if(hi){ hi.placeholder='업체명 · 품번 · 품명 · 규격 (섞어서 검색)'; hi.setAttribute('aria-label','제품 검색'); hi.title='품번·품명·규격 낱말이 모두 들어간 제품의 월별 매출 추이와 품목·규격별 매출, 출고 업체를 보여 줍니다. 예) 도어록보강 NC40'; }
       return; }
     /* v1303 : 🧾 미수관리 모드 */
     if(state._headSearchMode==='ar'){ if(hs){hs.classList.remove('on');hs.setAttribute('aria-pressed','false');} if(hm){hm.classList.remove('on');hm.setAttribute('aria-pressed','false');}
@@ -58036,7 +58036,7 @@ var mo=new MutationObserver(function(){ if(busy)return; busy=1; Promise.resolve(
 window.addEventListener('resize',fit);
 })();
 </script>
-<style id="v2274-hps-ring">/* v2274 [사용자] 맨 위 검색 칸 바깥 외곽선 없앰 */.header-product-search:focus-within,.header-product-search{box-shadow:none!important;outline:0!important}.header-product-search input:focus,.header-product-search input:focus-visible,.header-product-search button:focus,.header-product-search button:focus-visible,.hsel1193 .hs-btn:focus,.hsel1193 .hs-btn:focus-visible{outline:0!important;box-shadow:none!important}.hsel1193,.hsel1193:focus-within{box-shadow:none!important;outline:0!important}</style></body>
+<style id="v2274-hps-ring">/* v2274 [사용자] 맨 위 검색 칸 바깥 외곽선 없앰 */.header-product-search:focus-within,.header-product-search{box-shadow:none!important;outline:0!important}.header-product-search input:focus,.header-product-search input:focus-visible,.header-product-search button:focus,.header-product-search button:focus-visible,.hsel1193 .hs-btn:focus,.hsel1193 .hs-btn:focus-visible{outline:0!important;box-shadow:none!important}.hsel1193,.hsel1193:focus-within{box-shadow:none!important;outline:0!important}</style><style id="v2275-hs-only-item">/* v2275 [사용자] 검색 종류는 제품 검색만 */.hsel1193 .hs-opt:not([data-m="item"]),.hsel1193 .hs-sep{display:none!important}</style><script id="v2275-hs-item">(function(){var n=0,t=setInterval(function(){try{if(++n>40)clearInterval(t);if(state._headSearchMode!=="item"){state._headSearchMode="item";var o=document.querySelector('.hsel1193 .hs-opt[data-m="item"]');if(o)o.click();}}catch(_e){}},500);})();</script></body>
 <style id="v949-goal-title-and-receipt-date">
 /* v949 · 목표설정은 제목 바로 오른쪽에 고정하고 선택 메뉴도 같은 줄에 표시 */
 #result .fc-title-tools-v949{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important}
@@ -65249,8 +65249,9 @@ function hitRows(q){
   if(!toks.length)return [];
   var cache={};
   return (CUR||[]).filter(function(r){
-    var k=dfProdKey(r), h=cache[k];
-    if(h===undefined){ var hay=nz([r.code,r.name,r.spec].join(' ')); h=cache[k]=toks.every(function(t){ return hay.indexOf(t)>=0; }); }
+    /* v2275 [사용자] 업체명(약자·(주) 빼고 일부)도 같이 비교 → «일조 상하보강»·«TB_K1 일조» 처럼 섞어 검색 */
+    var k=dfProdKey(r)+'\u0001'+(r.cust||''), h=cache[k];
+    if(h===undefined){ var hay=nz([r.code,r.name,r.spec].join(' '))+' '+nz(String(r.cust||'').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사/g,'')); h=cache[k]=toks.every(function(t){ return hay.indexOf(t)>=0; }); }
     return h;
   });
 }
@@ -65269,7 +65270,7 @@ window.prodSearchV1515=function(q){
   if(!q){ if(inp)inp.focus(); return; }
   if(!CUR||!CUR.length){ alert('먼저 매출 파일을 불러오세요.'); return; }
   var all=hitRows(q);
-  if(!all.length){ alert('«'+q+'» 이(가) 들어간 품번·품명·규격의 출고 기록이 없습니다.'); return; }
+  if(!all.length){ alert('«'+q+'» 이(가) 들어간 업체·품번·품명·규격의 출고 기록이 없습니다.'); return; }
   if(!state._psOnV1515) PS.back={act:state.act,sortKey:state.sortKey,sortDir:state.sortDir,_search:state._search,chipVal:state.chipVal};
   PS.q=q; state._psOnV1515=true;
   state.rankGroupProductOpen=''; state._rgpVendSel=''; state._psCustView=false; state._psCustSel='';
