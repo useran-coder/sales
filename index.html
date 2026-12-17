@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2323';
+<script>window.APP_BUILD='v2324';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -57166,13 +57166,24 @@ function nav(){ try{ if(typeof window.__navCbV1165!=='function')return; var id=U
 window.addEventListener('popstate',function(){ NAVOK=false; setTimeout(function(){ if(!NAVOK&&isOn())close(); },0); },true);
 function curItem(){ var L=items(); var it=L.filter(function(x){ return x.id===UI.id; })[0]||L[0]||null; if(it&&it.id!==UI.id){ UI.id=it.id; } return it; }
 function pcTblV2323(it,specs,cs){
-  var rows=specs.map(function(s){ var L=cs.filter(function(c){ return c.s[s]; }).map(function(c){ return {c:c.c,p:c.s[s].p,since:c.s[s].since,prev:c.s[s].prev,q:c.q}; }).sort(function(a,b){ return a.p-b.p||a.c.localeCompare(b.c,'ko'); }); var bv=(buyOf(it,s)||{}).v||0; return {s:s,L:L,bv:bv}; });
-  var h='<h4>피스 종류별 출고업체 단가 <span>'+specs.length+'종 · 업체 '+cs.length+'곳</span><span class="sp" style="flex:1"></span><button type="button" class="hwB add" data-a="spadd" title="출고 자료의 다른 규격을 표에 넣기">＋ 제품 추가</button></h4>';
-  h+='<div class="gw"><table class="pcV2323"><thead><tr><th class="l">피스 종류</th><th>매입가</th><th>업체 수</th><th>최저~최고</th><th class="l">출고업체 (단가 낮은 순 · 단가 시작일~)</th></tr></thead><tbody>';
+  var c0=cut(), now=Date.now(), R=rowsOf(it), SQ={}, first=0, ss=new Set(specs);
+  R.forEach(function(r){ var s=sp(r); if(!ss.has(s))return; var t=tOf(r); if(c0&&t<c0)return; var q=+r.qty||0; var c=cn(r.cust); if(!c)return; var k=s+'\u0001'+c; SQ[s]=(SQ[s]||0)+q; SQ[k]=(SQ[k]||0)+q; if(t&&(!first||t<first))first=t; });
+  var mo=+rng()||Math.max(1,Math.round((now-(first||now))/2629800000)); var av=function(q){ return q?W(Math.round(q/mo)):'-'; };
+  var V=localStorage.getItem('hwPcVwV2324')==='c'?'c':'s';
+  var bt='<span class="pcvV2324"><button type="button" data-pcv="s" class="'+(V==='s'?'on':'')+'">피스 종류별</button><button type="button" data-pcv="c" class="'+(V==='c'?'on':'')+'">업체별</button></span>';
+  var h='<h4>'+bt+' <span>'+specs.length+'종 · 업체 '+cs.length+'곳 · 월평균 = 기간 수량 ÷ '+mo+'개월</span><span class="sp" style="flex:1"></span><button type="button" class="hwB add" data-a="spadd" title="출고 자료의 다른 규격을 표에 넣기">＋ 제품 추가</button></h4>';
+  if(V==='c'){
+    var CL=cs.map(function(c){ var L=specs.filter(function(s){ return c.s[s]||SQ[s+'\u0001'+c.c]; }).map(function(s){ var y=c.s[s]; return {s:s,p:y?y.p:0,since:y?y.since:0,q:SQ[s+'\u0001'+c.c]||0}; }); var tq=L.reduce(function(a,x){ return a+x.q; },0); return {c:c.c,L:L,q:tq}; }).filter(function(x){ return x.L.length; }).sort(function(a,b){ return b.q-a.q||a.c.localeCompare(b.c,'ko'); });
+    h+='<div class="gw"><table class="pcV2324 pcV2323"><thead><tr><th class="l">업체</th><th>피스 종류 수</th><th>매출수량</th><th>월평균수량</th><th class="l">사용 피스 (종류 · 단가 · 수량)</th></tr></thead><tbody>';
+    h+=CL.map(function(x){ return '<tr><td class="l"><a data-cu="'+E(x.c)+'"><b>'+E(x.c)+'</b></a></td><td>'+x.L.length+'</td><td>'+W(x.q)+'</td><td>'+av(x.q)+'</td><td class="l cs">'+x.L.map(function(y){ return '<span data-cu="'+E(x.c)+'" title="'+E(y.s+(y.p?' · '+W(y.p)+'원 · 시작 '+fd(y.since):'')+' · 기간 '+W(y.q)+'개')+'">'+E(y.s)+(y.p?' <b>'+W(y.p)+'</b>':'')+'<em>'+W(y.q)+'개</em></span>'; }).join('')+'</td></tr>'; }).join('');
+    return h+'</tbody></table></div><div class="note">업체별 = 기간 안 출고한 피스 종류 · 수량 많은 업체 순 · 업체 누르면 출고내역</div>'; }
+  var rows=specs.map(function(s){ var L=cs.filter(function(c){ return c.s[s]; }).map(function(c){ return {c:c.c,p:c.s[s].p,since:c.s[s].since,prev:c.s[s].prev}; }).sort(function(a,b){ return a.p-b.p||a.c.localeCompare(b.c,'ko'); }); var bv=(buyOf(it,s)||{}).v||0; return {s:s,L:L,bv:bv,q:SQ[s]||0}; });
+  h+='<div class="gw"><table class="pcV2323"><thead><tr><th class="l">피스 종류</th><th>매입가</th><th>업체 수</th><th>매출수량</th><th>월평균수량</th><th>최저~최고</th><th class="l">출고업체 (단가 낮은 순 · 단가 시작일~)</th></tr></thead><tbody>';
   h+=rows.map(function(r){ var ps=r.L.map(function(x){ return x.p; }), mn=ps.length?Math.min.apply(null,ps):0, mx=ps.length?Math.max.apply(null,ps):0;
-    return '<tr><td class="l"><b>'+E(r.s)+'</b></td><td>'+(r.bv?W(r.bv):'-')+'</td><td>'+r.L.length+'</td><td>'+(ps.length?W(mn)+(mx!==mn?' ~ '+W(mx):''):'-')+'</td><td class="l cs">'
+    return '<tr><td class="l"><b>'+E(r.s)+'</b></td><td>'+(r.bv?W(r.bv):'-')+'</td><td>'+r.L.length+'</td><td>'+(r.q?W(r.q):'-')+'</td><td>'+av(r.q)+'</td><td>'+(ps.length?W(mn)+(mx!==mn?' ~ '+W(mx):''):'-')+'</td><td class="l cs">'
       +(r.L.length?r.L.map(function(x){ var m=r.bv?pct(x.p,r.bv):null; return '<span data-cu="'+E(x.c)+'" title="'+E(x.c+' · '+r.s+' '+W(x.p)+'원 · 시작 '+fd(x.since)+(x.prev!=null?' · 이전 '+W(x.prev):'')+(m!=null?' · 마진 '+pctTxt(m):''))+'">'+E(x.c)+' <b>'+W(x.p)+'</b><em>'+fd(x.since,1)+'~</em></span>'; }).join(''):'<i style="color:#94a3b8">기간 안 출고 없음</i>')+'</td></tr>'; }).join('');
   return h+'</tbody></table></div><div class="note">피스는 등급 없이 종류(규격)마다 기간 안 출고업체 최근 단가 표시 · 업체 누르면 출고내역</div>'; }
+document.addEventListener('click',function(e){ var bt=e.target.closest&&e.target.closest('[data-pcv]'); if(!bt)return; e.stopImmediatePropagation(); e.preventDefault(); try{ localStorage.setItem('hwPcVwV2324',bt.getAttribute('data-pcv')); }catch(_e){} render(); },true);
 function render(){ var o=ov(), it=curItem(), L=items(); var sc=o.scrollTop;
   var bar='<div class="hwBar"><b>하드웨어</b>'+L.map(function(x){ var on=it&&x.id===it.id; return '<button type="button" class="hwChip'+(on?' on':'')+'" data-hw="'+E(x.id)+'" draggable="true" title="끌어서 순서 바꾸기'+(on?' · 두 번 누르거나 ✎ = 이름 바꾸기':'')+'">'+E(x.name)+(on?'<i class="rnV1959" data-hwrn="'+E(x.id)+'" title="이름 바꾸기">✎</i>':'')+'</button>'; }).join('')
     +'<button type="button" class="hwB add" data-a="add">＋ 하드웨어 추가</button><span class="sp"></span>'
@@ -58520,6 +58531,14 @@ document.addEventListener('click',function(e){try{var el=e.target;if(!el||el.nod
 #hwOvV1944 table.pcV2323 td.cs span em{font-style:normal;color:#94a3b8;font-size:10.5px;margin-left:3px}
 #hwOvV1944.hwPcV2323 .gfV1952,#hwOvV1944.hwPcV2323 .kpi>div:nth-child(5),#hwOvV1944.hwPcV2323 .bsHV1956{display:none!important}
 #hwOvV1944.hwPcV2323 table.ct tr>*:nth-child(2),#hwOvV1944.hwPcV2323 table.ct tr>*:nth-child(3),#hwOvV1944.hwPcV2323 table.ct tr>*:last-child{display:none}
+</style>
+<style id="v2324-hw-piece">
+#hwOvV1944 .pcvV2324{display:inline-flex;gap:0;margin-right:8px}
+#hwOvV1944 .pcvV2324 button{border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:13px;font-weight:700;padding:5px 12px;cursor:pointer}
+#hwOvV1944 .pcvV2324 button:first-child{border-radius:7px 0 0 7px}
+#hwOvV1944 .pcvV2324 button:last-child{border-radius:0 7px 7px 0;border-left:0}
+#hwOvV1944 .pcvV2324 button.on{background:#1e3a8a;border-color:#1e3a8a;color:#fff}
+#hwOvV1944 table.pcV2324 td.cs span em{color:#64748b}
 </style>
 </body>
 <style id="v949-goal-title-and-receipt-date">
