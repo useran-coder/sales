@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2292';
+<script>window.APP_BUILD='v2293';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -22518,10 +22518,10 @@ window.arDetailHtmlV1231=function(cust){
   function W(v){ return Math.round(+v||0).toLocaleString('ko-KR'); }
   function X(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function P(){ return state.ar.collectionPlans||(state.ar.collectionPlans={}); }
-  function get(c){ var p=P()[c]; var i=p&&p.inst; if(i&&i.n>0&&/^\d{4}-\d{2}$/.test(i.s))return i;
+  function get(c){ var p=P()[c]; var i=p&&p.inst; if(i&&i.rows&&i.rows.length)return Object.assign({},i,{n:i.rows.length}); if(i&&i.n>0&&/^\d{4}-\d{2}$/.test(i.s))return i;
     if(/우창/.test(c)&&!(p&&p.instOff))return {s:'2026-04',n:9,a:7176914,l:7176915,p:6,upd:0,seed:1};   /* 사용자 알려준 우창 분할(2026-12-17) */
     return null; }
-  function list(i){ var y=+i.s.slice(0,4), m=+i.s.slice(5,7)-1, out=[]; for(var k=0;k<i.n;k++){ var d=new Date(y,m+k,1); out.push({k:k+1,y:d.getFullYear(),m:d.getMonth(),a:k===i.n-1&&i.l?+i.l:+i.a,ok:k<(+i.p||0)}); } return out; }
+  function list(i){ if(i.rows&&i.rows.length)return i.rows.map(function(r,k){ return {k:k+1,y:+r.ym.slice(0,4),m:+r.ym.slice(5,7)-1,a:+r.a||0,ok:!!r.ok}; }); var y=+i.s.slice(0,4), m=+i.s.slice(5,7)-1, out=[]; for(var k=0;k<i.n;k++){ var d=new Date(y,m+k,1); out.push({k:k+1,y:d.getFullYear(),m:d.getMonth(),a:k===i.n-1&&i.l?+i.l:+i.a,ok:k<(+i.p||0)}); } return out; }
   window.arInstV2261=function(c){ var i=get(c); return i?{i:i,L:list(i)}:null; };
   var OPEN=false;
   var base=arDetail;
@@ -22540,21 +22540,43 @@ window.arDetailHtmlV1231=function(cust){
           tr.children[0].insertAdjacentHTML('beforeend','<br><span class="instBgV2261 '+cl+'" title="'+X('장기미수 분할 ('+x.k+'/'+i.n+') '+W(x.a)+'원 · '+(x.ok?'입금 완료':cl==='no'?'아직 미입금':'예정'))+'">분할 '+x.k+'/'+i.n+(x.ok?' ✓':cl==='no'?' 미입금':'')+'</span>'); });
         if(tt)tt.insertAdjacentHTML('beforeend','<span class="instSumV2261" data-inst-tg="1" title="누르면 분할상환 설정">💳 분할상환 '+i.n+'회 '+W(tot)+'원 · 입금 '+pd.length+'회 '+W(ps)+'원 · 남은 '+(i.n-pd.length)+'회 '+W(tot-ps)+'원</span>');
       } else if(tt) tt.insertAdjacentHTML('beforeend','<span class="instSumV2261" data-inst-tg="1" style="background:#f1f5f9;color:#64748b;font-weight:600">＋ 분할상환</span>');
-      if(OPEN){ var v=i||{s:'',n:'',a:'',l:'',p:''};
-        fm='<div class="instFmV2261" data-inst-c="'+X(c)+'"><b>💳 분할상환</b> 시작월 <input id="instS" placeholder="2026-04" value="'+X(v.s)+'"> 회차 <input class="s" id="instN" value="'+X(v.n)+'"> 월 금액 <input id="instA" value="'+X(v.a?W(v.a):'')+'"> 마지막 회 <input id="instL" placeholder="같으면 비움" value="'+X(v.l&&v.l!==v.a?W(v.l):'')+'"> 입금 끝난 회차 <input class="s" id="instP" value="'+X(v.p)+'">'
+      if(OPEN){ var RL=i?list(i).map(function(x){ return {ym:x.y+'-'+String(x.m+1).padStart(2,'0'),a:x.a,ok:x.ok}; }):[], nx=RL.find(function(r){ return !r.ok; });
+        fm='<div class="instFmV2261" data-inst-c="'+X(c)+'"><b>💳 분할상환</b>'
+          +'<span class="g">처음 만들기: 시작월 <input id="instS" placeholder="2026-04"> 회차 <input class="s" id="instN"> 월 금액 <input id="instA"> <button type="button" data-inst-mk="1">만들기</button></span>'
+          +'<span class="g">남은 금액 다시 나누기: <input id="instRS" placeholder="2026-10" value="'+X(nx?nx.ym:'')+'"> ~ <input id="instRE" placeholder="2027-06"> <button type="button" data-inst-re="1">나누기</button></span>'
+          +'<div class="irs">'+rowsHtml(RL)+'</div>'
+          +'<span class="g">합계 <b class="irt">'+W(RL.reduce(function(t,r){ return t+r.a; },0))+'</b>원 · 남은 <b class="irr">'+W(RL.filter(function(r){ return !r.ok; }).reduce(function(t,r){ return t+r.a; },0))+'</b>원</span>'
           +'<button type="button" class="p" data-inst-sv="1">저장</button>'+(i?'<button type="button" data-inst-del="1">분할 지움</button>':'')+'<button type="button" data-inst-tg="1">닫기</button></div>';
         var tw=tbl.parentNode; if(tw)tw.insertAdjacentHTML('beforebegin',fm); }
       return box.innerHTML;
     }catch(e){ try{ console.warn('v2261',e); }catch(_e){} return html; }
   };
+  function rowsHtml(RL){ return '<div class="irh"><span>회</span><span>월</span><span>금액</span><span>입금</span><span></span></div>'+RL.map(function(r,k){ return '<div class="ir"><span>'+(k+1)+'</span><input class="ym" value="'+X(r.ym)+'"><input class="am" value="'+X(W(r.a))+'"><label><input type="checkbox" class="ok"'+(r.ok?' checked':'')+'>입금</label><button type="button" data-inst-rm="1" title="줄 지움">✕</button></div>'; }).join('')+'<button type="button" data-inst-add="1">＋ 줄</button>'; }
+  function n2(v){ return +String(v).replace(/[^0-9.\-]/g,'')||0; }
+  function ymOk(v){ v=String(v||'').trim().replace(/[./]/g,'-').replace(/^(\d{4})-(\d)$/,'$1-0$2'); return /^\d{4}-\d{2}$/.test(v)?v:''; }
+  function ymAdd(ym,k){ var d=new Date(+ym.slice(0,4),+ym.slice(5,7)-1+k,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  function readRows(f){ return [].slice.call(f.querySelectorAll('.ir')).map(function(r){ return {ym:ymOk(r.querySelector('.ym').value),a:n2(r.querySelector('.am').value),ok:r.querySelector('.ok').checked}; }); }
+  function paintRows(f,RL){ f.querySelector('.irs').innerHTML=rowsHtml(RL); tot(f); }
+  function tot(f){ var RL=readRows(f); f.querySelector('.irt').textContent=W(RL.reduce(function(t,r){ return t+r.a; },0)); f.querySelector('.irr').textContent=W(RL.filter(function(r){ return !r.ok; }).reduce(function(t,r){ return t+r.a; },0)); }
+  function split(sum,ym0,n){ var out=[], base=Math.floor(sum/n); for(var k=0;k<n;k++)out.push({ym:ymAdd(ym0,k),a:k===n-1?sum-base*(n-1):base,ok:false}); return out; }
+  document.addEventListener('input',function(e){ var f=e.target&&e.target.closest&&e.target.closest('.instFmV2261'); if(f&&e.target.closest('.ir'))tot(f); });
+  document.addEventListener('change',function(e){ var f=e.target&&e.target.closest&&e.target.closest('.instFmV2261'); if(f&&e.target.classList.contains('ok'))tot(f); });
+  document.addEventListener('click',function(e){ var t=e.target; if(!t||!t.closest)return; var f=t.closest('.instFmV2261'); if(!f)return;
+    if(t.closest('[data-inst-mk]')){ var s0=ymOk(f.querySelector('#instS').value), n=n2(f.querySelector('#instN').value), am=n2(f.querySelector('#instA').value); if(!s0||!(n>0)||!(am>0)){ alert('시작월(2026-04)·회차·월 금액 입력'); return; } var R=[]; for(var k=0;k<n;k++)R.push({ym:ymAdd(s0,k),a:am,ok:false}); paintRows(f,R); return; }
+    if(t.closest('[data-inst-re]')){ var a=ymOk(f.querySelector('#instRS').value), z=ymOk(f.querySelector('#instRE').value); if(!a||!z||z<a){ alert('나눌 기간 입력 (예: 2026-10 ~ 2027-06)'); return; }
+      var RL=readRows(f), done=RL.filter(function(r){ return r.ok; }), rest=RL.filter(function(r){ return !r.ok; }).reduce(function(t2,r){ return t2+r.a; },0); if(!(rest>0)){ alert('남은 금액 없음'); return; }
+      var n3=(+z.slice(0,4)-+a.slice(0,4))*12+(+z.slice(5,7)-+a.slice(5,7))+1; paintRows(f,done.concat(split(rest,a,n3))); return; }
+    if(t.closest('[data-inst-rm]')){ t.closest('.ir').remove(); f.querySelectorAll('.ir>span:first-child').forEach(function(x,k){ x.textContent=k+1; }); tot(f); return; }
+    if(t.closest('[data-inst-add]')){ var R2=readRows(f), last=R2.length?R2[R2.length-1].ym:''; R2.push({ym:last?ymAdd(last,1):'',a:0,ok:false}); paintRows(f,R2); return; }
+  },true);
   function save(c,inst){ var p=P()[c]||(P()[c]={v:1781,weeks:{}}); if(inst){ p.inst=inst; delete p.instOff; } else { delete p.inst; p.instOff=1; }
     var now=Date.now(); (p.delW||(p.delW={}))['_inst']=now; delete p.delW['_inst']; p.instUpd=now;
     window.__plnRevV1781=(window.__plnRevV1781||0)+1; try{ window.arSave&&window.arSave(); }catch(_e){} OPEN=false; try{ arRender(); }catch(_e){} }
   document.addEventListener('click',function(e){ var t=e.target; if(!t||!t.closest)return; var b;
     if(t.closest('[data-inst-tg]')){ OPEN=!OPEN; try{ arRender(); }catch(_e){} return; }
-    if((b=t.closest('[data-inst-sv]'))){ var f=b.closest('.instFmV2261'), c=f.getAttribute('data-inst-c'), g=function(id){ return (f.querySelector('#'+id).value||'').trim(); }, n2=function(v){ return +String(v).replace(/[^0-9.]/g,'')||0; };
-      var s1=g('instS').replace(/[./]/g,'-').replace(/^(\d{4})-(\d)$/,'$1-0$2'); if(!/^\d{4}-\d{2}$/.test(s1)){ alert('시작월은 2026-04 처럼'); return; }
-      var inst={s:s1,n:n2(g('instN')),a:n2(g('instA')),l:n2(g('instL'))||0,p:Math.min(n2(g('instP')),n2(g('instN'))),upd:Date.now()}; if(!(inst.n>0&&inst.a>0)){ alert('회차·월 금액 입력'); return; } save(c,inst); return; }
+    if((b=t.closest('[data-inst-sv]'))){ var f=b.closest('.instFmV2261'), c=f.getAttribute('data-inst-c'), R=readRows(f).filter(function(r){ return r.ym||r.a; });
+      if(!R.length){ alert('분할 줄 없음 — «만들기» 먼저'); return; } if(R.some(function(r){ return !r.ym||!(r.a>0); })){ alert('월(2026-10)·금액을 모두 입력'); return; }
+      R.sort(function(x,y){ return x.ym<y.ym?-1:1; }); save(c,{rows:R,upd:Date.now()}); return; }
     if((b=t.closest('[data-inst-del]'))){ if(confirm('이 업체 분할상환 표시를 지움?'))save(b.closest('.instFmV2261').getAttribute('data-inst-c'),null); }
   });
 })();
@@ -55843,6 +55865,16 @@ window.smoReloadVSMO=function(){ ERR=''; return load(); }; window.smoReload=func
 #result table.ar-dm-tbl .ar-dm-prev-inline{display:inline-flex!important;flex-direction:column-reverse;align-items:flex-end;gap:0!important;line-height:1.25}
 #result table.ar-dm-tbl .ar-dm-prev-rate{font-size:10px!important}
 .ar-svg g.plnV2259 text{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+</style>
+<style id="v2293-inst-css">
+.instFmV2261 .g{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-left:1px solid #fcd34d}
+.instFmV2261 .irs{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:3px 14px;max-height:260px;overflow:auto}
+.instFmV2261 .irh{display:none}
+.instFmV2261 .ir{display:grid;grid-template-columns:24px 82px 120px 52px 26px;align-items:center;gap:5px}
+.instFmV2261 .ir>span{color:#92400e;font-weight:700;text-align:right}
+.instFmV2261 .ir input.ym{width:82px}.instFmV2261 .ir input.am{width:120px;text-align:right}
+.instFmV2261 .ir label{display:flex;align-items:center;gap:2px;font-size:11px}
+.instFmV2261 .ir button{padding:0 6px;color:#b91c1c}
 </style>
 <style id="v1742-ar-menu-css">
 /* v1742 : 미수 전용 화면 — 🗓️ 달력보기 버튼(미수관리 바로 오른쪽) */
