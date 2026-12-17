@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2309';
+<script>window.APP_BUILD='v2310';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30485,6 +30485,7 @@ function mvDispReportV2307(){
 try{window.mvDispReportV2307=mvDispReportV2307;window.mvUseMapV2307=mvUseMapV2307;}catch(_e){}
 /* v2309 : 품번별 거래건수(전체 기간 출고 줄 수) */
 function mvTxnV2309(code){ if(!mvHasSales())return 0; var ck='txn:'+CUR.length; if(!MV._tcacheV||MV._tcacheV.k!==ck){ var m={}; CUR.forEach(function(r){ var c=String(r.code||'').trim(); if(c)m[c]=(m[c]||0)+1; }); MV._tcacheV={k:ck,m:m}; } return MV._tcacheV.m[String(code||'').trim()]||0; }
+function mvMemoV2310(k){ try{ var o=state.inv&&state.inv.memoV2310&&state.inv.memoV2310[k]; return o?String(o.t||''):''; }catch(e){ return ''; } }
 function mvDispMap(){ try{ return (state.inv&&state.inv.dispose)||{}; }catch(e){ return {}; } }
 function mvDispKey(o){ return (o.code||'(미상)')+'\u2502'+(o.spec||''); }
 function mvDeadData(){
@@ -30648,6 +30649,9 @@ function mvTabDead(){
     {k:'code',t:'품번',cls:'l',cell:function(o){return mvEsc(o.code);},sortVal:function(o){return o.code;}},
     {k:'label',t:'품명',cls:'l',cell:function(o){return mvEsc(o.name||'');},sortVal:function(o){return o.name||'';}},
     {k:'spec',t:'규격',cls:'l',cell:function(o){return mvEsc(o.spec||'');},sortVal:function(o){return o.spec||'';}},
+    {k:'memo',t:'메모',cls:'l',cell:function(o){ var k=mvDispKey(o), m=mvMemoV2310(k);
+        return '<input class="mvmemoV2310" data-k="'+mvEsc(k)+'" value="'+mvEsc(m)+'" title="'+mvEsc(m)+'" placeholder="메모" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" style="width:150px;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:6px;padding:3px 6px;font:inherit;font-size:12px;background:#fff;text-overflow:ellipsis;white-space:nowrap;overflow:hidden">'; },
+      sortVal:function(o){ return mvMemoV2310(mvDispKey(o)); }},
     {k:'loc',t:'보관',cell:function(o){return '<span class="sub2">'+mvEsc(o.loc)+'</span>';},sortVal:function(o){return o.loc;}},
     /* v467 : 사용업체 열 대신 폐기 체크박스 — 🗑️ 폐기검토 분석과 같은 목록을 공유합니다 */
     {k:'dispose',t:'폐기',cell:function(o){ var k=mvDispKey(o), on=!!(mvDispMap()[k]);
@@ -30674,7 +30678,10 @@ function mvTabDead(){
       {k:'code',t:'품번',cls:'l',cell:function(o){return '<span style="white-space:nowrap">'+mvEsc(o.code||'')+'</span>';},sortVal:function(o){return o.code||'';}},
       {k:'label',t:'품명',cls:'l',cell:function(o){return mvEsc(o.name||o.code||'');},sortVal:function(o){return o.name||'';}},
       {k:'spec',t:'규격',cls:'l',cell:function(o){return '<span title="'+mvEsc(o.spec||'')+'" style="display:inline-block;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle">'+mvEsc(o.spec||'')+'</span>';},sortVal:function(o){return o.spec||'';}},
-      {k:'dispose',t:'폐기',cell:function(o){ var k=mvDispKey(o), on=!!(mvDispMap()[k]);
+      {k:'memo',t:'메모',cls:'l',cell:function(o){ var k=mvDispKey(o), m=mvMemoV2310(k);
+        return '<input class="mvmemoV2310" data-k="'+mvEsc(k)+'" value="'+mvEsc(m)+'" title="'+mvEsc(m)+'" placeholder="메모" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" style="width:150px;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:6px;padding:3px 6px;font:inherit;font-size:12px;background:#fff;text-overflow:ellipsis;white-space:nowrap;overflow:hidden">'; },
+      sortVal:function(o){ return mvMemoV2310(mvDispKey(o)); }},
+    {k:'dispose',t:'폐기',cell:function(o){ var k=mvDispKey(o), on=!!(mvDispMap()[k]);
           return '<span onclick="event.stopPropagation()"><input type="checkbox" class="mvdispck" data-k="'+mvEsc(k)+'"'+(on?' checked':'')
             +' style="cursor:pointer;width:15px;height:15px;accent-color:#dc2626"></span>'; },
         sortVal:function(o){ return mvDispMap()[mvDispKey(o)]?1:0; }},
@@ -30711,6 +30718,17 @@ function mvTabDead(){
              if(typeof logEdit==='function')logEdit('재고',k+' 사용체크'+(ck.checked?'':' 해제'));
              if(typeof saveSettings==='function')saveSettings(); }catch(_e){}
            mvRender(); });
+       });
+       document.querySelectorAll('#result .mvmemoV2310').forEach(function(inp){
+         ['click','mousedown','keydown'].forEach(function(ev){ inp.addEventListener(ev,function(e){ e.stopPropagation(); if(ev==='keydown'&&e.key==='Enter')inp.blur(); }); });
+         inp.addEventListener('change',function(){ var k=inp.dataset.k, t=String(inp.value||'').trim();
+           try{ state.inv=state.inv||{}; state.inv.memoV2310=state.inv.memoV2310||{};
+             /* 지우기도 빈 글자로 남김 → 서버 깊은 합치기에서 다른 PC 값이 되살아나지 않음 */
+             state.inv.memoV2310[k]={t:t,at:Date.now(),by:(window.__home&&window.__home.getCur&&window.__home.getCur()&&window.__home.getCur().name)||''};
+             inp.title=t;
+             if(typeof logEdit==='function')logEdit('재고',k+' 메모');
+             if(typeof saveSettings==='function')saveSettings();
+             if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} });
        });
        document.querySelectorAll('#result .mvdispck').forEach(function(ck){
          ck.addEventListener('mousedown',function(e){ e.stopPropagation(); });
