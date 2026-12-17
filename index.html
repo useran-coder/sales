@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2285';
+<script>window.APP_BUILD='v2286';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -70211,7 +70211,7 @@ function ctRows(m){
 function kmBlank(){ return {n:'',pos:'',dept:'',p:'',email:'',m:''}; }
 function kmHas(p){ return !!(p&&(p.n||p.pos||p.dept||p.p||p.email||p.m)); }
 function kmStrip(p){ var q=Object.assign(kmBlank(),p); delete q.km; return q; }
-function kmSet(c,role,i,on){
+function kmSet(c,role,i,on){ ejDrop(c); ejLoad(); EJ=EJ.filter(function(x){ return !(x.c===c&&x.k==='ci'&&x.r==='km'); }); ejSave();
   var o=ciE(c), cs=o.contacts||(o.contacts=[]), p=cs[i];
   if(role==='c'){ if(!p)return false;
     if(on){ if(!kmHas(o.keyman)){ o.keyman=kmStrip(p); cs.splice(i,1); persist('담당정보',c+' 키맨 지정 → '+(o.keyman.n||'')); return true; }
@@ -70225,11 +70225,40 @@ function kmSet(c,role,i,on){
 }
 /* v1880 : 고객 담당자 화면 바로 입력 — 칸 벗어나면 저장(담당정보 동기화), Enter = 아래 줄 같은 칸 */
 function ctIn(x,f,w,ph,bold,num){ var p=x.p||{}, v=String(p[f]||''); return '<td class="crAf"><input class="acf ctf'+(num?' num':'')+(bold?' b':'')+'" data-cf2="'+f+'" data-r="'+x.r+'" data-i="'+x.i+'" value="'+esc(v)+'" title="'+esc(v)+'" placeholder="'+esc(ph)+'" style="width:'+w+'px" autocomplete="off" spellcheck="false"></td>'; }
+/* v2286 : 전화번호 자동 하이픈 — 01087925371 → 010-8792-5371 (숫자·하이픈·공백·점만 있을 때만, 내선 등 다른 글자 있으면 그대로) */
+function telFmt(v){ v=String(v==null?'':v).trim(); if(!v||!/^[\d\s.\-()]+$/.test(v))return v; var d=v.replace(/\D/g,''), n=d.length;
+  if(/^02/.test(d)){ if(n===9)return d.slice(0,2)+'-'+d.slice(2,5)+'-'+d.slice(5); if(n===10)return d.slice(0,2)+'-'+d.slice(2,6)+'-'+d.slice(6); return v; }
+  if(/^(15|16|18)\d{6}$/.test(d))return d.slice(0,4)+'-'+d.slice(4);
+  if(/^050\d/.test(d)&&n>=11)return d.slice(0,4)+'-'+d.slice(4,n-4)+'-'+d.slice(n-4);
+  if(/^0\d\d/.test(d)){ if(n===10)return d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6); if(n===11)return d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7); }
+  return v; }
+/* v2286 : 고친 칸 기억(15분, 이 PC) — 서버 받기·내장 자료 되살리기가 방금 고친 값을 옛 값으로 덮으면 다시 씌움
+   (사용자 «휴대전화에 입력한 것이 지워짐»). 담당자 추가·삭제·순서·키맨 바꾸면 그 거래처 기억은 지움 */
+var EJ_K='crmEdJV2286', EJ=null, EJ_MS=15*60000;
+function ejLoad(){ if(EJ)return EJ; try{ EJ=JSON.parse(localStorage.getItem(EJ_K)||'[]'); if(!Array.isArray(EJ))EJ=[]; }catch(_e){ EJ=[]; } return EJ; }
+function ejSave(){ try{ localStorage.setItem(EJ_K,JSON.stringify(EJ||[])); }catch(_e){} }
+function ejSame(a,b){ return a.c===b.c&&a.k===b.k&&a.r===b.r&&a.i===b.i&&a.f===b.f; }
+function ejAdd(e){ ejLoad(); e.at=Date.now(); if(e.k==='ci'&&e.r==='c'){ var p=((ciE(e.c).contacts)||[])[e.i]||{}; e.id=e.f==='n'?(p.p||''):(p.n||''); } EJ=EJ.filter(function(x){ return !ejSame(x,e)&&Date.now()-x.at<EJ_MS; }); EJ.push(e); if(EJ.length>300)EJ=EJ.slice(-300); ejSave(); }
+function ejDrop(c){ ejLoad(); var n=EJ.length; EJ=EJ.filter(function(x){ return !(x.c===c&&x.k==='ci'&&x.r==='c'); }); if(EJ.length!==n)ejSave(); }
+function ejCur(e){ if(e.k==='ad')return String((state.custAddr&&state.custAddr[e.c]||{})[e.f]||''); var o=state.custInfo&&state.custInfo[e.c]; if(!o)return null; if(e.k==='cf')return String(o[e.f]||'');
+  if(e.r==='km')return String((o.keyman||{})[e.f]||''); var p=(o.contacts||[])[e.i]; if(!p)return null; if((e.f==='n'?(p.p||''):(p.n||''))!==(e.id||''))return null; return String(p[e.f]||''); }
+function ejPut(e){ if(e.k==='ad'){ state.custAddr=state.custAddr||{}; (state.custAddr[e.c]=state.custAddr[e.c]||{})[e.f]=e.v; return; } var o=ciE(e.c); if(e.k==='cf'){ o[e.f]=e.v; return; } if(e.r==='km'){ o.keyman=o.keyman||kmBlank(); o.keyman[e.f]=e.v; return; } o.contacts[e.i][e.f]=e.v; }
+function ejCheck(){ var L=ejLoad(); if(!L.length)return 0; var now=Date.now(), fx=[], keep=L.filter(function(e){ return now-e.at<EJ_MS; });
+  keep.forEach(function(e){ var cur=ejCur(e); if(cur!==null&&cur!==String(e.v)){ ejPut(e); fx.push(e); } });
+  if(keep.length!==L.length){ EJ=keep; ejSave(); }
+  if(!fx.length)return 0;
+  try{ fx.forEach(function(e){ if(e.k!=='ad'&&typeof ciMarkEd==='function')ciMarkEd(e.c+' 담당정보'); }); }catch(_e){}
+  try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){}
+  try{ (W.__crmEjFixV2286=W.__crmEjFixV2286||[]).push({t:now,n:fx.length,c:fx[0].c,f:fx[0].f}); }catch(_e){}
+  M=null; return fx.length; }
+/* v2286 : 회사전화·팩스 — 표는 매출처 담당정보(custInfo.tel)를 먼저 보여 줘서, 거래처주소(custAddr.tel)만 고치면(지우면) 옛 번호가 다시 나타났음 → 두 곳 같이 고침 */
+function telBoth(c,f,v){ var nv=v; if(typeof addrSave==='function'){ var r0=addrSave(c,f,v); if(r0!=null)nv=r0; } var o=state.custInfo&&state.custInfo[c]; if(o&&o[f]&&o[f]!==nv){ o[f]=nv; ejAdd({c:c,k:'cf',f:f,v:nv}); } ejAdd({c:c,k:'ad',f:f,v:nv}); return nv; }
 function ctSave(t){ var tr=t.closest('tr[data-c]'), c=tr&&tr.getAttribute('data-c'), f=t.getAttribute('data-cf2'), r=t.getAttribute('data-r'), i=+t.getAttribute('data-i'), v=t.value.trim(); if(!c)return;
-  if(f==='tel'){ if(typeof addrSave==='function'){ var nv=addrSave(c,'tel',v); if(nv!=null)t.value=nv; } try{ if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} M=null; }
-  else { var o=ciE(c), p=r==='km'?(o.keyman||(o.keyman=kmBlank())):o.contacts[i]; if(!p)return; if((p[f]||'')===v){ return; } p[f]=v; delete p._new; persist('담당정보',c+' '+(r==='km'?'키맨':'담당자')+' '+({n:'이름',pos:'직책',dept:'부서',p:'휴대전화',email:'이메일',m:'비고'}[f]||f)+' 수정'); }
+  if(f==='tel'||f==='p')v=telFmt(v); if(t.value!==v)t.value=v;
+  if(f==='tel'){ var nv=telBoth(c,'tel',v); t.value=nv; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} M=null; }
+  else { var o=ciE(c), p=r==='km'?(o.keyman||(o.keyman=kmBlank())):o.contacts[i]; if(!p)return; if((p[f]||'')===v){ return; } p[f]=v; delete p._new; ejAdd({c:c,k:'ci',r:r==='km'?'km':'c',i:r==='km'?0:i,f:f,v:v}); persist('담당정보',c+' '+(r==='km'?'키맨':'담당자')+' '+({n:'이름',pos:'직책',dept:'부서',p:'휴대전화',email:'이메일',m:'비고'}[f]||f)+' 수정'); }
   t.title=t.value; t.classList.add('sv'); setTimeout(function(){ t.classList.remove('sv'); },900); if(S.cust===c)drawDrawer(); }
-function ctAct(a,c,i){
+function ctAct(a,c,i){ if(a!=='add')ejDrop(c);
   var o=ciE(c), cs=o.contacts, p=cs[i];
   if(a==='add'){ var o0=ciE(c); o0.contacts=o0.contacts||[]; o0.contacts.push(Object.assign(kmBlank(),{_new:1})); var ni=o0.contacts.length-1; if(S.ct.k==='none'||S.ct.k==='km'){ S.ct.k=''; S.ct.q=c; } S.ct.st=false;
     render._keep=true; render(); var inp=D.querySelector('#crBody tr[data-c="'+(W.CSS&&CSS.escape?CSS.escape(c):c)+'"] .ctf[data-r="c"][data-i="'+ni+'"][data-cf2="n"]'); if(inp){ inp.focus(); try{ inp.scrollIntoView({block:'center'}); }catch(_e){} } return; }
@@ -70625,11 +70654,11 @@ function drGoPt(c){ if(c)openCust(c,'info'); else { S.dtab='info'; drawDrawer();
 function drawerChange(e){
   var t=e.target, dr=$('#crDr'), c=(dr&&dr.getAttribute('data-c'))||S.cust; if(!c||!t)return;
   var flash=function(){ t.classList.add('sv'); setTimeout(function(){ t.classList.remove('sv'); },900); drBody(); };
-  if(t.hasAttribute('data-af')){ var f=t.getAttribute('data-af'); if(typeof addrSave==='function'){ var nv=addrSave(c,f,t.value); if(nv!=null&&t.value!==nv)t.value=nv; } try{ if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} M=null; flash(); return; }
+  if(t.hasAttribute('data-af')){ var f=t.getAttribute('data-af'); if(f==='tel'||f==='fax'){ var tv=telFmt(t.value); t.value=telBoth(c,f,tv); try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} } else if(typeof addrSave==='function'){ var nv=addrSave(c,f,t.value); if(nv!=null&&t.value!==nv)t.value=nv; ejAdd({c:c,k:'ad',f:f,v:nv!=null?nv:t.value}); } try{ if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} M=null; flash(); return; }
   if(t.hasAttribute('data-cf')){ var o=ciE(c); o[t.getAttribute('data-cf')]=t.value.trim(); persist('담당정보',c+' '+(t.getAttribute('data-cf')==='staff'?'직원수':'접수방법')+' 변경'); flash(); return; }
   if(t.hasAttribute('data-mg')){ var k=t.getAttribute('data-mg'), v=t.value.trim(); state.mgrOverride=state.mgrOverride||{}; var rec=Object.assign({},(typeof mgrRec==='function'?mgrRec(c):null)||{}); if((rec[k]||'')===v)return; if(v)rec[k]=v; else delete rec[k]; state.mgrOverride[c]=rec; persist('담당자',c+' '+({e:'영업',s:'고객관리',t:'기술개발'})[k]+' → '+(v||'미배정')); flash(); return; }
   if(t.hasAttribute('data-kmsel')){ var trk=t.closest('tr'), rk=trk.getAttribute('data-pr'), ik=+trk.getAttribute('data-pi'); kmSet(c,rk,ik,t.value==='km'); drawDrawer(); render._keep=true; render(); return; }
-  if(t.hasAttribute('data-pf')){ var tr=t.closest('tr'), role=tr.getAttribute('data-pr'), i=+tr.getAttribute('data-pi'), o2=ciE(c), f2=t.getAttribute('data-pf'); if(role==='km'){ o2.keyman[f2]=t.value.trim(); } else { while(o2.contacts.length<=i)o2.contacts.push({n:'',pos:'',dept:'',p:'',email:'',m:''}); o2.contacts[i][f2]=t.value.trim(); } persist('담당정보',c+(role==='km'?' 키맨 수정':' 담당정보 수정')); flash(); return; }
+  if(t.hasAttribute('data-pf')){ var tr=t.closest('tr'), role=tr.getAttribute('data-pr'), i=+tr.getAttribute('data-pi'), o2=ciE(c), f2=t.getAttribute('data-pf'); if(f2==='p'){ var pv=telFmt(t.value); if(pv!==t.value)t.value=pv; } if(role==='km'){ o2.keyman=o2.keyman||kmBlank(); o2.keyman[f2]=t.value.trim(); } else { while(o2.contacts.length<=i)o2.contacts.push({n:'',pos:'',dept:'',p:'',email:'',m:''}); o2.contacts[i][f2]=t.value.trim(); } ejAdd({c:c,k:'ci',r:role==='km'?'km':'c',i:role==='km'?0:i,f:f2,v:t.value.trim()}); persist('담당정보',c+(role==='km'?' 키맨 수정':' 담당정보 수정')); flash(); return; }
 }
 function drawerClick(e){
   var t=e.target, c=S.cust; if(!t||!t.closest)return;
@@ -70644,7 +70673,7 @@ function drawerClick(e){
   var rgf=t.closest('[data-rgfocus]'); if(rgf){ rgFocus(rgf.getAttribute('data-rgfocus')); return; }
   var dt=t.closest('[data-dt]'); if(dt){ S.dtab=dt.getAttribute('data-dt'); drawDrawer(); var b=$('#crDr .dr-bd'); if(b)b.scrollTop=0; return; }
   if(t.closest('[data-padd]')){ var o=ciE(c); o.contacts.push({n:'',pos:'',dept:'',p:'',email:'',m:''}); drawDrawer(); var ins=$$('#crDr tr[data-pr="c"]'); var last=ins[ins.length-1]; if(last){ var i0=last.querySelector('input'); if(i0)i0.focus(); } return; }
-  if(t.closest('[data-pdel]')){ var tr=t.closest('tr'), i=+tr.getAttribute('data-pi'), o2=ciE(c), p=o2.contacts[i]||{}; if(p.n&&!confirm((p.n||'')+' 담당자를 지울까요?'))return; o2.contacts.splice(i,1); persist('담당정보',c+' 담당자 삭제'); drawDrawer(); drBody(); return; }
+  if(t.closest('[data-pdel]')){ ejDrop(c); var tr=t.closest('tr'), i=+tr.getAttribute('data-pi'), o2=ciE(c), p=o2.contacts[i]||{}; if(p.n&&!confirm((p.n||'')+' 담당자를 지울까요?'))return; o2.contacts.splice(i,1); persist('담당정보',c+' 담당자 삭제'); drawDrawer(); drBody(); return; }
   if(t.closest('[data-nxadd]')){ var d=$('#crNxD').value, x=$('#crNxX').value.trim(); if(!d||!x){ toast('기한·내용 입력'); return; } var o3=ciE(c); o3.crmN={d:d,x:x,by:me(),at:Date.now()}; persist('고객관리',c+' 다음 할 일 '+d); toast('다음 할 일 등록'); render._keep=true; render(); return; }
   if(t.closest('[data-nxdone]')){ var o4=ciE(c), n=o4.crmN; if(!n)return; o4.crmA=o4.crmA||{}; o4.crmA[uid()]={d:ymd(today()),t:'완료',x:n.x+(n.d?(' (기한 '+n.d+')'):''),by:me(),at:Date.now()}; o4.crmN=null; persist('고객관리',c+' 할 일 완료'); toast('완료 · 활동 기록으로 옮김'); render._keep=true; render(); return; }
   if(t.closest('[data-aadd]')){ var ad=$('#crAD').value, at=$('#crAT').value, ax=$('#crAX').value.trim(); if(!ax){ toast('내용 입력'); $('#crAX').focus(); return; } var o5=ciE(c); o5.crmA=o5.crmA||{}; o5.crmA[uid()]={d:ad||ymd(today()),t:at,x:ax,by:me(),at:Date.now()};
@@ -70707,7 +70736,7 @@ function bind(r){
     if(t.closest&&t.closest('#crDr')){ drawerChange(e); return; }
     if(t.classList&&t.classList.contains('ctf')){ ctSave(t); return; }
     if(t.classList&&t.classList.contains('acf')){ var tr0=t.closest('tr[data-c]'), c0=tr0&&tr0.getAttribute('data-c'), f0=t.getAttribute('data-acf'); if(!c0||typeof addrSave!=='function')return;
-      var nv0=addrSave(c0,f0,t.value); if(nv0!=null&&t.value!==nv0)t.value=nv0; t.title=t.value; try{ if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} M=null;
+      var nv0; if(f0==='tel'||f0==='fax'){ nv0=telBoth(c0,f0,telFmt(t.value)); try{ saveSettings(); }catch(_e){} } else { nv0=addrSave(c0,f0,t.value); ejAdd({c:c0,k:'ad',f:f0,v:nv0!=null?nv0:t.value}); } if(nv0!=null&&t.value!==nv0)t.value=nv0; t.title=t.value; try{ if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} M=null;
       t.classList.add('sv'); setTimeout(function(){ t.classList.remove('sv'); },900); return; }
     if(t.id==='crPerson'){ S.person=t.value; render._keep=true; render(); }
     else if(t.id==='crRg'){ S.rg=t.value; render._keep=true; render(); }
@@ -70858,6 +70887,7 @@ function tick(){
   if(!opened){ opened=true; shell().classList.add('on'); crmOn(1); render(); try{ history.replaceState(hstate(),''); }catch(_e){} lastSig=sigNow(); setTimeout(function(){ pull(false); },4000); return; }
   if(!r.classList.contains('on'))r.classList.add('on'); crmOn(1);
   paintSync();
+  var ej=0; try{ ej=ejCheck(); }catch(_e){} if(ej)lastSig='';   /* v2286 : 덮인 값 다시 씌웠으면 화면도 다시 그림 */
   var s=sigNow(); if(s!==lastSig){ var a=D.activeElement, typing=a&&r.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName); if(!typing){ lastSig=s; M=null; render._keep=true; render(); } }
 }
 setInterval(tick,700);
