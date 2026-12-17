@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2306';
+<script>window.APP_BUILD='v2307';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -29195,6 +29195,7 @@ function mvTabBar(){
     +'<b style="font-size:12px;color:#64748b">재고 기준월</b>'+sel
     +'<span style="width:1px;height:20px;background:#e2e8f0;margin:0 4px"></span>'+tabs
     +'<span style="flex:1"></span>'
+    +'<button class="btn ghost" id="mvDispRptV2307" title="폐기 체크 품목·검토 후보·사용 유지 품목을 엑셀 보고서로" style="font-size:12.5px;padding:7px 13px;color:#b91c1c;border-color:#fca5a5;background:#fff">🗑 폐기 보고서</button>'
     +'<button class="btn" id="mvUp" style="background:#0d9488;border-color:#0d9488;font-size:12.5px;padding:7px 13px">📥 재고 엑셀 불러오기</button>'
     +'</div>';
 }
@@ -29206,6 +29207,7 @@ function mvBind(rerender){
     b.addEventListener('click',function(){ MV.ui.tab=b.dataset.t; MV._noRestore=true; if(typeof state!=='undefined'){state.sortKey=null;state._search='';} mvSave(); mvRender(); });
   });
   var u=document.getElementById('mvUp'); if(u)u.addEventListener('click',mvUpload);
+  var _rp=document.getElementById('mvDispRptV2307'); if(_rp)_rp.addEventListener('click',function(){ try{ mvDispReportV2307(); }catch(e){ alert('폐기 보고서 오류: '+(e.message||e)); } });
 }
 
 /* ---------- 작은 차트(막대) ---------- */
@@ -30403,6 +30405,80 @@ function mvTabMat(){
 
 /* ==================== TAB 5 · 악성·장기체류 ==================== */
 /* v467 : 폐기 체크 — 🗑️ 폐기검토 분석(state.inv.dispose)과 같은 키를 씁니다 */
+function mvUseMapV2307(){ try{ return (state.inv&&state.inv.useKeepV2307)||{}; }catch(e){ return {}; } }
+/* v2307 : 폐기 보고서 엑셀 — 요약·폐기 대상·검토 후보·사용 유지·처리 절차 */
+function mvDispReportV2307(){
+  if(typeof XLSX==='undefined'){ alert('엑셀 모듈을 아직 못 불러옴'); return; }
+  var D=mvDeadData(), all=D.arr||[], ym=MV.ui.cur, DM=mvDispMap(), UM=mvUseMapV2307();
+  var K=function(o){ return mvDispKey(o); };
+  var tot=all.reduce(function(a,o){return a+(o.amt||0);},0);
+  var fD=function(d){ try{ return d?((typeof fmtD==='function')?fmtD(d):new Date(d).toISOString().slice(0,10)):''; }catch(e){ return ''; } };
+  var uc=function(o){ return o.stock>0?Math.round(o.amt/o.stock*100)/100:0; };
+  var dsp=all.filter(function(o){return DM[K(o)];}).sort(function(a,b){return b.amt-a.amt;});
+  var use=all.filter(function(o){return UM[K(o)]&&!DM[K(o)];}).sort(function(a,b){return b.amt-a.amt;});
+  var cand=all.filter(function(o){return !DM[K(o)]&&!UM[K(o)]&&(o.verdict==='출고·소요 없음'||o.verdict==='12개월↑ 장기체류');}).sort(function(a,b){return b.amt-a.amt;});
+  var sum=function(L){return L.reduce(function(a,o){return a+(o.amt||0);},0);};
+  var pct=function(a,b){return b?Math.round(a/b*1000)/10:0;};
+  var advise=function(o){
+    if(o.cat==='원자재') return o.verdict==='출고·소요 없음'?'타 품목 전용 가능성 검토 → 불가 시 고철 매각':'소요 계획 확인 후 발주 중지·전용';
+    if(/OEM|상품/.test(o.cat||'')) return '고객사 반품·재판매 협의 우선';
+    if(o.verdict==='출고·소요 없음') return '단종 여부 영업 확인 → 고객 재고 매각 또는 폐기';
+    return '고객 재판매 제안 → 규격 통합 재가공 → 고철 매각 순 검토';
+  };
+  var today=new Date(), td=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+  var wb=XLSX.utils.book_new();
+  /* 1 요약 */
+  var A=[['재고 폐기 검토 보고서'],[],
+    ['재고 기준월',mvYmLabel(ym)],['작성일',td],['작성 기준','재고 엑셀(기준월 스냅샷) + 매출 출고 이력 · 금액=재고금액(장부가)'],[],
+    ['■ 핵심 지표','품목 수','금액(원)','전체 재고 대비'],
+    ['전체 재고',all.length,tot,1],
+    ['폐기 확정(체크)',dsp.length,sum(dsp),tot?sum(dsp)/tot:0],
+    ['폐기 검토 후보(미체크, 무출고·12개월↑)',cand.length,sum(cand),tot?sum(cand)/tot:0],
+    ['사용 유지(체크)',use.length,sum(use),tot?sum(use)/tot:0],[],
+    ['■ 판정별 재고','품목 수','금액(원)','비중']];
+  ['출고·소요 없음','12개월↑ 장기체류','6~12개월','3~6개월','정상'].forEach(function(v){ var L=all.filter(function(o){return o.verdict===v;}); A.push([v,L.length,sum(L),tot?sum(L)/tot:0]); });
+  A.push([]); A.push(['■ 폐기 확정 · 구분별','품목 수','금액(원)','폐기 금액 비중']);
+  var by=function(L,f){ var m={}; L.forEach(function(o){ var k=f(o)||'(미지정)'; m[k]=m[k]||{n:0,a:0}; m[k].n++; m[k].a+=o.amt||0; }); return Object.keys(m).sort(function(a,b){return m[b].a-m[a].a;}).map(function(k){return [k,m[k].n,m[k].a];}); };
+  var sd=sum(dsp);
+  by(dsp,function(o){return o.cat;}).forEach(function(r){ A.push([r[0],r[1],r[2],sd?r[2]/sd:0]); });
+  A.push([]); A.push(['■ 폐기 확정 · 보관장소별','품목 수','금액(원)','폐기 금액 비중']);
+  by(dsp,function(o){return o.loc;}).forEach(function(r){ A.push([r[0],r[1],r[2],sd?r[2]/sd:0]); });
+  A.push([]); A.push(['■ 검토 의견']);
+  A.push(['1. 폐기 확정 '+dsp.length+'품목 '+mvWon(sd)+'원은 결재 후 재고자산폐기손실(영업외비용)로 처리, 장부가 기준']);
+  A.push(['2. 폐기 검토 후보 '+cand.length+'품목 '+mvWon(sum(cand))+'원은 영업·생산 확인 후 «사용» 또는 «폐기»로 분류 필요']);
+  A.push(['3. 처분 순서: ①고객 재판매·반품 협의 ②규격 통합 재가공(타 품목 전용) ③고철 매각(잡이익) ④폐기']);
+  A.push(['4. 세무 증빙: 폐기 전·후 사진, 폐기 확인서(일자·품목·수량·입회자), 고철 매각 계산서·계량표 보관']);
+  A.push(['5. 재발 방지: 신규·단종 품목 발주 전 최근 출고 확인, 6~12개월 품목 월 단위 소진율 추적']);
+  var ws=XLSX.utils.aoa_to_sheet(A); ws['!cols']=[{wch:44},{wch:12},{wch:18},{wch:14}];
+  Object.keys(ws).forEach(function(c){ if(c[0]==='!')return; var col=c.replace(/\d+/g,''); var cl=ws[c];
+    if(col==='C'&&typeof cl.v==='number')cl.z='#,##0'; if(col==='D'&&typeof cl.v==='number'&&cl.v<=1)cl.z='0.0%'; });
+  ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:3}}];
+  XLSX.utils.book_append_sheet(wb,ws,'요약');
+  /* 2~4 목록 */
+  var head=['No','구분','품번','품명','규격','보관장소','재고수량','단위','단가(원)','재고금액(원)','금액 비중','최종출고일','경과(개월)','판정','비고'];
+  var mk=function(L,extra,extraHead){
+    var R=[head.concat(extraHead||[])];
+    L.forEach(function(o,i){ R.push([i+1,o.cat||'',o.code||'',o.name||'',o.spec||'',o.loc||'',o.stock||0,o.unit||'',uc(o),o.amt||0,tot?(o.amt||0)/tot:0,o.basis==='소요기준'?'(원자재·소요기준)':fD(o.last),o.idle==null?'∞':o.idle,o.verdict||'',o.note||''].concat(extra?extra(o):[])); });
+    R.push(['합계','','','','','',L.reduce(function(a,o){return a+(o.stock||0);},0),'','',sum(L),tot?sum(L)/tot:0]);
+    var w=XLSX.utils.aoa_to_sheet(R);
+    w['!cols']=[{wch:5},{wch:8},{wch:14},{wch:22},{wch:34},{wch:12},{wch:10},{wch:6},{wch:10},{wch:14},{wch:9},{wch:12},{wch:9},{wch:15},{wch:20},{wch:30},{wch:14},{wch:12},{wch:12}];
+    w['!autofilter']={ref:'A1:'+XLSX.utils.encode_col(R[0].length-1)+'1'};
+    Object.keys(w).forEach(function(c){ if(c[0]==='!')return; var col=c.replace(/\d+/g,''); var cl=w[c]; if(typeof cl.v!=='number')return;
+      if(col==='G'||col==='J')cl.z='#,##0'; if(col==='I')cl.z='#,##0.##'; if(col==='K')cl.z='0.00%'; });
+    return w;
+  };
+  XLSX.utils.book_append_sheet(wb,mk(dsp,function(o){return [advise(o),'',''];},['처분 방법(권고)','처분 예정일','승인']),'폐기 대상');
+  XLSX.utils.book_append_sheet(wb,mk(cand,function(o){return [advise(o),''];},['권고 조치','담당 확인(사용/폐기)']),'검토 후보');
+  XLSX.utils.book_append_sheet(wb,mk(use,function(o){return ['',''];},['사용 계획','예상 소진월']),'사용 유지');
+  /* 5 결재 */
+  var P=[['폐기 처리 결재'],[],['구분','담당','팀장','상무','대표'],['서명','','','',''],[],
+    ['폐기 대상',dsp.length+'품목'],['폐기 금액(장부가)',sd],['처리 예정일',''],['입회자',''],['처리 방법','고철 매각 / 위탁 폐기 / 재가공 (해당 표시)'],[],
+    ['※ 폐기 대상 시트의 처분 방법·예정일 확정 후 결재']];
+  var wp=XLSX.utils.aoa_to_sheet(P); wp['!cols']=[{wch:20},{wch:16},{wch:14},{wch:14},{wch:14}]; if(wp.B7)wp.B7.z='#,##0';
+  XLSX.utils.book_append_sheet(wb,wp,'결재');
+  XLSX.writeFile(wb,'재고_폐기보고서_'+String(ym).replace(/[^0-9]/g,'')+'_'+td.replace(/-/g,'')+'.xlsx');
+}
+try{window.mvDispReportV2307=mvDispReportV2307;window.mvUseMapV2307=mvUseMapV2307;}catch(_e){}
 function mvDispMap(){ try{ return (state.inv&&state.inv.dispose)||{}; }catch(e){ return {}; } }
 function mvDispKey(o){ return (o.code||'(미상)')+'\u2502'+(o.spec||''); }
 function mvDeadData(){
@@ -30563,6 +30639,9 @@ function mvTabDead(){
     {k:'spec',t:'규격',cls:'l',cell:function(o){return mvEsc(o.spec||'');},sortVal:function(o){return o.spec||'';}},
     {k:'loc',t:'보관',cell:function(o){return '<span class="sub2">'+mvEsc(o.loc)+'</span>';},sortVal:function(o){return o.loc;}},
     /* v467 : 사용업체 열 대신 폐기 체크박스 — 🗑️ 폐기검토 분석과 같은 목록을 공유합니다 */
+    {k:'use',t:'사용',cell:function(o){ var k=mvDispKey(o), on=!!(mvUseMapV2307()[k]);
+        return '<span onclick="event.stopPropagation()" title="체크하면 계속 사용 품목 → 폐기 보고서 «사용 유지»"><input type="checkbox" class="mvuseckV2307" data-k="'+mvEsc(k)+'"'+(on?' checked':'')+' style="cursor:pointer;width:15px;height:15px;accent-color:#16a34a"></span>'; },
+      sortVal:function(o){ return mvUseMapV2307()[mvDispKey(o)]?1:0; }},
     {k:'dispose',t:'폐기',cell:function(o){ var k=mvDispKey(o), on=!!(mvDispMap()[k]);
         return '<span onclick="event.stopPropagation()" title="체크하면 🗑️ 폐기검토 분석의 «폐기» 목록에 함께 반영됩니다"><input type="checkbox" class="mvdispck" data-k="'+mvEsc(k)+'"'+(on?' checked':'')
           +' style="cursor:pointer;width:16px;height:16px;accent-color:#dc2626"></span>'; },
@@ -30586,7 +30665,10 @@ function mvTabDead(){
       {k:'code',t:'품번',cls:'l',cell:function(o){return '<span style="white-space:nowrap">'+mvEsc(o.code||'')+'</span>';},sortVal:function(o){return o.code||'';}},
       {k:'label',t:'품명',cls:'l',cell:function(o){return mvEsc(o.name||o.code||'');},sortVal:function(o){return o.name||'';}},
       {k:'spec',t:'규격',cls:'l',cell:function(o){return '<span title="'+mvEsc(o.spec||'')+'" style="display:inline-block;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle">'+mvEsc(o.spec||'')+'</span>';},sortVal:function(o){return o.spec||'';}},
-      {k:'dispose',t:'폐기',cell:function(o){ var k=mvDispKey(o), on=!!(mvDispMap()[k]);
+      {k:'use',t:'사용',cell:function(o){ var k=mvDispKey(o), on=!!(mvUseMapV2307()[k]);
+        return '<span onclick="event.stopPropagation()" title="체크하면 계속 사용 품목 → 폐기 보고서 «사용 유지»"><input type="checkbox" class="mvuseckV2307" data-k="'+mvEsc(k)+'"'+(on?' checked':'')+' style="cursor:pointer;width:15px;height:15px;accent-color:#16a34a"></span>'; },
+      sortVal:function(o){ return mvUseMapV2307()[mvDispKey(o)]?1:0; }},
+    {k:'dispose',t:'폐기',cell:function(o){ var k=mvDispKey(o), on=!!(mvDispMap()[k]);
           return '<span onclick="event.stopPropagation()"><input type="checkbox" class="mvdispck" data-k="'+mvEsc(k)+'"'+(on?' checked':'')
             +' style="cursor:pointer;width:15px;height:15px;accent-color:#dc2626"></span>'; },
         sortVal:function(o){ return mvDispMap()[mvDispKey(o)]?1:0; }},
@@ -30613,6 +30695,16 @@ function mvTabDead(){
     {controlsHtml:mvTabBar()+pickBar+chips, pageLimit:200, tableClass:(_mon?'mv-tbl mv-mon-tbl':'mv-tbl'),
      total:{label:'합 계',amt:tot,cells:{amt:mvWon(tot),share:mvPct(tot,totAll).toFixed(1)+'%'}},
      afterDraw:function(){
+       document.querySelectorAll('#result .mvuseckV2307').forEach(function(ck){
+         ck.addEventListener('mousedown',function(e){ e.stopPropagation(); });
+         ck.addEventListener('click',function(e){ e.stopPropagation(); });
+         ck.addEventListener('change',function(e){ e.stopPropagation(); var k=ck.dataset.k;
+           try{ state.inv=state.inv||{}; state.inv.useKeepV2307=state.inv.useKeepV2307||{}; state.inv.dispose=state.inv.dispose||{};
+             if(ck.checked){ state.inv.useKeepV2307[k]=true; delete state.inv.dispose[k]; } else delete state.inv.useKeepV2307[k];
+             if(typeof logEdit==='function')logEdit('재고',k+' 사용체크'+(ck.checked?'':' 해제'));
+             if(typeof saveSettings==='function')saveSettings(); }catch(_e){}
+           mvRender(); });
+       });
        document.querySelectorAll('#result .mvdispck').forEach(function(ck){
          ck.addEventListener('mousedown',function(e){ e.stopPropagation(); });
          ck.addEventListener('click',function(e){ e.stopPropagation(); });
@@ -30622,6 +30714,7 @@ function mvTabDead(){
            try{
              state.inv=state.inv||{}; state.inv.dispose=state.inv.dispose||{};
              if(ck.checked)state.inv.dispose[k]=true; else delete state.inv.dispose[k];
+             if(ck.checked&&state.inv.useKeepV2307)delete state.inv.useKeepV2307[k];
              if(typeof logEdit==='function')logEdit('재고',k+' 폐기체크'+(ck.checked?'':' 해제'));
              if(typeof saveSettings==='function')saveSettings();
            }catch(_e){}
@@ -30636,6 +30729,7 @@ function mvTabDead(){
            z.innerHTML=cols.map(function(c){ var h='';
              if(c.k==='stock')h='<span style="color:#475569">'+mvWon(o.amt||0)+'원</span>';
              else if(c.k==='label')h='<span style="color:#64748b">전월 대비 증감</span>';
+             else if(c.k==='spec'){ var uc=(o.stock>0)?o.amt/o.stock:0; h='<span style="color:#475569">제품원가 '+(uc?(uc>=100?mvWon(Math.round(uc)):(Math.round(uc*100)/100).toLocaleString()):'-')+'원'+(o.unit?' / '+mvEsc(o.unit):'')+'</span>'; }
              else { var mm=/^mon(\d+)$/.exec(c.k); if(mm){ var m=+mm[1], v=a[m], p=m>1?a[m-1]:null;
                if(v!=null&&p!=null){ var d=v-p; h='<span style="color:'+(d>0?'#2563eb':d<0?'#dc2626':'#94a3b8')+'">'+(d>0?'+':'')+mvNum(d)+'</span>'; } } }
              return '<td style="background:#f1f6fd;font-size:11.5px;font-weight:400;padding-top:4px;padding-bottom:4px;'+(c.cls==='l'?'text-align:left':'text-align:right')+'">'+h+'</td>'; }).join('');
