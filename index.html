@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2307';
+<script>window.APP_BUILD='v2308';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30584,30 +30584,35 @@ function mvTabDead(){
   var D=mvDeadData(), all=D.arr, ym=MV.ui.cur;
   var f=MV.ui.deadFilter||'전체';
   /* ── v464 : 구분 · 보관장소 버튼 ───────────────────────────── */
-  var fc=MV.ui.deadCat||'전체', fl=MV.ui.deadLoc||'전체';
+  /* v2308 : 구분·보관장소 여러 개 선택(MV.ui.deadCatsV/deadLocsV 배열, 빈 배열=전체), 버튼마다 폐기 합계 금액 */
+  var _arrU=function(x,old){ if(Array.isArray(x))return x.slice(); return (old&&old!=='전체')?[old]:[]; };
+  var fcs=_arrU(MV.ui.deadCatsV,MV.ui.deadCat), fls=_arrU(MV.ui.deadLocsV,MV.ui.deadLoc);
   var catOrder=['원자재','제품','반제품','부자재','상품','OEM','기타'];
   var catsAll=Array.from(new Set(all.map(function(o){return o.cat;})))
       .sort(function(a,b){ var ia=catOrder.indexOf(a),ib=catOrder.indexOf(b); return (ia<0?99:ia)-(ib<0?99:ib); });
-  if(fc!=='전체'&&catsAll.indexOf(fc)<0){ fc='전체'; MV.ui.deadCat='전체'; }
-  var catArr=(fc==='전체')?all:all.filter(function(o){return o.cat===fc;});
+  fcs=fcs.filter(function(v){return catsAll.indexOf(v)>=0;});
+  var catArr=(!fcs.length)?all:all.filter(function(o){return fcs.indexOf(o.cat)>=0;});
   var locsAll=[]; catArr.forEach(function(o){ Object.keys(o.byLoc||{}).forEach(function(L){ if(locsAll.indexOf(L)<0)locsAll.push(L); }); });
   locsAll.sort(function(a,b){ var sa=0,sb=0; catArr.forEach(function(o){sa+=(o.byLoc[a]||0);sb+=(o.byLoc[b]||0);}); return sb-sa; });
-  if(fl!=='전체'&&locsAll.indexOf(fl)<0){ fl='전체'; MV.ui.deadLoc='전체'; }
-  /* 보관장소를 고르면 그 장소의 재고금액·수량만 보여준다 */
+  fls=fls.filter(function(v){return locsAll.indexOf(v)>=0;});
+  MV.ui.deadCatsV=fcs; MV.ui.deadLocsV=fls;
   var pick=function(o){
-    if(fl==='전체') return o;
-    var c=Object.assign({},o); c.amt=o.byLoc[fl]||0; c.stock=o.byLocStock[fl]||0; c.loc=fl; return c;
+    if(!fls.length) return o;
+    var c=Object.assign({},o); c.amt=0; c.stock=0; var Ls=[];
+    fls.forEach(function(L){ if(o.byLoc[L]!=null){ c.amt+=o.byLoc[L]||0; c.stock+=o.byLocStock[L]||0; Ls.push(L);} });
+    c.loc=Ls.join(','); return c;
   };
-  var arr=catArr.filter(function(o){ return fl==='전체'||(o.byLoc&&o.byLoc[fl]!=null); }).map(pick);
-  var catCnt={},catAmt={}; all.forEach(function(o){ catCnt[o.cat]=(catCnt[o.cat]||0)+1; catAmt[o.cat]=(catAmt[o.cat]||0)+o.amt; });
-  var locCnt={},locAmt={}; catArr.forEach(function(o){ Object.keys(o.byLoc||{}).forEach(function(L){ locCnt[L]=(locCnt[L]||0)+1; locAmt[L]=(locAmt[L]||0)+o.byLoc[L]; }); });
-  var allAmt=all.reduce(function(a,o){return a+o.amt;},0);
-  var catAllCnt=all.length, locAllCnt=catArr.length, locAllAmt=catArr.reduce(function(a,o){return a+o.amt;},0);
-  var pickChip=mvPickChip;
-  var catChips=['전체'].concat(catsAll).map(function(v){ var on=(fc===v);
-      return pickChip('mvdcchip',v,on,(v==='전체'?catAllCnt:(catCnt[v]||0)),(v==='전체'?allAmt:(catAmt[v]||0)), v==='전체'?'#475569':mvCatCol(v), allAmt); }).join('');
-  var locChips=['전체'].concat(locsAll).map(function(v){ var on=(fl===v);
-      return pickChip('mvdlchip',v,on,(v==='전체'?locAllCnt:(locCnt[v]||0)),(v==='전체'?locAllAmt:(locAmt[v]||0)), on?'#1e3a5f':'#475569', locAllAmt); }).join('');
+  var arr=catArr.filter(function(o){ return !fls.length||fls.some(function(L){return o.byLoc&&o.byLoc[L]!=null;}); }).map(pick);
+  var _DM=mvDispMap(), _isD=function(o){return !!_DM[mvDispKey(o)];};
+  var catCnt={},catAmt={},catDsp={}; all.forEach(function(o){ catCnt[o.cat]=(catCnt[o.cat]||0)+1; catAmt[o.cat]=(catAmt[o.cat]||0)+o.amt; if(_isD(o))catDsp[o.cat]=(catDsp[o.cat]||0)+o.amt; });
+  var locCnt={},locAmt={},locDsp={}; catArr.forEach(function(o){ var d=_isD(o); Object.keys(o.byLoc||{}).forEach(function(L){ locCnt[L]=(locCnt[L]||0)+1; locAmt[L]=(locAmt[L]||0)+o.byLoc[L]; if(d)locDsp[L]=(locDsp[L]||0)+o.byLoc[L]; }); });
+  var allAmt=all.reduce(function(a,o){return a+o.amt;},0), allDsp=all.reduce(function(a,o){return a+(_isD(o)?o.amt:0);},0);
+  var catAllCnt=all.length, locAllCnt=catArr.length, locAllAmt=catArr.reduce(function(a,o){return a+o.amt;},0), locAllDsp=catArr.reduce(function(a,o){return a+(_isD(o)?o.amt:0);},0);
+  var dTag=function(h,d){ if(!(d>0))return h; return h.replace(/<\/button>$/,'<span style="margin-left:5px;padding:0 6px;border-radius:8px;background:#fee2e2;color:#b91c1c;font-size:11px;font-weight:700">🗑 '+mvWon(Math.round(d/10000))+'만</span></button>'); };
+  var catChips=['전체'].concat(catsAll).map(function(v){ var on=(v==='전체')?!fcs.length:fcs.indexOf(v)>=0;
+      return dTag(mvPickChip('mvdcchip',v,on,(v==='전체'?catAllCnt:(catCnt[v]||0)),(v==='전체'?allAmt:(catAmt[v]||0)), v==='전체'?'#475569':mvCatCol(v), allAmt),(v==='전체'?allDsp:catDsp[v])); }).join('');
+  var locChips=['전체'].concat(locsAll).map(function(v){ var on=(v==='전체')?!fls.length:fls.indexOf(v)>=0;
+      return dTag(mvPickChip('mvdlchip',v,on,(v==='전체'?locAllCnt:(locCnt[v]||0)),(v==='전체'?locAllAmt:(locAmt[v]||0)), on?'#1e3a5f':'#475569', locAllAmt),(v==='전체'?locAllDsp:locDsp[v])); }).join('');
   var _mon=!!MV.ui.deadMon, _MI=mvMonIdx();
   var pickBar='<div style="display:flex;flex-direction:column;gap:7px;margin:2px 0 8px">'
     +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12px;color:#64748b;min-width:56px">구분</b>'+catChips+'</div>'
@@ -30639,9 +30644,6 @@ function mvTabDead(){
     {k:'spec',t:'규격',cls:'l',cell:function(o){return mvEsc(o.spec||'');},sortVal:function(o){return o.spec||'';}},
     {k:'loc',t:'보관',cell:function(o){return '<span class="sub2">'+mvEsc(o.loc)+'</span>';},sortVal:function(o){return o.loc;}},
     /* v467 : 사용업체 열 대신 폐기 체크박스 — 🗑️ 폐기검토 분석과 같은 목록을 공유합니다 */
-    {k:'use',t:'사용',cell:function(o){ var k=mvDispKey(o), on=!!(mvUseMapV2307()[k]);
-        return '<span onclick="event.stopPropagation()" title="체크하면 계속 사용 품목 → 폐기 보고서 «사용 유지»"><input type="checkbox" class="mvuseckV2307" data-k="'+mvEsc(k)+'"'+(on?' checked':'')+' style="cursor:pointer;width:15px;height:15px;accent-color:#16a34a"></span>'; },
-      sortVal:function(o){ return mvUseMapV2307()[mvDispKey(o)]?1:0; }},
     {k:'dispose',t:'폐기',cell:function(o){ var k=mvDispKey(o), on=!!(mvDispMap()[k]);
         return '<span onclick="event.stopPropagation()" title="체크하면 🗑️ 폐기검토 분석의 «폐기» 목록에 함께 반영됩니다"><input type="checkbox" class="mvdispck" data-k="'+mvEsc(k)+'"'+(on?' checked':'')
           +' style="cursor:pointer;width:16px;height:16px;accent-color:#dc2626"></span>'; },
@@ -30665,10 +30667,7 @@ function mvTabDead(){
       {k:'code',t:'품번',cls:'l',cell:function(o){return '<span style="white-space:nowrap">'+mvEsc(o.code||'')+'</span>';},sortVal:function(o){return o.code||'';}},
       {k:'label',t:'품명',cls:'l',cell:function(o){return mvEsc(o.name||o.code||'');},sortVal:function(o){return o.name||'';}},
       {k:'spec',t:'규격',cls:'l',cell:function(o){return '<span title="'+mvEsc(o.spec||'')+'" style="display:inline-block;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle">'+mvEsc(o.spec||'')+'</span>';},sortVal:function(o){return o.spec||'';}},
-      {k:'use',t:'사용',cell:function(o){ var k=mvDispKey(o), on=!!(mvUseMapV2307()[k]);
-        return '<span onclick="event.stopPropagation()" title="체크하면 계속 사용 품목 → 폐기 보고서 «사용 유지»"><input type="checkbox" class="mvuseckV2307" data-k="'+mvEsc(k)+'"'+(on?' checked':'')+' style="cursor:pointer;width:15px;height:15px;accent-color:#16a34a"></span>'; },
-      sortVal:function(o){ return mvUseMapV2307()[mvDispKey(o)]?1:0; }},
-    {k:'dispose',t:'폐기',cell:function(o){ var k=mvDispKey(o), on=!!(mvDispMap()[k]);
+      {k:'dispose',t:'폐기',cell:function(o){ var k=mvDispKey(o), on=!!(mvDispMap()[k]);
           return '<span onclick="event.stopPropagation()"><input type="checkbox" class="mvdispck" data-k="'+mvEsc(k)+'"'+(on?' checked':'')
             +' style="cursor:pointer;width:15px;height:15px;accent-color:#dc2626"></span>'; },
         sortVal:function(o){ return mvDispMap()[mvDispKey(o)]?1:0; }},
@@ -30689,7 +30688,7 @@ function mvTabDead(){
      +'<br>단, 안전재고 성격의 <b>공용 부자재</b>나 A/S 대응 품목은 제외 판단이 필요하니 <b>비고</b>란을 함께 확인하십시오.<br><b>행을 클릭하면</b> 제품은 그 품번을 구매한 <b>거래처 목록</b>이, 원자재는 그 소재를 쓰는 <b>제품 목록</b>이 바로 아래에 펼쳐집니다.');
 
   render('💀 악성·장기체류 재고 ('+mvYmLabel(ym)+')',
-    (fc==='전체'?'전체 구분':fc)+' · '+(fl==='전체'?'전체 보관장소':fl)+' · '
+    (fcs.length?fcs.join('·'):'전체 구분')+' · '+(fls.length?fls.join('·'):'전체 보관장소')+' · '
       +(f==='폐기'?'🗑 폐기 체크':(f==='전체'?'전체':f))+' '+mvWon(show.length)+'품목 · '+mvWon(tot)+'원',
     show, cols, 'amt', (_mon?(mvMonNote(_MI)+'<br>'+note):note),
     {controlsHtml:mvTabBar()+pickBar+chips, pageLimit:200, tableClass:(_mon?'mv-tbl mv-mon-tbl':'mv-tbl'),
@@ -30742,8 +30741,9 @@ function mvTabDead(){
      },
      onMount:function(){ try{setGlobalBar(false);}catch(e){} mvBind();
        document.querySelectorAll('#result .mvdchip').forEach(function(b){ b.addEventListener('click',function(){ MV.ui.deadFilter=b.dataset.v; mvSave(); mvRender(); }); });
-       document.querySelectorAll('#result .mvdcchip').forEach(function(b){ b.addEventListener('click',function(){ MV.ui.deadCat=b.dataset.v; MV.ui.deadLoc='전체'; MV.ui.deadFilter='전체'; mvSave(); mvRender(); }); });
-       document.querySelectorAll('#result .mvdlchip').forEach(function(b){ b.addEventListener('click',function(){ MV.ui.deadLoc=b.dataset.v; MV.ui.deadFilter='전체'; mvSave(); mvRender(); }); });
+       var _tg=function(key,v){ var a=Array.isArray(MV.ui[key])?MV.ui[key].slice():[]; if(v==='전체')a=[]; else { var i=a.indexOf(v); if(i>=0)a.splice(i,1); else a.push(v); } MV.ui[key]=a; };
+       document.querySelectorAll('#result .mvdcchip').forEach(function(b){ b.addEventListener('click',function(){ _tg('deadCatsV',b.dataset.v); MV.ui.deadCat='전체'; MV.ui.deadFilter='전체'; mvSave(); mvRender(); }); });
+       document.querySelectorAll('#result .mvdlchip').forEach(function(b){ b.addEventListener('click',function(){ _tg('deadLocsV',b.dataset.v); MV.ui.deadLoc='전체'; MV.ui.deadFilter='전체'; mvSave(); mvRender(); }); });
        var _dmb=document.getElementById('mvDeadMonBtn');
        if(_dmb)_dmb.addEventListener('click',function(){ MV.ui.deadMon=!MV.ui.deadMon; mvSave(); mvRender(); });
      }});
