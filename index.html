@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2305';
+<script>window.APP_BUILD='v2306';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -29268,6 +29268,7 @@ function mvRowExpand(cfg){
     var det=document.createElement('tr'); det.className='mvdet';
     det.innerHTML='<td colspan="'+cfg.ncols+'" style="background:#f8fbff;border-bottom:2px solid #dbe4ef;padding:11px 14px">'+html+'</td>';
     tr.parentNode.insertBefore(det,tr.nextSibling);
+    try{ if(cfg.after)cfg.after(tr,det,o); }catch(_eAf){}
     tr.style.background='#eef6ff';
     if(persist){ MV.ui[okey]=k; mvSave(); }
     var cb=det.querySelector('.mvdetclose');
@@ -29337,7 +29338,7 @@ function mvCustUnion(codes){
 function mvCustTableHTML(code,name,spec){
   var L=mvCustList(code);
   if(!mvHasSales()) return '<div style="padding:10px 2px;color:#dc2626;font-size:13px;font-weight:700">매출(출고) 자료가 없습니다 — 매출 파일을 불러오면 거래처별 출고 실적이 표시됩니다.</div>';
-  if(!L.length) return '<div style="padding:10px 2px;color:#dc2626;font-size:13px;font-weight:700">이 품번의 출고 이력이 전혀 없습니다 — 신규 등록품이거나 단종품일 수 있습니다.</div>';
+  if(!L.length) return '<div style="padding:10px 2px;color:#dc2626;font-size:13px;font-weight:400">이 품번의 출고 이력이 전혀 없습니다 — 신규 등록품이거나 단종품일 수 있습니다.</div>';
   var tot=L.reduce(function(a,o){return a+o.amt;},0), totq=L.reduce(function(a,o){return a+o.qty;},0);
   var rows=L.map(function(o,i){
     return '<tr>'+mvTd(i+1,'right','color:#94a3b8')
@@ -30628,7 +30629,18 @@ function mvTabDead(){
          });
        });
        var map={}; arr.forEach(function(o){ map[(o.code||'')+'\u2502'+(o.spec||'')]=o; });
-       mvRowExpand({ncols:cols.length,map:map,openKey:'deadOpen',build:function(o){
+       mvRowExpand({ncols:cols.length,map:map,openKey:'deadOpen',
+         /* v2306 : 월별보기에서 행 고르면 바로 아래 줄 = 재고 칸 아래 재고금액, 월 칸 아래 전월 대비 증감 */
+         after:function(tr,det,o){ if(!_mon)return;
+           var a=_MI.get(o)||[], z=document.createElement('tr'); z.className='mvdet mvDeltaV2306';
+           z.innerHTML=cols.map(function(c){ var h='';
+             if(c.k==='stock')h='<span style="color:#475569">'+mvWon(o.amt||0)+'원</span>';
+             else if(c.k==='label')h='<span style="color:#64748b">전월 대비 증감</span>';
+             else { var mm=/^mon(\d+)$/.exec(c.k); if(mm){ var m=+mm[1], v=a[m], p=m>1?a[m-1]:null;
+               if(v!=null&&p!=null){ var d=v-p; h='<span style="color:'+(d>0?'#2563eb':d<0?'#dc2626':'#94a3b8')+'">'+(d>0?'+':'')+mvNum(d)+'</span>'; } } }
+             return '<td style="background:#f1f6fd;font-size:11.5px;font-weight:400;padding-top:4px;padding-bottom:4px;'+(c.cls==='l'?'text-align:left':'text-align:right')+'">'+h+'</td>'; }).join('');
+           tr.parentNode.insertBefore(z,det); },
+         build:function(o){
          if(o.cat==='원자재') return o.raw?mvRawUseHTML(o.raw,{cust:true})
            :(mvDetHead('🧱',mvEsc(o.name)+' '+mvEsc(o.spec),'사용품목 없음','')+'<div style="padding:10px 2px;color:#dc2626;font-size:13px;font-weight:700">연결된 사용품목이 없습니다 — 재고표 「자재품목」 미기재 또는 규격 표기 불일치.</div>');
          return mvCustTableHTML(o.code,o.name,o.spec);
