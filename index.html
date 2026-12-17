@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2319';
+<script>window.APP_BUILD='v2320';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30604,8 +30604,23 @@ function mvMonIdx(){
   MV._cache[ck]=idx; return idx;
 }
 /* 1~12월 열 (재고수량) */
-function mvMonCols(MI){
+function mvSalesYmV2320(){ var n=(typeof CUR!=='undefined'&&CUR)?CUR.length:0;
+  if(window.__mvSYm&&window.__mvSYm.n===n&&window.__mvSYm.c===CUR)return window.__mvSYm.m;
+  var m={}; (CUR||[]).forEach(function(r){ var c=String(r.code||'').trim(); if(!c||!r.ym)return; var x=m[c]||(m[c]={}); x[r.ym]=(x[r.ym]||0)+(r.qty||0); });
+  window.__mvSYm={n:n,c:CUR,m:m}; return m; }
+function mvMonCols(MI,opt){
   var out=[];
+  if(opt){ var SY=mvSalesYmV2320();
+    for(var m2=1;m2<=12;m2++)(function(mm){
+      var ymk=MI.yr+'-'+(mm<10?'0':'')+mm;
+      out.push({k:'mon'+mm, t:mm+'월',
+        cell:function(o){ var a=MI.get(o); var v=a?a[mm]:null; var sq=(SY[String(o.code||'').trim()]||{})[ymk]||0;
+          var top=(v==null||v===0)?'<span style="color:#e2e8f0">'+(v==null&&MI.has.indexOf(mm)<0?'-':'')+'</span>':'<span style="font-weight:400;color:#0f172a">'+mvNum(v)+'</span>';
+          return top+(sq?'<div style="font-size:10.5px;color:#1d4ed8;line-height:1.2" title="'+mm+'월 출고수량">'+mvNum(sq)+'</div>':''); },
+        sortVal:function(o){ var a=MI.get(o); return a&&a[mm]!=null?a[mm]:-1; }});
+    })(m2);
+    return out;
+  }
   for(var m=1;m<=12;m++)(function(mm){
     var live=MI.has.indexOf(mm)>=0;
     out.push({k:'mon'+mm, t:mm+'월',
@@ -30712,7 +30727,7 @@ function mvTabDead(){
         return '<span style="font-weight:800;color:'+c+'">'+mvNum(o.idle)+'</span>'; },sortVal:function(o){return o.idle==null?9999:o.idle;}},
     {k:'note',t:'비고',cls:'l',cell:function(o){return '<span class="sub2" title="'+mvEsc(o.note||'')+'">'+mvEsc(String(o.note||'').slice(0,26))+'</span>';},sortVal:function(o){return o.note||'';}},
 {k:'txn',t:'거래건수',cell:function(o){ var n=mvTxnV2309(o.code); return n?'<span style="color:#475569">'+mvWon(n)+'</span>':'<span style="color:#cbd5e1">0</span>'; },sortVal:function(o){return mvTxnV2309(o.code);}},
-    {k:'verdict',t:'판정',cell:function(o){return '<span style="display:inline-block;padding:2px 9px;border-radius:8px;font-size:11.5px;font-weight:800;background:'+MV_DC[o.verdict]+'1a;color:'+MV_DC[o.verdict]+'">'+o.verdict+'</span>';},sortVal:function(o){return o.verdict;}}
+    {k:'verdict',t:'판정',cell:function(o){return '<span style="display:inline-block;padding:2px 9px;border-radius:8px;font-size:10.5px;font-weight:800;background:'+MV_DC[o.verdict]+'1a;color:'+MV_DC[o.verdict]+'">'+o.verdict+'</span>';},sortVal:function(o){return o.verdict;}}
   ];
   if(_mon){
     cols=[
@@ -30729,8 +30744,8 @@ function mvTabDead(){
         sortVal:function(o){ return mvDispMap()[mvDispKey(o)]?1:0; }},
       {k:'stock',t:'재고',cell:function(o){return mvNum(o.stock);},sortVal:function(o){return o.stock;}},
   {k:'txn',t:'거래건수',cell:function(o){ var n=mvTxnV2309(o.code); return n?'<span style="color:#475569">'+mvWon(n)+'</span>':'<span style="color:#cbd5e1">0</span>'; },sortVal:function(o){return mvTxnV2309(o.code);}},
-      {k:'verdict',t:'판정',cell:function(o){return '<span style="display:inline-block;padding:1px 7px;border-radius:8px;font-weight:800;background:'+MV_DC[o.verdict]+'1a;color:'+MV_DC[o.verdict]+'">'+o.verdict+'</span>';},sortVal:function(o){return o.verdict;}}
-    ].concat(mvMonCols(_MI));
+      {k:'verdict',t:'판정',cell:function(o){return '<span style="display:inline-block;padding:1px 7px;border-radius:8px;font-size:10.5px;font-weight:800;background:'+MV_DC[o.verdict]+'1a;color:'+MV_DC[o.verdict]+'">'+o.verdict+'</span>';},sortVal:function(o){return o.verdict;}}
+    ].concat(mvMonCols(_MI,1));
   }
   var byCat={}; risk.forEach(function(o){byCat[o.cat]=(byCat[o.cat]||0)+o.amt;});
   var catList=Object.keys(byCat).sort(function(a,b){return byCat[b]-byCat[a];}).map(function(k){return k+' '+mvWon(byCat[k])+'원';}).join(' · ');
@@ -31404,10 +31419,10 @@ function mvTabExcl(){
   var order=['전체','무출고 재고','장기재고(6개월↑)','과잉(6개월↑)','부족(발주필요)','적정','재고없음','거래없음'];
   var cnt={},amtBy={}; arr.forEach(function(o){ cnt[o.verdict]=(cnt[o.verdict]||0)+1; amtBy[o.verdict]=(amtBy[o.verdict]||0)+o.amt; });
   var totAll=arr.reduce(function(a,o){return a+o.amt;},0);
-  var chips='<div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px">'+order.filter(function(l){return l==='전체'||cnt[l];}).map(function(l){
+  var chips='<div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px">'+'<button class="mvx12V2318" title="재고금액 오른쪽 열 대신 최근 12개월 월별 출고수량" style="margin-right:4px;border:1px solid '+(MV.ui.exclM12V2318?'#2563eb':'#bfdbfe')+';background:'+(MV.ui.exclM12V2318?'#2563eb':'#fff')+';color:'+(MV.ui.exclM12V2318?'#fff':'#2563eb')+';font-weight:700;font-size:12px;padding:5px 13px;border-radius:14px;font-family:inherit;cursor:pointer">📅 월별보기</button>'+order.filter(function(l){return l==='전체'||cnt[l];}).map(function(l){
       var c=(l==='전체')?arr.length:(cnt[l]||0), am=(l==='전체')?totAll:(amtBy[l]||0), on=(f===l);
       return '<button class="mvxchip chip" data-v="'+l+'" title="'+l+' · '+mvWon(c)+'품목 · '+mvWon(am)+'원" style="border:1px solid '+MV_XC[l]+';background:'+(on?MV_XC[l]:'#fff')+';color:'+(on?'#fff':MV_XC[l])+';font-weight:700;font-size:12px;padding:5px 11px;border-radius:14px;font-family:inherit">'+l+' <b>'+mvWon(c)+'</b><span style="font-weight:600;opacity:.8">품목</span> <span style="font-weight:600;opacity:.85">· '+mvMan(am)+'</span></button>';
-    }).join('')+'<button class="mvx12V2318" title="재고금액 오른쪽 열 대신 최근 12개월 월별 출고수량" style="margin-left:4px;border:1px solid '+(MV.ui.exclM12V2318?'#2563eb':'#bfdbfe')+';background:'+(MV.ui.exclM12V2318?'#2563eb':'#fff')+';color:'+(MV.ui.exclM12V2318?'#fff':'#2563eb')+';font-weight:700;font-size:12px;padding:5px 13px;border-radius:14px;font-family:inherit;cursor:pointer">📅 월별보기</button></div>';
+    }).join('')+'</div>';
   var show=(f==='전체')?arr.slice():arr.filter(function(o){return o.verdict===f;});
   var tot=show.reduce(function(a,o){return a+o.amt;},0);
   var risk=arr.filter(function(o){return o.verdict==='무출고 재고'||o.verdict==='장기재고(6개월↑)'||o.verdict==='과잉(6개월↑)';});
@@ -31449,7 +31464,7 @@ function mvTabExcl(){
     {k:'ss',t:'권장<br>안전재고',cell:function(o){return '<b style="color:#1e3a5f">'+mvNum(o.ss,0)+'</b>';},sortVal:function(o){return o.ss;}},
     {k:'short',t:'부족수량',cell:function(o){ return o.short>0?('<b style="color:#dc2626">'+mvNum(o.short,0)+'</b>'):'<span style="color:#16a34a">충분</span>'; },sortVal:function(o){return o.short;}},
     {k:'last',t:'최종출고일',cell:function(o){ return o.last?((typeof fmtD==='function')?fmtD(o.last):'') :'<span style="color:#dc2626;font-weight:700">없음</span>'; },sortVal:function(o){return o.last?+o.last:0;}},
-    {k:'verdict',t:'판정',cell:function(o){ return '<span style="display:inline-block;padding:2px 9px;border-radius:8px;font-size:11.5px;font-weight:800;background:'+MV_XC[o.verdict]+'1a;color:'+MV_XC[o.verdict]+'">'+o.verdict+'</span>'; },sortVal:function(o){return o.verdict;}}
+    {k:'verdict',t:'판정',cell:function(o){ return '<span style="display:inline-block;padding:2px 9px;border-radius:8px;font-size:10.5px;font-weight:800;background:'+MV_XC[o.verdict]+'1a;color:'+MV_XC[o.verdict]+'">'+o.verdict+'</span>'; },sortVal:function(o){return o.verdict;}}
   ];
   if(monOn){
     cols=[
@@ -31476,6 +31491,14 @@ function mvTabExcl(){
       cols.push({k:'y'+y,t:(+pp[1])+'월'+((q===0||+pp[1]===1)?'<br><span style="font-size:10px;color:#94a3b8">'+pp[0]+'</span>':''),cell:function(o){ var v=o.m12V2318[y]||0;
           return v?('<span style="color:#1d4ed8">'+mvNum(v,0)+'</span>'):'<span style="color:#dde3ea">·</span>'; },
         sortVal:function(o){ return o.m12V2318[y]||0; }}); });
+    (function(){ var ST={}; Y12.forEach(function(y){ var rr=[]; if(!(MV.months&&MV.months[y]))return; try{ rr=mvRows(y)||[]; }catch(e){} if(!rr.length)return; var mm={}; rr.forEach(function(r){ var c=String(r.code||'').trim(); mm[c]=(mm[c]||0)+(+r.stock||0); }); ST[y]=mm; });
+      cols.forEach(function(c){ if(String(c.k).indexOf('y')===0&&c.k.length===8){ var y=c.k.slice(1), f0=c.cell; c.cell=function(o){ var mm=ST[y], st=mm?(mm[String(o.code||'').trim()]||0):null;
+          return f0(o)+(st?'<div style="font-size:10.5px;color:#64748b;line-height:1.2" title="'+y+' 월말 재고">'+mvNum(st)+'</div>':''); }; } });
+      cols.forEach(function(c){ if(c.k==='cust'){ c.cell=function(o){ return o.cust?mvXcut(o.cust,110,'font-weight:800;color:#1d4ed8'):'<span class="sub2" style="color:#cbd5e1">-</span>'; }; }
+        if(c.k==='code')c.cell=function(o){return mvXcut(o.code,80,'color:#64748b');};
+        if(c.k==='label')c.cell=function(o){return mvXcut(o.name,96);};
+        if(c.k==='spec')c.cell=function(o){return mvXcut(o.spec,150);}; });
+    })();
     if(vdC) cols.push(vdC);
   }
   var note='<b>업체 전용품</b>은 최근 거래에서 <b>한 거래처에만 나간 제품</b>입니다(제품구분 «전용품» 기준, 직접 지정한 구분은 그대로 인정). '
@@ -31488,7 +31511,7 @@ function mvTabExcl(){
   render('🏬 업체 전용품 재고현황 · 📦 제품 기준 ('+mvYmLabel(ym)+')'+(monOn?(' · 📅 '+monYr+'년 월별 출고수량'):''),
     (fc==='전체'?'전체 업체':fc)+' · '+(f==='전체'?'전체':f)+' '+mvWon(show.length)+'종 · 재고 '+mvWon(tot)+'원',
     show, cols, monOn?null:'amt', note,
-    {controlsHtml:mvTabBar()+basisBar+custTbl+kpis+chips, pageLimit:200, tableClass:'mv-tbl mvx-tbl',
+    {controlsHtml:mvTabBar()+basisBar+custTbl+kpis+chips, pageLimit:200, tableClass:'mv-tbl mvx-tbl'+(m12On?' mvx12tV2320':''),
      total:{label:'합 계',amt:tot,cells:(function(){ var c={amt:mvWon(tot),stock:mvNum(show.reduce(function(a,o){return a+o.stock;},0)),
          out12:mvNum(show.reduce(function(a,o){return a+o.out12;},0),0),short:mvNum(show.reduce(function(a,o){return a+o.short;},0),0),
          ordN:mvWon(show.reduce(function(a,o){return a+(o.ordN||0);},0))};
@@ -73470,4 +73493,10 @@ table.mvxcTblV2317 thead th .srtV2317{font-size:10px;margin-left:3px;color:#fde6
   },true);
 })();
 </script>
+
+<style id="v2320-mvx12">
+#result table.mvx12tV2320{width:100%!important;min-width:0!important;table-layout:auto}
+#result table.mvx12tV2320 th,#result table.mvx12tV2320 td{padding-left:4px!important;padding-right:4px!important}
+#result .tablewrap:has(table.mvx12tV2320),#result div:has(>table.mvx12tV2320){overflow-x:hidden!important}
+</style>
 </html>
