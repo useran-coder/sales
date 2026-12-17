@@ -1,3 +1,4 @@
+/* wfp-v17 (12-17: 날짜별 불러오기 열면 오늘 웹팩스 목록 늘 받아옴 · 오늘 줄은 0건이어도 «팩스 목록» 보임) */
 /* wfp-v16 (12-16 od-v91: HUB 판독 줄도 원본 번호 상자 — 같은 쪽 글자 읽기 줄과 글자·수량으로 짝지어 상자·비고 옮김) */
 /* wfp-v15 (12-15 사용자 «인식률을 아주 좋게»: 아웃룩으로 받은 팩스는 HUB 메일 본문의 판독 결과(거래처·납기·품목 «품명 · 규격 × 수량 단위»)를 그 쪽 품목으로 넣고 매칭 · 이 PC 글자 읽기 결과 대신 씀 · HUB 가 품목 못 찾은 쪽은 이 PC 읽기 그대로) */
 /* wfp-v14 (12-15 사용자 «앞으로 아웃룩을 통해 불러오기»: 탬퍼몽키 tm-3.0 이면 팩스 파일을 아웃룩 Fax 메일함(fax@dbang.co.kr) HUB 팩스 메일 PDF로 받음 · 보낸 번호+시각(20분 안)으로 맞춤 · 아웃룩 못 찾으면 U+웹팩스로 받음 · 아웃룩 로그인 필요하면 아웃룩 창 열어 줌) */
@@ -105,6 +106,7 @@
   var MUTE = false;
   function inject() {
     var dd = document.getElementById('omDd'); if (!dd || !dd.classList.contains('on')) return;
+    var TD = wfpToday(); if (TM) tmList(TD); /* wfp-v17: 날짜별 불러오기 열면 오늘 웹팩스 목록 늘 새로 (서버 기록 없어도) */
     MUTE = true;
     try {
       css();
@@ -113,7 +115,7 @@
       dd.querySelectorAll('label.r input[data-ds]').forEach(function (c) {
         var day = c.dataset.ds; if (!/^\d{4}-\d\d-\d\d$/.test(day)) return;
         var lab = c.closest('label'), I = info(day);
-        var cnt = I ? I.list.length : null; if (I && !cnt) return;
+        var cnt = I ? I.list.length : null; if (I && !cnt && day !== TD) return;
         var miss = I ? I.list.filter(function (x) { return x.st.miss; }).length : 0;
         var b = document.createElement('span'); b.className = 'wfpB'; b.dataset.wb = day;
         b.innerHTML = (OPEN[day] ? '▾' : '▸') + ' 📠 팩스 목록' + (cnt != null ? ' <small>' + cnt + '건' + (miss ? ' · 안 올림 ' + miss : '') + '</small>' : '');
@@ -125,6 +127,7 @@
       });
     } finally { setTimeout(function () { MUTE = false; }, 0); }
   }
+  function wfpToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   async function refresh(force) { try { await load(force); LERR = ''; } catch (e) { LERR = e.message || String(e); console.warn('웹팩스 목록', e); } inject(); }
 
   /* ── wfp-v5 탬퍼몽키 다리: 이 브라우저의 웹팩스 로그인으로 바로 받기 ── */
@@ -307,7 +310,7 @@
     var lb = ev.target.closest && !ev.target.closest('input') && ev.target.closest('#omDd label.r');
     if (lb) { /* wfp-v4: 날짜 글자(체크칸 말고 줄) 눌러도 팩스 목록 펼침·접기 */
       var ci = lb.querySelector('input[data-ds]'), dy = ci && ci.dataset.ds, I0 = dy && info(dy);
-      if (dy && /^\d{4}-\d\d-\d\d$/.test(dy) && (!I0 || I0.list.length)) { ev.preventDefault(); ev.stopPropagation(); OPEN[dy] = !OPEN[dy]; inject(); if (OPEN[dy]) { refresh(false); tmList(dy); } return; }
+      if (dy && /^\d{4}-\d\d-\d\d$/.test(dy) && (!I0 || I0.list.length || dy === wfpToday())) { ev.preventDefault(); ev.stopPropagation(); OPEN[dy] = !OPEN[dy]; inject(); if (OPEN[dy]) { refresh(false); tmList(dy); } return; }
     }
     var b = ev.target.closest && ev.target.closest('#omDd .wfpB');
     if (b) { ev.preventDefault(); ev.stopPropagation(); var d = b.dataset.wb; OPEN[d] = !OPEN[d]; inject(); if (OPEN[d]) { refresh(false); tmList(d); } return; }
@@ -461,6 +464,6 @@
   }, 60000);
   window.wfpProg = prog; window.wfpTrack = track;
   window.wfpTm = function () { return TM; };
-  window.WFP_VER = 'wfp-v15';
+  window.WFP_VER = 'wfp-v17';
   window.wfpLogin = function () { openLogin(); };
 })();
