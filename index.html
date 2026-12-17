@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2312';
+<script>window.APP_BUILD='v2313';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30486,6 +30486,41 @@ try{window.mvDispReportV2307=mvDispReportV2307;window.mvUseMapV2307=mvUseMapV230
 /* v2309 : 품번별 거래건수(전체 기간 출고 줄 수) */
 function mvTxnV2309(code){ if(!mvHasSales())return 0; var ck='txn:'+CUR.length; if(!MV._tcacheV||MV._tcacheV.k!==ck){ var m={}; CUR.forEach(function(r){ var c=String(r.code||'').trim(); if(c)m[c]=(m[c]||0)+1; }); MV._tcacheV={k:ck,m:m}; } return MV._tcacheV.m[String(code||'').trim()]||0; }
 function mvMemoV2310(k){ try{ var o=state.inv&&state.inv.memoV2310&&state.inv.memoV2310[k]; return o?String(o.t||''):''; }catch(e){ return ''; } }
+/* v2313 : 유사제품(같은 품명 다른 규격) + 유사제품 구매 업체 — 장기재고 사용 유도용 */
+function mvSimHTMLV2313(o){
+  if(!mvHasSales()) return '';
+  var nm=String(o.name||'').trim(), code=String(o.code||'').trim(); if(!nm) return '';
+  var p=String(MV.ui.cur||'').split('-'), Y=+p[0], M=+p[1], from='';
+  if(Y&&M){ var mm=M-11, yy=Y; while(mm<1){mm+=12;yy--;} from=yy+'-'+(mm<10?'0':'')+mm; }
+  var to=(Y&&M)?(Y+'-'+(M<10?'0':'')+M):'9999-99';
+  var P={}, C={};
+  CUR.forEach(function(r){
+    if(String(r.name||'').trim()!==nm) return;
+    var c=String(r.code||'').trim(); if(!c||c===code) return;
+    var x=P[c]||(P[c]={code:c,spec:r.spec||'',q12:0,qa:0,last:null,cs:{}});
+    x.qa+=r.qty||0; if(!x.last||r.d>x.last)x.last=r.d; x.cs[r.cust]=1;
+    var in12=(!from||(r.ym>=from&&r.ym<=to)); if(in12)x.q12+=r.qty||0;
+    var k=r.cust, u=C[k]||(C[k]={cust:k,q12:0,qa:0,last:null,specs:{}});
+    u.qa+=r.qty||0; if(in12)u.q12+=r.qty||0; if(!u.last||r.d>u.last)u.last=r.d; u.specs[x.spec||c]=(u.specs[x.spec||c]||0)+(r.qty||0);
+  });
+  var PL=Object.keys(P).map(function(k){return P[k];}).sort(function(a,b){return b.q12-a.q12||b.qa-a.qa;});
+  var CL=Object.keys(C).map(function(k){return C[k];}).sort(function(a,b){return b.q12-a.q12||b.qa-a.qa;});
+  var stk={}; try{ mvRows(MV.ui.cur).forEach(function(r){ var c=String(r.code||'').trim(); stk[c]=(stk[c]||0)+(+r.stock||0); }); }catch(e){}
+  var fD=function(d){ return d?((typeof fmtD==='function')?fmtD(d):''):'-'; };
+  var hd='<div style="text-align:left;margin:12px 0 6px;font-size:12.5px;font-weight:800;color:#0f766e">🔁 유사제품 · 같은 품명 «'+mvEsc(nm)+'» 다른 규격 '+mvWon(PL.length)+'개'
+    +'<span style="font-weight:400;color:#64748b;font-size:11.5px"> — 이 제품 재고 '+mvNum(o.stock||0)+' '+mvEsc(o.unit||'')+' 를 아래 업체에 대체 사용 제안</span></div>';
+  if(!PL.length) return hd+'<div style="text-align:left;padding:6px 2px;color:#64748b;font-size:12px">같은 품명의 다른 규격 출고 이력 없음</div>';
+  var prow=PL.slice(0,30).map(function(x,i){ return '<tr>'+mvTd(i+1,'right','color:#94a3b8')+mvTd(mvEsc(x.code),'left','color:#475569')+mvTd(mvEsc(x.spec))
+      +mvTd(stk[x.code]?mvNum(stk[x.code]):'-','right')+mvTd(x.q12?mvNum(x.q12):'-','right',x.q12?'color:#1d4ed8':'')+mvTd(mvNum(x.qa),'right')+mvTd(mvWon(Object.keys(x.cs).length),'right')+mvTd(fD(x.last))+'</tr>'; }).join('');
+  var crow=CL.slice(0,40).map(function(u,i){ var sp=Object.keys(u.specs).sort(function(a,b){return u.specs[b]-u.specs[a];});
+      return '<tr>'+mvTd(i+1,'right','color:#94a3b8')+mvTd('<b style="color:#1e3a5f">'+mvEsc(u.cust)+'</b>')
+      +mvTd('<span title="'+mvEsc(sp.join(', '))+'">'+mvEsc(sp.slice(0,3).join(', '))+(sp.length>3?' 외 '+(sp.length-3):'')+'</span>')
+      +mvTd(u.q12?mvNum(u.q12):'-','right',u.q12?'color:#1d4ed8;font-weight:700':'')+mvTd(mvNum(u.qa),'right')+mvTd(fD(u.last))
+      +mvTd(u.q12>0?'<span style="color:#16a34a;font-weight:700">최근 구매 · 제안 1순위</span>':'<span style="color:#94a3b8">12개월 구매 없음</span>')+'</tr>'; }).join('');
+  return hd+mvDetTable(['NO','품번','규격','현재 재고','최근 12개월 출고','전체 출고','업체 수','최종출고일'],['right','left','left','right','right','right','right','left'],prow)
+    +'<div style="text-align:left;margin:12px 0 6px;font-size:12.5px;font-weight:800;color:#b45309">🎯 유사제품 구매 업체 '+mvWon(CL.length)+'곳 <span style="font-weight:400;color:#64748b;font-size:11.5px">— 최근 12개월 많이 산 순</span></div>'
+    +mvDetTable(['NO','거래처','구매 규격','최근 12개월','전체','최종출고일','제안'],['right','left','left','right','right','left','left'],crow);
+}
 function mvDispMap(){ try{ return (state.inv&&state.inv.dispose)||{}; }catch(e){ return {}; } }
 function mvDispKey(o){ return (o.code||'(미상)')+'\u2502'+(o.spec||''); }
 function mvDeadData(){
@@ -30777,7 +30812,7 @@ function mvTabDead(){
          build:function(o){
          if(o.cat==='원자재') return o.raw?mvRawUseHTML(o.raw,{cust:true})
            :(mvDetHead('🧱',mvEsc(o.name)+' '+mvEsc(o.spec),'사용품목 없음','')+'<div style="padding:10px 2px;color:#dc2626;font-size:13px;font-weight:700">연결된 사용품목이 없습니다 — 재고표 「자재품목」 미기재 또는 규격 표기 불일치.</div>');
-         return mvCustTableHTML(o.code,o.name,o.spec);
+         return mvCustTableHTML(o.code,o.name,o.spec)+mvSimHTMLV2313(o);
        }});
      },
      onMount:function(){ try{setGlobalBar(false);}catch(e){} mvBind();
