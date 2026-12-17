@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2288';
+<script>window.APP_BUILD='v2289';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -22510,6 +22510,53 @@ window.arDetailHtmlV1231=function(cust){
       return box.innerHTML;
     }catch(e){ try{ console.warn('v2259',e); }catch(_e){} return html; }
   };
+})();
+/* v2261-ar-inst : 분할상환 — state.ar.collectionPlans[업체].inst = {s:'YYYY-MM' 시작월, n 회차, a 월 금액, l 마지막 회 금액, p 입금 끝난 회차, upd}
+   월별표 «월» 칸에 «분할 n/N» 배지(입금 초록·미입금 빨강·앞으로 회색), 제목 줄 요약·설정 */
+(function(){
+  if(typeof arDetail!=='function')return;
+  function W(v){ return Math.round(+v||0).toLocaleString('ko-KR'); }
+  function X(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function P(){ return state.ar.collectionPlans||(state.ar.collectionPlans={}); }
+  function get(c){ var p=P()[c]; var i=p&&p.inst; if(i&&i.n>0&&/^\d{4}-\d{2}$/.test(i.s))return i;
+    if(/우창/.test(c)&&!(p&&p.instOff))return {s:'2026-04',n:9,a:7176914,l:7176915,p:6,upd:0,seed:1};   /* 사용자 알려준 우창 분할(2026-12-17) */
+    return null; }
+  function list(i){ var y=+i.s.slice(0,4), m=+i.s.slice(5,7)-1, out=[]; for(var k=0;k<i.n;k++){ var d=new Date(y,m+k,1); out.push({k:k+1,y:d.getFullYear(),m:d.getMonth(),a:k===i.n-1&&i.l?+i.l:+i.a,ok:k<(+i.p||0)}); } return out; }
+  window.arInstV2261=function(c){ var i=get(c); return i?{i:i,L:list(i)}:null; };
+  var OPEN=false;
+  var base=arDetail;
+  arDetail=function(model){
+    var html=base.apply(this,arguments);
+    try{
+      if(html.indexOf('ar-dm-tbl')<0)return html; var c=state.ar.selectedCust||''; if(!c)return html;
+      var i=get(c), y=+model.year, box=document.createElement('div'); box.innerHTML=html;
+      var tbl=box.querySelector('table.ar-dm-tbl'); if(!tbl)return html;
+      var card=tbl.closest('.ar-detail-months')||box, tt=card.querySelector('.ar-card-title>span');
+      var fm='';
+      if(i){ var L=list(i), tot=L.reduce(function(s,x){ return s+x.a; },0), pd=L.filter(function(x){ return x.ok; }), ps=pd.reduce(function(s,x){ return s+x.a; },0);
+        var nowYm=(function(){ try{ var a=String(state.ar.asOf||arLatestDate()||''); return a.slice(0,7); }catch(_e){ return ''; } })();
+        L.forEach(function(x){ var tr=tbl.querySelector('tbody tr[data-rm1183="'+x.m+'"]'); if(x.y!==y||!tr||!tr.children[0])return;
+          var ym=x.y+'-'+String(x.m+1).padStart(2,'0'), cl=x.ok?'ok':(ym<=nowYm?'no':'fu');
+          tr.children[0].insertAdjacentHTML('beforeend','<br><span class="instBgV2261 '+cl+'" title="'+X('장기미수 분할 ('+x.k+'/'+i.n+') '+W(x.a)+'원 · '+(x.ok?'입금 완료':cl==='no'?'아직 미입금':'예정'))+'">분할 '+x.k+'/'+i.n+(x.ok?' ✓':cl==='no'?' 미입금':'')+'</span>'); });
+        if(tt)tt.insertAdjacentHTML('beforeend','<span class="instSumV2261" data-inst-tg="1" title="누르면 분할상환 설정">💳 분할상환 '+i.n+'회 '+W(tot)+'원 · 입금 '+pd.length+'회 '+W(ps)+'원 · 남은 '+(i.n-pd.length)+'회 '+W(tot-ps)+'원</span>');
+      } else if(tt) tt.insertAdjacentHTML('beforeend','<span class="instSumV2261" data-inst-tg="1" style="background:#f1f5f9;color:#64748b;font-weight:600">＋ 분할상환</span>');
+      if(OPEN){ var v=i||{s:'',n:'',a:'',l:'',p:''};
+        fm='<div class="instFmV2261" data-inst-c="'+X(c)+'"><b>💳 분할상환</b> 시작월 <input id="instS" placeholder="2026-04" value="'+X(v.s)+'"> 회차 <input class="s" id="instN" value="'+X(v.n)+'"> 월 금액 <input id="instA" value="'+X(v.a?W(v.a):'')+'"> 마지막 회 <input id="instL" placeholder="같으면 비움" value="'+X(v.l&&v.l!==v.a?W(v.l):'')+'"> 입금 끝난 회차 <input class="s" id="instP" value="'+X(v.p)+'">'
+          +'<button type="button" class="p" data-inst-sv="1">저장</button>'+(i?'<button type="button" data-inst-del="1">분할 지움</button>':'')+'<button type="button" data-inst-tg="1">닫기</button></div>';
+        var tw=tbl.parentNode; if(tw)tw.insertAdjacentHTML('beforebegin',fm); }
+      return box.innerHTML;
+    }catch(e){ try{ console.warn('v2261',e); }catch(_e){} return html; }
+  };
+  function save(c,inst){ var p=P()[c]||(P()[c]={v:1781,weeks:{}}); if(inst){ p.inst=inst; delete p.instOff; } else { delete p.inst; p.instOff=1; }
+    var now=Date.now(); (p.delW||(p.delW={}))['_inst']=now; delete p.delW['_inst']; p.instUpd=now;
+    window.__plnRevV1781=(window.__plnRevV1781||0)+1; try{ window.arSave&&window.arSave(); }catch(_e){} OPEN=false; try{ arRender(); }catch(_e){} }
+  document.addEventListener('click',function(e){ var t=e.target; if(!t||!t.closest)return; var b;
+    if(t.closest('[data-inst-tg]')){ OPEN=!OPEN; try{ arRender(); }catch(_e){} return; }
+    if((b=t.closest('[data-inst-sv]'))){ var f=b.closest('.instFmV2261'), c=f.getAttribute('data-inst-c'), g=function(id){ return (f.querySelector('#'+id).value||'').trim(); }, n2=function(v){ return +String(v).replace(/[^0-9.]/g,'')||0; };
+      var s1=g('instS').replace(/[./]/g,'-').replace(/^(\d{4})-(\d)$/,'$1-0$2'); if(!/^\d{4}-\d{2}$/.test(s1)){ alert('시작월은 2026-04 처럼'); return; }
+      var inst={s:s1,n:n2(g('instN')),a:n2(g('instA')),l:n2(g('instL'))||0,p:Math.min(n2(g('instP')),n2(g('instN'))),upd:Date.now()}; if(!(inst.n>0&&inst.a>0)){ alert('회차·월 금액 입력'); return; } save(c,inst); return; }
+    if((b=t.closest('[data-inst-del]'))){ if(confirm('이 업체 분할상환 표시를 지움?'))save(b.closest('.instFmV2261').getAttribute('data-inst-c'),null); }
+  });
 })();
   /* v1816 : 범례 «미수(현재)» ↔ «수금예상(결제일 기준)» 자리 바꿈 */
   (function(){
@@ -55730,6 +55777,7 @@ window.smoReloadVSMO=function(){ ERR=''; return load(); }; window.smoReload=func
         wk[k]=cl(pick); });
       Object.keys(ld).forEach(function(k){ if((+ld[k]||0)>(+rd[k]||0))keepL=true; });
       base.weeks=wk; if(Object.keys(dl).length)base.delW=dl; else delete base.delW;
+      var iL=+l.instUpd||0, iR=+r.instUpd||0, iw=iL>iR?l:r; if(iL>iR)keepL=true; if(iw.inst)base.inst=cl(iw.inst); else delete base.inst; if(iw.instOff)base.instOff=1; else delete base.instOff; if(iL||iR)base.instUpd=Math.max(iL,iR);   /* v2261 분할상환 */
       out[c]=base; });
     return {p:out,keepL:keepL}; }
   window.arPlanMergeV2260=merge;
@@ -55754,6 +55802,14 @@ window.smoReloadVSMO=function(){ ERR=''; return load(); }; window.smoReload=func
   window.addEventListener('load',function(){ setTimeout(wrap,100); setTimeout(wrap,3200); setTimeout(wrapF,8000); },{once:true});
 })();
 </script>
+<style id="v2261-ar-inst-css">
+.ar-dm-tbl .instBgV2261{display:inline-block;margin-top:2px;padding:0 5px;border-radius:8px;font-size:10px;font-weight:700;white-space:nowrap;line-height:15px}
+.ar-dm-tbl .instBgV2261.ok{background:#dcfce7;color:#15803d}.ar-dm-tbl .instBgV2261.no{background:#fee2e2;color:#b91c1c}.ar-dm-tbl .instBgV2261.fu{background:#f1f5f9;color:#64748b}
+.instSumV2261{display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:2px 9px;border-radius:12px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:700;cursor:pointer}
+.instFmV2261{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 8px;padding:8px 10px;border:1px solid #fcd34d;border-radius:10px;background:#fffbeb;font-size:12px}
+.instFmV2261 input{width:110px;padding:3px 6px;border:1px solid #e2e8f0;border-radius:6px;font-size:12px}.instFmV2261 input.s{width:56px}
+.instFmV2261 button{padding:3px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer;font-size:12px}.instFmV2261 button.p{background:#f59e0b;border-color:#f59e0b;color:#fff}
+</style>
 <style id="v1742-ar-menu-css">
 /* v1742 : 미수 전용 화면 — 🗓️ 달력보기 버튼(미수관리 바로 오른쪽) */
 #arCalBtnV1742{background:#f1f5f9;color:#1e3a5f;border-color:#e2e8f0}
