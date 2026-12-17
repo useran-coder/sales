@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2315';
+<script>window.APP_BUILD='v2316';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30494,9 +30494,11 @@ function mvSimHTMLV2313(o){
   if(Y&&M){ var mm=M-11, yy=Y; while(mm<1){mm+=12;yy--;} from=yy+'-'+(mm<10?'0':'')+mm; }
   var to=(Y&&M)?(Y+'-'+(M<10?'0':'')+M):'9999-99';
   var P={}, C={};
+  var _inch=function(t){ var m=String(t||'').match(/^\s*(\d+(?:\.\d+)?)\s*["'\u2033\u201d\u2019]/); return m?String(+m[1]):''; }, _in0=_inch(o.spec);
   CUR.forEach(function(r){
     if(String(r.name||'').trim()!==nm) return;
     var c=String(r.code||'').trim(); if(!c||c===code) return;
+    if(_in0&&_inch(r.spec)!==_in0) return;
     var x=P[c]||(P[c]={code:c,spec:r.spec||'',q12:0,qa:0,last:null,cs:{},byYm:{},cy:{}});
     x.qa+=r.qty||0; if(!x.last||r.d>x.last)x.last=r.d; x.cs[r.cust]=1; x.byYm[r.ym]=(x.byYm[r.ym]||0)+(r.qty||0);
     var cy=x.cy[r.cust]||(x.cy[r.cust]={cust:r.cust,q12:0,qa:0,last:null,byYm:{}}); cy.qa+=r.qty||0; cy.byYm[r.ym]=(cy.byYm[r.ym]||0)+(r.qty||0); if(!cy.last||r.d>cy.last)cy.last=r.d;
@@ -30512,7 +30514,7 @@ function mvSimHTMLV2313(o){
   var _mc=function(b){ return _Y.map(function(ym){ var q=(b||{})[ym]||0; return mvTd(q?mvNum(q):'<span style="color:#cbd5e1">-</span>','right',q?'color:#1d4ed8;font-weight:400':''); }).join(''); };
   var _mh=_Y.map(function(y){ var p=y.split('-'); return (+p[1])+'월'+(+p[1]===1||y===_Y[0]?'<br><span style="font-size:10px;color:#94a3b8">'+p[0]+'</span>':''); });
   window.__mvSimV2315={P:P,Y:_Y,nm:nm};
-  var hd='<div style="text-align:left;margin:12px 0 6px;font-size:12.5px;font-weight:800;color:#0f766e">🔁 유사제품 · 같은 품명 «'+mvEsc(nm)+'» 다른 규격 '+mvWon(PL.length)+'개'
+  var hd='<div style="text-align:left;margin:12px 0 6px;font-size:12.5px;font-weight:800;color:#0f766e">🔁 유사제품 · 같은 품명 «'+mvEsc(nm)+'»'+(_in0?' '+_in0+'" 만':'')+' 다른 규격 '+mvWon(PL.length)+'개'
     +'<span style="font-weight:400;color:#64748b;font-size:11.5px"> — 이 제품 재고 '+mvNum(o.stock||0)+' '+mvEsc(o.unit||'')+' 를 아래 업체에 대체 사용 제안</span></div>';
   if(!PL.length) return hd+'<div style="text-align:left;padding:6px 2px;color:#64748b;font-size:12px">같은 품명의 다른 규격 출고 이력 없음</div>';
   var prow=PL.slice(0,30).map(function(x,i){ return '<tr>'+mvTd(i+1,'right','color:#94a3b8')+mvTd(mvEsc(x.code),'left','color:#475569')+mvTd(mvEsc(x.spec))
@@ -73381,6 +73383,31 @@ td .m1V2006.tag{display:block;width:max-content;margin:0 auto}
     document.body.appendChild(w);
   },true);
   document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&document.getElementById('mvSimPopV2315')){close();e.stopImmediatePropagation();}},true);
+})();
+</script>
+
+<style id="v2316-dettbl-sort">table.mvdettbl thead th{cursor:pointer;user-select:none}table.mvdettbl thead th:hover{background:#e2e8f0!important}table.mvdettbl thead th .srtV2316{color:#1d4ed8;font-size:10px;margin-left:2px}</style>
+<script id="v2316-dettbl-sort-js">
+(function(){
+  function val(td){ var t=(td?td.textContent:'').trim(); if(!t||t==='-'||t==='∞')return {n:null,t:t};
+    var m=t.replace(/,/g,'').match(/^[+\-]?\d+(\.\d+)?/); if(m&&/^[+\-]?[\d,.]+(\s|%|원|EA|kg|KG|$)/.test(t))return {n:+m[0],t:t};
+    if(/^\d{4}\.\d{2}\.\d{2}/.test(t))return {n:+t.slice(0,10).replace(/\./g,''),t:t}; return {n:null,t:t}; }
+  document.addEventListener('click',function(ev){
+    var th=ev.target.closest&&ev.target.closest('table.mvdettbl thead th'); if(!th)return;
+    ev.stopPropagation();
+    var tb=th.closest('table'), body=tb.tBodies[0]; if(!body)return;
+    var idx=Array.prototype.indexOf.call(th.parentNode.children,th);
+    var dir=(tb.__sk===idx&&tb.__sd===-1)?1:-1; tb.__sk=idx; tb.__sd=dir;
+    var rows=Array.prototype.slice.call(body.rows), sum=rows.filter(function(r){return /^\s*합계/.test(r.textContent)&&r===rows[rows.length-1];});
+    rows=rows.filter(function(r){return sum.indexOf(r)<0;});
+    var anyNum=rows.some(function(r){return val(r.cells[idx]).n!=null;});
+    rows.sort(function(a,b){ var x=val(a.cells[idx]),y=val(b.cells[idx]);
+      if(anyNum){ if(x.n==null&&y.n==null)return 0; if(x.n==null)return 1; if(y.n==null)return -1; return (x.n-y.n)*-dir*-1; }
+      return x.t.localeCompare(y.t,'ko')*(dir===-1?1:-1); });
+    rows.concat(sum).forEach(function(r){body.appendChild(r);});
+    Array.prototype.forEach.call(th.parentNode.querySelectorAll('.srtV2316'),function(e){e.remove();});
+    var i=document.createElement('span'); i.className='srtV2316'; i.textContent=(anyNum?(dir===-1?'▼':'▲'):(dir===-1?'▲':'▼')); th.appendChild(i);
+  },true);
 })();
 </script>
 </html>
