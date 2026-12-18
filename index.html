@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2324';
+<script>window.APP_BUILD='v2325';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30609,6 +30609,22 @@ function mvCell2V2322(st,sq,pv,lab){
   var top=(st==null)?'<span style="color:#e2e8f0">-</span>':(st?mvNum(st):'');
   return '<div class="mc2V2322'+(chg?' chg':'')+'"'+(chg?' title="'+lab+' 출고 없이 재고 변동 '+(d>0?'+':'')+mvNum(d)+' (전월 '+mvNum(pv)+' → '+mvNum(st)+')"':'')+'><div class="t">'+top+'</div><div class="b">'+(sq?mvNum(sq,0):'')+'</div></div>';
 }
+function mvLocInspV2325(o){
+  var ym=MV.ui.cur, rows=[]; try{ rows=mvRows(ym)||[]; }catch(e){}
+  var c=String(o.code||'').trim(), sp=String(o.spec||'');
+  var L={}; rows.forEach(function(r){ if(String(r.code||'').trim()!==c)return; if(o.spec!=null&&String(r.spec||'')!==sp)return;
+    var k=(r.loc||'(미지정)'); var x=L[k]||(L[k]={loc:k,cat:r.cat,stock:0,amt:0}); x.stock+=(+r.stock||0); x.amt+=(+r.amt||0); });
+  var SM=[]; try{ SM=(mvSummary(ym)||{}).rows||[]; }catch(e){}
+  var insp=function(x){ var h=SM.filter(function(s){return s.loc===x.loc&&s.g===x.cat;})[0]||SM.filter(function(s){return s.loc===x.loc&&s.insp;})[0]; return h&&h.insp?h.insp:''; };
+  var a=Object.keys(L).map(function(k){return L[k];}).sort(function(p,q){return q.stock-p.stock;});
+  if(!a.length) return '';
+  return '<div class="liV2325" style="text-align:left;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px;font-size:12px">'
+    +'<b style="color:#334155">📍 보관장소 · 조사자</b>'
+    +a.map(function(x){ var p=insp(x); return '<span style="border:1px solid #cbd5e1;border-radius:8px;padding:2px 9px;background:#f8fafc">'
+      +'<b style="color:#1e3a5f">'+mvEsc(x.loc)+'</b> <span style="color:#0f172a">'+mvNum(x.stock)+'</span>'
+      +' <span style="color:#94a3b8">·</span> 조사자 <b style="color:#1f4e79">'+(p?mvEsc(p):'<span style="color:#cbd5e1;font-weight:400">미기재</span>')+'</b></span>'; }).join('')
+    +'<span style="color:#94a3b8;font-size:11px">('+mvEsc(String(ym))+' 재고조사표 기준)</span></div>';
+}
 function mvSalesYmV2320(){ var n=(typeof CUR!=='undefined'&&CUR)?CUR.length:0;
   if(window.__mvSYm&&window.__mvSYm.n===n&&window.__mvSYm.c===CUR)return window.__mvSYm.m;
   var m={}; (CUR||[]).forEach(function(r){ var c=String(r.code||'').trim(); if(!c||!r.ym)return; var x=m[c]||(m[c]={}); x[r.ym]=(x[r.ym]||0)+(r.qty||0); });
@@ -30841,7 +30857,7 @@ function mvTabDead(){
          build:function(o){
          if(o.cat==='원자재') return o.raw?mvRawUseHTML(o.raw,{cust:true})
            :(mvDetHead('🧱',mvEsc(o.name)+' '+mvEsc(o.spec),'사용품목 없음','')+'<div style="padding:10px 2px;color:#dc2626;font-size:13px;font-weight:700">연결된 사용품목이 없습니다 — 재고표 「자재품목」 미기재 또는 규격 표기 불일치.</div>');
-         return mvCustTableHTML(o.code,o.name,o.spec)+mvSimHTMLV2313(o);
+         return mvLocInspV2325(o)+mvCustTableHTML(o.code,o.name,o.spec)+mvSimHTMLV2313(o);
        }});
      },
      onMount:function(){ try{setGlobalBar(false);}catch(e){} mvBind();
@@ -31527,7 +31543,7 @@ function mvTabExcl(){
        return c; })()},
      afterDraw:function(){
        var map={}; arr.forEach(function(o){ map[o.key]=o; });
-       mvRowExpand({ncols:cols.length,map:map,openKey:'exclOpen',build:function(o){ return mvCustTableHTML(o.code,o.name,o.spec); }});
+       mvRowExpand({ncols:cols.length,map:map,openKey:'exclOpen',build:function(o){ return mvLocInspV2325(o)+mvCustTableHTML(o.code,o.name,o.spec); }});
      },
      onMount:function(){ try{setGlobalBar(false);}catch(e){} mvBind(); mvExclBind();
        document.querySelectorAll('#result .mvxchip').forEach(function(b){ b.addEventListener('click',function(){ MV.ui.exclFilter=b.dataset.v; mvSave(); mvRender(); }); });
