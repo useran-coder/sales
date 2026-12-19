@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2351';
+<script>window.APP_BUILD='v2352';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30598,6 +30598,7 @@ function mvDeadData(withZero){
   mvRwSeedV2348(); var _RW2348=mvRwMapV2348(); var _DM2345=mvDispMap(), SI=mvSalesIdx(0,ym);
   var MD=null; try{ MD=mvMatData(); }catch(e){}
   var rawMos={}, rawByKey={};
+  var SIW2352=mvSalesIdx((MV.ui.win==null?12:MV.ui.win),ym); SI=mvSalesIdx(0,ym);
   if(MD)MD.raws.forEach(function(o){ var kk=(o.code||'')+'\u2502'+(o.spec||'');
     rawMos[kk]={dem:o.demand,mos:o.mos}; if(!rawByKey[kk])rawByKey[kk]=o; });
   var base=new Date(); var p=String(ym).split('-'); if(p.length>1) base=new Date(+p[0],+p[1],0);
@@ -30628,8 +30629,12 @@ function mvDeadData(withZero){
     }else{
       var a=SI.all.get(String(o.code||'').trim());
       o.basis='출고이력'; o.last=a?a.last:null; o.outQty=a?a.qty:0; o.dem=0;
-      o.idle=o.last?Math.max(0,Math.round((base-o.last)/86400000/30.44)):null;
+      /* v2352 [stated] 소진개월 = 재고 ÷ 월평균 출고(출고 집계기간 MV.ui.win, 기본 12개월) */
+      var _w=SIW2352.idx.get(String(o.code||'').trim()), _mn=SIW2352.months||0;
+      o.mavgV2352=(_w&&_mn)?(_w.qty/_mn):0;
+      o.idle=!(o.stock>0)?0:(o.mavgV2352>0?Math.round(o.stock/o.mavgV2352*10)/10:null);
       if(!o.last) o.verdict='출고·소요 없음';
+      else if(o.idle==null) o.verdict='12개월↑ 장기체류';
       else if(o.idle>=12) o.verdict='12개월↑ 장기체류';
       else if(o.idle>=6) o.verdict='6~12개월';
       else if(o.idle>=3) o.verdict='3~6개월';
@@ -30810,7 +30815,7 @@ function mvTabDead(){
         return '<span style="padding:1px 8px;border-radius:7px;font-size:11px;font-weight:800;background:'+c+'1a;color:'+c+'">'+o.basis+'</span>'; },sortVal:function(o){return o.basis;}},
     {k:'last',t:'최종출고일',cell:function(o){ if(o.basis==='소요기준')return '<span class="sub2">-</span>';
         return o.last?((typeof fmtD==='function')?fmtD(o.last):''):'<span style="color:#dc2626;font-weight:800">이력없음</span>'; },sortVal:function(o){return o.last?+o.last:0;}},
-    {k:'idle',t:'소진개월',cell:function(o){ if(o.idle==null)return '<span style="color:#dc2626;font-weight:800">∞</span>';
+    {k:'idle',t:'소진개월',cell:function(o){ if(o.idle==null)return '<span style="color:#dc2626;font-weight:800" title="'+(o.basis==='출고이력'?'집계기간 출고 없음':'소요량 없음')+'">∞</span>';
         var c=o.idle>=12?'#dc2626':o.idle>=6?'#d97706':o.idle>=3?'#0891b2':'#16a34a';
         return '<span style="font-weight:800;color:'+c+'">'+mvNum(o.idle)+'</span>'; },sortVal:function(o){return o.idle==null?9999:o.idle;}},
     {k:'note',t:'비고',cls:'l',cell:function(o){return '<span class="sub2 ntV2339" title="'+mvEsc(o.note||'')+' (누르면 전체)">'+mvEsc(String(o.note||''))+'</span>';},sortVal:function(o){return o.note||'';}},
@@ -30847,7 +30852,7 @@ function mvTabDead(){
   var byCat={}; risk.forEach(function(o){byCat[o.cat]=(byCat[o.cat]||0)+o.amt;});
   var catList=Object.keys(byCat).sort(function(a,b){return byCat[b]-byCat[a];}).map(function(k){return k+' '+mvWon(byCat[k])+'원';}).join(' · ');
   var note=(!D.SI.ok)?'<b style="color:#dc2626">매출(출고) 자료가 없습니다.</b> 매출 파일을 불러오면 품번별 최종출고일과 원자재 월 소요량으로 장기체류 재고를 자동 판정합니다.'
-   :('<b>판정 기준</b> — 제품·반제품·부자재·상품·OEM은 <b>최종 출고일</b>에서 '+mvYmLabel(ym)+' 말까지 경과 개월로, 원자재는 판매되는 자산이 아니므로 <b>월 소요량 대비 소진 개월</b>(원자재 사용추이 탭과 동일 계산)로 판정했습니다.<br>'
+   :('<b>판정 기준</b> — 제품·반제품·부자재·상품·OEM은 <b>소진개월 = 재고 ÷ 월평균 출고</b>(출고 집계기간 '+((MV.ui.win==null?12:MV.ui.win)||'전체')+(MV.ui.win===0?'':'개월')+' 출고수량 ÷ 개월수, 집계기간 출고 없으면 ∞)로, 원자재는 판매되는 자산이 아니므로 <b>월 소요량 대비 소진 개월</b>(원자재 사용추이 탭과 동일 계산)로 판정했습니다.<br>'
      +'<b>즉시 조치 대상</b> — 출고·소요가 전혀 없거나 12개월 이상 묶여 있는 재고가 <b style="color:#dc2626">'+mvWon(risk.length)+'품목 / '+mvWon(riskAmt)+'원 (전체의 '+mvPct(riskAmt,totAll).toFixed(1)+'%)</b>입니다. '
      +(catList?('구분별로는 '+catList+' 입니다. '):'')
      +'이 금액은 창고 면적·실사 공수·평가손을 동시에 발생시킵니다. ①고객 재고용 재판매 ②규격 통합 후 재가공 ③고철 매각 세 갈래로 품목별 처분방침을 정하고 월 단위 소진율을 추적하십시오. '
@@ -31747,7 +31752,9 @@ function mvTabItems(){
   if(safetyOnly)show=show.filter(function(r){return mvIsSafetyProduct(r.code,r.spec);});
   var exclCount=show.filter(function(r){return mvIsExcludedProduct(r.code,r.spec);}).length;
   if(exOnly)show=show.filter(function(r){return mvIsExcludedProduct(r.code,r.spec);});
-  var dpOnly=!!MV.ui.itemDispOnlyV2340, _DM=mvDispMap();
+  var dpOnly=!!MV.ui.itemDispOnlyV2340, _DM=mvDispMap(), rwOnly=!!MV.ui.itemRwOnlyV2352, _RWM=mvRwMapV2348();
+  var rwCount=show.filter(function(r){return !!_RWM[mvDispKey(r)];}).length;
+  if(rwOnly)show=show.filter(function(r){return !!_RWM[mvDispKey(r)];});
   var dispCount=show.filter(function(r){return !!_DM[mvDispKey(r)];}).length;
   if(dpOnly)show=show.filter(function(r){return !!_DM[mvDispKey(r)];});
   show=show.map(function(r){ var o=Object.assign({},r); o.label=r.name||r.code; o.key=r.code;
@@ -31789,7 +31796,7 @@ function mvTabItems(){
   var controls='<div style="display:flex;flex-direction:column;gap:7px;margin:2px 0 8px">'
     /* v647 : 월별보기 버튼을 '안전재고 제품보기' 바로 왼쪽으로 옮겼습니다. */
     +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+mvMonBtn('mvItemsMonBtn',_imon)
-      +'<button class="btn ghost" id="mvItemsSafetyView" style="font-size:12.5px;padding:6px 12px;'+(safetyOnly?'background:#0d9488;color:#fff;border-color:#0d9488':'color:#0d9488;border-color:#99f6e4')+'">안전재고 제품보기'+(safetyCount?(' ('+mvWon(safetyCount)+'종)'):'')+(safetyOnly?' ✓':'')+'</button><button class="btn ghost" id="mvItemsExMode" style="font-size:12.5px;padding:6px 12px;'+(exMode?'background:#7c3aed;color:#fff;border-color:#7c3aed':'color:#7c3aed;border-color:#ddd6fe')+'">🚫 제외품 지정'+(exMode?' ✓':'')+'</button><button class="btn ghost" id="mvItemsExView" style="font-size:12.5px;padding:6px 12px;'+(exOnly?'background:#7c3aed;color:#fff;border-color:#7c3aed':'color:#7c3aed;border-color:#ddd6fe')+'">🚫 제외품 보기'+(exclCount?(' ('+mvWon(exclCount)+'종)'):'')+(exOnly?' ✓':'')+'</button><button class="btn ghost" id="mvItemsDispViewV2340" style="font-size:12.5px;padding:6px 12px;'+(dpOnly?'background:#be123c;color:#fff;border-color:#be123c':'color:#be123c;border-color:#fecdd3')+'">🗑 폐기품 보기'+(dispCount?(' ('+mvWon(dispCount)+'종)'):'')+(dpOnly?' ✓':'')+'</button><span class="sub2">안전재고 제품 보기와 제외품 지정을 품목 기준으로 함께 사용할 수 있습니다.</span></div>'
+      +'<button class="btn ghost" id="mvItemsSafetyView" style="font-size:12.5px;padding:6px 12px;'+(safetyOnly?'background:#0d9488;color:#fff;border-color:#0d9488':'color:#0d9488;border-color:#99f6e4')+'">안전재고 제품보기'+(safetyCount?(' ('+mvWon(safetyCount)+'종)'):'')+(safetyOnly?' ✓':'')+'</button><button class="btn ghost" id="mvItemsExMode" style="font-size:12.5px;padding:6px 12px;'+(exMode?'background:#7c3aed;color:#fff;border-color:#7c3aed':'color:#7c3aed;border-color:#ddd6fe')+'">🚫 제외품 지정'+(exMode?' ✓':'')+'</button><button class="btn ghost" id="mvItemsExView" style="font-size:12.5px;padding:6px 12px;'+(exOnly?'background:#7c3aed;color:#fff;border-color:#7c3aed':'color:#7c3aed;border-color:#ddd6fe')+'">🚫 제외품 보기'+(exclCount?(' ('+mvWon(exclCount)+'종)'):'')+(exOnly?' ✓':'')+'</button><button class="btn ghost" id="mvItemsDispViewV2340" style="font-size:12.5px;padding:6px 12px;'+(dpOnly?'background:#be123c;color:#fff;border-color:#be123c':'color:#be123c;border-color:#fecdd3')+'">🗑 폐기품 보기'+(dispCount?(' ('+mvWon(dispCount)+'종)'):'')+(dpOnly?' ✓':'')+'</button><button class="btn ghost" id="mvItemsRwViewV2352" style="font-size:12.5px;padding:6px 12px;'+(rwOnly?'background:#7c3aed;color:#fff;border-color:#7c3aed':'color:#7c3aed;border-color:#ddd6fe')+'">🔧 재작업 보기'+(rwCount?(' ('+mvWon(rwCount)+'종)'):'')+(rwOnly?' ✓':'')+'</button><span class="sub2">안전재고 제품 보기와 제외품 지정을 품목 기준으로 함께 사용할 수 있습니다.</span></div>'
     +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12px;color:#64748b;min-width:56px">구분</b>'+catChips+'</div>'
     +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12px;color:#64748b;min-width:56px">보관장소</b>'+locChips+'</div>'
     +'<div class="sub2" style="font-size:11.5px;color:#64748b">구분·보관장소 버튼은 여러 개 함께 선택 가능(다시 누르면 해제, 전체 = 초기화). 버튼을 눌러 범위를 좁히고, 상단 검색창에 품번·품명·규격·비고로 검색하십시오. 열 제목을 누르면 정렬됩니다.</div></div>';
@@ -31837,6 +31844,10 @@ function mvTabItems(){
       {k:'stock',t:'재고',cell:function(o){return mvNum(o.stock);},sortVal:function(o){return o.stock;}}
     ].concat(_matCol?[_matCol]:[]).concat(mvMonColsEdV2344(_IMI));
   }
+  /* v2352 : 규격 오른쪽 메모(악성·장기체류 메모와 같은 값) */
+  (function(){ var pi=-1; cols.forEach(function(c,i){ if(c.k==='spec')pi=i; });
+    if(pi>=0)cols.splice(pi+1,0,{k:'_memoV2352',t:'메모',cls:'l',cell:function(o){ var m=mvMemoV2310(mvDispKey(o)); return m?'<span class="imemoV2352" title="'+mvEsc(m)+'">'+mvEsc(m)+'</span>':''; },
+      sortVal:function(o){ return mvMemoV2310(mvDispKey(o)); }}); })();
   (function(){ var si=-1; cols.forEach(function(c,i){ if(c.k==='stock')si=i; });
     if(si>=0)cols.splice(si,0,{k:'_rwV2348',t:'재작업',cls:'c',cell:mvRwCkV2348,sortVal:function(o){ return mvRwMapV2348()[mvDispKey(o)]?1:0; }});
     if(si>=0)cols.splice(si+1,0,{k:'_dispV2340',t:'폐기',cls:'c',cell:function(o){ var k=mvDispKey(o);
@@ -31853,6 +31864,7 @@ function mvTabItems(){
        if(_imb)_imb.addEventListener('click',function(){ MV.ui.itemMon=!MV.ui.itemMon; mvSave(); mvRender(); });
        var isv=document.getElementById('mvItemsSafetyView'); if(isv)isv.addEventListener('click',function(){ MV.ui.itemSafetyOnly=!MV.ui.itemSafetyOnly; mvSave(); mvRender(); });
        var iem=document.getElementById('mvItemsExMode'); if(iem)iem.addEventListener('click',function(){ MV.ui.itemExclMode=!MV.ui.itemExclMode; mvSave(); mvRender(); });
+       var irv=document.getElementById('mvItemsRwViewV2352'); if(irv)irv.addEventListener('click',function(){ MV.ui.itemRwOnlyV2352=!MV.ui.itemRwOnlyV2352; mvSave(); mvRender(); });
        var idv=document.getElementById('mvItemsDispViewV2340'); if(idv)idv.addEventListener('click',function(){ MV.ui.itemDispOnlyV2340=!MV.ui.itemDispOnlyV2340; mvSave(); mvRender(); });
        var iev=document.getElementById('mvItemsExView'); if(iev)iev.addEventListener('click',function(){ MV.ui.itemExclOnly=!MV.ui.itemExclOnly; mvSave(); mvRender(); });
        var _tgI=function(key,v){ var a=Array.isArray(MV.ui[key])?MV.ui[key].slice():[]; if(v==='전체')a=[]; else { var i=a.indexOf(v); if(i>=0)a.splice(i,1); else a.push(v); } MV.ui[key]=a; };
@@ -73851,7 +73863,11 @@ document.addEventListener('click',function(e){ var t=e.target.closest&&e.target.
 </style>
 <style id="v2351-dead">
 #result:has(.mvdchip) #tbl span.ntV2339.ntV2339{max-width:74px}
-#result:has(.mvdchip) #tbl tbody td span.vdV2321.vdV2321.vdV2321.vdV2321.vdV2321{font-size:10px!important}
+#result:has(.mvdchip) #tbl tbody td span.vdV2321.vdV2321.vdV2321.vdV2321.vdV2321{font-size:10.3px!important}
 #result .simHdV2351:hover{color:#115e59}
+</style>
+<style id="v2352">
+#result .dspBV,#result .dspBV.dspBV{background:transparent!important;padding:0!important;margin-left:4px!important;border-radius:0!important}
+#result #tbl .imemoV2352{display:inline-block;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;color:#334155}
 </style>
 </html>
