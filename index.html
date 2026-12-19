@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2348';
+<script>window.APP_BUILD='v2349';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30836,7 +30836,7 @@ function mvTabDead(){
     ].concat(mvMonCols(_MI,1));
   }
   /* v2338 : 판정 버튼(출고·소요 없음·12개월↑·6~12개월·3~6개월) 고르면 폐기 왼쪽 «사용» 체크 */
-  if(['출고·소요 없음','12개월↑ 장기체류','6~12개월','3~6개월'].indexOf(f)>=0){
+  if(false){ /* v2349 : 사용 체크 열 없앰(사용자 요청) */
     var _di=-1; cols.forEach(function(c,q){ if(c.k==='dispose')_di=q; });
     if(_di>=0) cols.splice(_di,0,{k:'useV2338',t:'사용',cell:function(o){ var k=mvDispKey(o), on=!!((state.inv&&state.inv.useKeepV2307)||{})[k];
         return '<span onclick="event.stopPropagation()" title="체크하면 «사용(유지)» 품목으로 표시 · 폐기와 함께 체크 안 됨"><input type="checkbox" class="mvuseV2338" data-k="'+mvEsc(k)+'"'+(on?' checked':'')+' style="cursor:pointer;width:15px;height:15px;accent-color:#16a34a"></span>'; },
@@ -31731,14 +31731,18 @@ function mvTabItems(){
   var ym=MV.ui.cur, rows=mvRows(ym);
   var _PX=mvPrevIdx(ym);   /* v474 : 전월 대비 */
   var cats=['전체'].concat(Array.from(new Set(rows.map(function(r){return r.cat;}))));
-  var fc=MV.ui.itemCat||'전체', fl=MV.ui.itemLoc||'전체';
+  /* v2349 : 구분·보관장소 여러 개 선택 (MV.ui.itemCatsV/itemLocsV, 빈 배열=전체) */
+  var _au=function(x,old){ if(Array.isArray(x))return x.slice(); return (old&&old!=='전체')?[old]:[]; };
+  var fcs=_au(MV.ui.itemCatsV,MV.ui.itemCat), fls=_au(MV.ui.itemLocsV,MV.ui.itemLoc);
+  var fc=fcs.length?fcs.join('·'):'전체', fl=fls.length?fls.join('·'):'전체';
   var safetyOnly=!!MV.ui.itemSafetyOnly;
   var exMode=!!MV.ui.itemExclMode;
   var exOnly=!!MV.ui.itemExclOnly;
-  var catRows=(fc==='전체')?rows:rows.filter(function(r){return r.cat===fc;});
+  fcs=fcs.filter(function(v){ return cats.indexOf(v)>=0; });
+  var catRows=(!fcs.length)?rows:rows.filter(function(r){return fcs.indexOf(r.cat)>=0;});
   var locs=['전체'].concat(Array.from(new Set(catRows.map(function(r){return r.loc||'(미지정)';}))));
-  if(locs.indexOf(fl)<0){ fl='전체'; MV.ui.itemLoc='전체'; }
-  var show=rows.filter(function(r){ return (fc==='전체'||r.cat===fc)&&(fl==='전체'||(r.loc||'(미지정)')===fl); });
+  fls=fls.filter(function(v){ return locs.indexOf(v)>=0; }); MV.ui.itemCatsV=fcs; MV.ui.itemLocsV=fls;
+  var show=rows.filter(function(r){ return (!fcs.length||fcs.indexOf(r.cat)>=0)&&(!fls.length||fls.indexOf(r.loc||'(미지정)')>=0); });
   var safetyCount=show.filter(function(r){return mvIsSafetyProduct(r.code,r.spec);}).length;
   if(safetyOnly)show=show.filter(function(r){return mvIsSafetyProduct(r.code,r.spec);});
   var exclCount=show.filter(function(r){return mvIsExcludedProduct(r.code,r.spec);}).length;
@@ -31777,9 +31781,9 @@ function mvTabItems(){
   var allAmt=rows.reduce(function(a,r){return a+r.amt;},0);
   var catAmt=catRows.reduce(function(a,r){return a+r.amt;},0);
   var chipBtn=mvPickChip;
-  var catChips=cats.map(function(v){ var on=(fc===v);
+  var catChips=cats.map(function(v){ var on=(v==='전체')?!fcs.length:(fcs.indexOf(v)>=0);
       return chipBtn('mvicchip',v,on,(v==='전체'?rows.length:(cntC[v]||0)),(v==='전체'?allAmt:(amtC[v]||0)), v==='전체'?'#475569':mvCatCol(v), allAmt); }).join('');
-  var locChips=locs.map(function(v){ var on=(fl===v);
+  var locChips=locs.map(function(v){ var on=(v==='전체')?!fls.length:(fls.indexOf(v)>=0);
       return chipBtn('mvilchip',v,on,(v==='전체'?catRows.length:(cntL[v]||0)),(v==='전체'?catAmt:(amtL[v]||0)), on?'#1e3a5f':'#475569', catAmt); }).join('');
   var _imon=!!MV.ui.itemMon, _IMI=mvMonIdx();
   var controls='<div style="display:flex;flex-direction:column;gap:7px;margin:2px 0 8px">'
@@ -31788,7 +31792,7 @@ function mvTabItems(){
       +'<button class="btn ghost" id="mvItemsSafetyView" style="font-size:12.5px;padding:6px 12px;'+(safetyOnly?'background:#0d9488;color:#fff;border-color:#0d9488':'color:#0d9488;border-color:#99f6e4')+'">안전재고 제품보기'+(safetyCount?(' ('+mvWon(safetyCount)+'종)'):'')+(safetyOnly?' ✓':'')+'</button><button class="btn ghost" id="mvItemsExMode" style="font-size:12.5px;padding:6px 12px;'+(exMode?'background:#7c3aed;color:#fff;border-color:#7c3aed':'color:#7c3aed;border-color:#ddd6fe')+'">🚫 제외품 지정'+(exMode?' ✓':'')+'</button><button class="btn ghost" id="mvItemsExView" style="font-size:12.5px;padding:6px 12px;'+(exOnly?'background:#7c3aed;color:#fff;border-color:#7c3aed':'color:#7c3aed;border-color:#ddd6fe')+'">🚫 제외품 보기'+(exclCount?(' ('+mvWon(exclCount)+'종)'):'')+(exOnly?' ✓':'')+'</button><button class="btn ghost" id="mvItemsDispViewV2340" style="font-size:12.5px;padding:6px 12px;'+(dpOnly?'background:#be123c;color:#fff;border-color:#be123c':'color:#be123c;border-color:#fecdd3')+'">🗑 폐기품 보기'+(dispCount?(' ('+mvWon(dispCount)+'종)'):'')+(dpOnly?' ✓':'')+'</button><span class="sub2">안전재고 제품 보기와 제외품 지정을 품목 기준으로 함께 사용할 수 있습니다.</span></div>'
     +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12px;color:#64748b;min-width:56px">구분</b>'+catChips+'</div>'
     +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12px;color:#64748b;min-width:56px">보관장소</b>'+locChips+'</div>'
-    +'<div class="sub2" style="font-size:11.5px;color:#64748b">버튼을 눌러 구분·보관장소를 좁히고, 상단 검색창에 품번·품명·규격·비고로 검색하십시오. 열 제목을 누르면 정렬됩니다.</div></div>';
+    +'<div class="sub2" style="font-size:11.5px;color:#64748b">구분·보관장소 버튼은 여러 개 함께 선택 가능(다시 누르면 해제, 전체 = 초기화). 버튼을 눌러 범위를 좁히고, 상단 검색창에 품번·품명·규격·비고로 검색하십시오. 열 제목을 누르면 정렬됩니다.</div></div>';
   var cols=[
     {k:'rank',t:'순위',cls:'rank',cell:function(o,i){return i+1;},nosort:true},
     {k:'cat',t:'구분',cell:function(o){return '<span style="color:'+mvCatCol(o.cat)+';font-weight:800">'+mvEsc(o.cat)+'</span>';},sortVal:function(o){return o.cat;}},
@@ -31851,8 +31855,9 @@ function mvTabItems(){
        var iem=document.getElementById('mvItemsExMode'); if(iem)iem.addEventListener('click',function(){ MV.ui.itemExclMode=!MV.ui.itemExclMode; mvSave(); mvRender(); });
        var idv=document.getElementById('mvItemsDispViewV2340'); if(idv)idv.addEventListener('click',function(){ MV.ui.itemDispOnlyV2340=!MV.ui.itemDispOnlyV2340; mvSave(); mvRender(); });
        var iev=document.getElementById('mvItemsExView'); if(iev)iev.addEventListener('click',function(){ MV.ui.itemExclOnly=!MV.ui.itemExclOnly; mvSave(); mvRender(); });
-       document.querySelectorAll('#result .mvicchip').forEach(function(b){ b.addEventListener('click',function(){ MV.ui.itemCat=b.dataset.v; MV.ui.itemLoc='전체'; mvSave(); mvRender(); }); });
-       document.querySelectorAll('#result .mvilchip').forEach(function(b){ b.addEventListener('click',function(){ MV.ui.itemLoc=b.dataset.v; mvSave(); mvRender(); }); });
+       var _tgI=function(key,v){ var a=Array.isArray(MV.ui[key])?MV.ui[key].slice():[]; if(v==='전체')a=[]; else { var i=a.indexOf(v); if(i>=0)a.splice(i,1); else a.push(v); } MV.ui[key]=a; };
+       document.querySelectorAll('#result .mvicchip').forEach(function(b){ b.addEventListener('click',function(){ _tgI('itemCatsV',b.dataset.v); MV.ui.itemCat='전체'; mvSave(); mvRender(); }); });
+       document.querySelectorAll('#result .mvilchip').forEach(function(b){ b.addEventListener('click',function(){ _tgI('itemLocsV',b.dataset.v); MV.ui.itemLoc='전체'; mvSave(); mvRender(); }); });
      },
      afterDraw:function(){
        mvItemsBindV2340(ym,show);
