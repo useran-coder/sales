@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2354';
+<script>window.APP_BUILD='v2355';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30683,16 +30683,34 @@ function mvLocInspV2325(o){
   var c=String(o.code||'').trim(), sp=String(o.spec||'');
   var L={}; rows.forEach(function(r){ if(String(r.code||'').trim()!==c)return; if(o.spec!=null&&String(r.spec||'')!==sp)return;
     var k=(r.loc||'(미지정)'); var x=L[k]||(L[k]={loc:k,cat:r.cat,stock:0,amt:0}); x.stock+=(+r.stock||0); x.amt+=(+r.amt||0); });
-  var SM=[]; try{ SM=(mvSummary(ym)||{}).rows||[]; }catch(e){}
-  var insp=function(x){ var h=SM.filter(function(s){return s.loc===x.loc&&s.g===x.cat;})[0]||SM.filter(function(s){return s.loc===x.loc&&s.insp;})[0]; return h&&h.insp?h.insp:''; };
+  /* v2355 : 이 달 재고표에 줄이 없으면 가장 최근 달의 보관장소 사용 */
+  var ymUsed=ym;
+  if(!Object.keys(L).length){ var Ys=mvYms().filter(function(y){return y<=ym;}).reverse();
+    for(var yi=0;yi<Ys.length&&!Object.keys(L).length;yi++){ var rr=[]; try{ rr=mvRows(Ys[yi],true)||[]; }catch(e){}
+      rr.forEach(function(r){ if(String(r.code||'').trim()!==c)return; if(o.spec!=null&&String(r.spec||'')!==sp)return;
+        var k=(r.loc||'(미지정)'); var x=L[k]||(L[k]={loc:k,cat:r.cat,stock:0,amt:0,ym:Ys[yi]}); });
+      if(Object.keys(L).length)ymUsed=Ys[yi]; } }
+  /* v2355 : 재고조사표(월말 요약) 조사자 찾기 — 보관장소 표기가 «A동,창고»·«D동(레이저)»·«유통»처럼 달라도 맞춤, 없으면 이전 달 */
+  var nG=function(g){ return String(g||'').replace(/\s+/g,'').replace(/건$/,''); };
+  var toks=function(l){ return String(l||'').split(/[,·\/]+/).map(function(t){ return t.replace(/\(.*?\)/g,'').replace(/\s+/g,''); }).filter(Boolean); };
+  var lm=function(sl,loc){ var a=String(loc||'').replace(/\s+/g,''); if(!a)return false; return toks(sl).some(function(t){ return t===a||a.indexOf(t)===0||t.indexOf(a)===0; }); };
+  var findIn=function(SM,x){ var g=nG(x.cat), H=SM.filter(function(s){return s.insp;});
+    var h=H.filter(function(s){return nG(s.g)===g&&lm(s.loc,x.loc);})[0];
+    if(!h){ var gs=SM.filter(function(s){return nG(s.g)===g;}); if(gs.length===1&&gs[0].insp)h=gs[0]; }
+    if(!h)h=H.filter(function(s){return lm(s.loc,x.loc);})[0];
+    return h?h.insp:''; };
+  var insp=function(x){ var Ys=mvYms().filter(function(y){return y<=ym;}).reverse();
+    for(var i=0;i<Ys.length;i++){ var SM=[]; try{ SM=(mvSummary(Ys[i])||{}).rows||[]; }catch(e){} var p=findIn(SM,x); if(p){ x.iym=Ys[i]; return p; } }
+    return ''; };
   var a=Object.keys(L).map(function(k){return L[k];}).sort(function(p,q){return q.stock-p.stock;});
-  if(!a.length) return '';
+  if(!a.length) return '<div class="liV2325" style="text-align:left;margin:2px 0 8px;font-size:12px;color:#94a3b8"><b style="color:#334155">📍 보관장소 · 조사자</b> 재고표에 이 품목 줄 없음</div>';
   return '<div class="liV2325" style="text-align:left;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px;font-size:12px">'
     +'<b style="color:#334155">📍 보관장소 · 조사자</b>'
     +a.map(function(x){ var p=insp(x); return '<span style="border:1px solid #cbd5e1;border-radius:8px;padding:2px 9px;background:#f8fafc">'
       +'<b style="color:#1e3a5f">'+mvEsc(x.loc)+'</b> <span style="color:#0f172a">'+mvNum(x.stock)+'</span>'
-      +' <span style="color:#94a3b8">·</span> 조사자 <b style="color:#1f4e79">'+(p?mvEsc(p):'<span style="color:#cbd5e1;font-weight:400">미기재</span>')+'</b></span>'; }).join('')
-    +'<span style="color:#94a3b8;font-size:11px">('+mvEsc(String(ym))+' 재고조사표 기준)</span></div>';
+      +' <span style="color:#94a3b8">·</span> 조사자 <b style="color:#1f4e79">'+(p?mvEsc(p):'<span style="color:#cbd5e1;font-weight:400">미기재</span>')+'</b>'
+      +((p&&x.iym&&x.iym!==ym)?'<span style="color:#94a3b8;font-size:10.5px"> ('+mvEsc(x.iym)+')</span>':'')+'</span>'; }).join('')
+    +'<span style="color:#94a3b8;font-size:11px">('+mvEsc(String(ym))+' 재고조사표 기준'+(ymUsed!==ym?(' · 보관장소는 '+mvEsc(ymUsed)+' 재고표'):'')+')</span></div>';
 }
 function mvSalesYmV2320(){ var n=(typeof CUR!=='undefined'&&CUR)?CUR.length:0;
   if(window.__mvSYm&&window.__mvSYm.n===n&&window.__mvSYm.c===CUR)return window.__mvSYm.m;
