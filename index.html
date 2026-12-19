@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2355';
+<script>window.APP_BUILD='v2356';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -31397,9 +31397,10 @@ function mvTabExcl(){
     return '<button class="mvxbasis" data-v="'+x[0]+'" style="border:1px solid '+(on?'#1e3a5f':'#e2e8f0')+';background:'+(on?'#1e3a5f':'#fff')+';color:'+(on?'#fff':'#334155')+';font-weight:'+(on?800:700)+';font-size:12.5px;padding:6px 14px;border-radius:9px;font-family:inherit;white-space:nowrap">'+x[1]+'</button>'; }).join('');
 
   /* ── 업체 요약(표) ── */
-  var byCust={};
+  var byCust={}, _DMX2356=mvDispMap();
   all0.forEach(function(o){ var c=o.cust||'(출고이력 없음)';
-    var x=byCust[c]||(byCust[c]={cust:c,n:0,stock:0,amt:0,risk:0,riskAmt:0,short:0,shortN:0,mavg:0,m3:0});
+    var x=byCust[c]||(byCust[c]={cust:c,n:0,stock:0,amt:0,risk:0,riskAmt:0,short:0,shortN:0,mavg:0,m3:0,dsp:0,dspAmt:0});
+    if(_DMX2356[mvDispKey(o)]){ x.dsp++; x.dspAmt+=o.amt; }   /* v2356 : 폐기 체크(악성·품목 상세·전용품 공유) */
     x.n++; x.stock+=o.stock; x.amt+=o.amt; x.mavg+=o.mavg; x.m3+=o.m3;
     if(o.verdict==='무출고 재고'||o.verdict==='장기재고(6개월↑)'||o.verdict==='과잉(6개월↑)'){ x.risk++; x.riskAmt+=o.amt; }
     if(o.short>0){ x.shortN++; x.short+=o.short; }
@@ -31422,6 +31423,7 @@ function mvTabExcl(){
     +'<div style="overflow:auto;max-height:'+(xcAll?'620px':'320px')+';margin-top:8px"><table class="mvxcTblV2317" style="border-collapse:collapse;min-width:820px;width:100%">'
     +'<thead><tr><th style="'+TH2+';width:44px">순위</th><th style="'+TH2+';text-align:left">전용업체</th><th style="'+TH2+'">전용품목</th><th style="'+TH2+'">재고수량</th>'
       +'<th style="'+TH2+'">재고금액</th><th style="'+TH2+'">비중</th><th style="'+TH2+';background:#7f1d1d">묶인 재고</th>'
+      +'<th style="'+TH2+';background:#9f1239">폐기제품</th><th style="'+TH2+';background:#9f1239">폐기금액</th>'
       +'<th style="'+TH2+';background:#1d4ed8">월 출고(평균)</th><th style="'+TH2+';background:#1d4ed8">최근3개월</th><th style="'+TH2+';background:#0f766e">발주 필요</th></tr></thead><tbody>'
     +(custShow.length?custShow.map(function(x,xi){ var on=(fc===x.cust);
         return '<tr class="mvxcrow" data-v="'+mvEsc(x.cust)+'" style="cursor:pointer'+(on?';background:#eff6ff':'')+'">'
@@ -31432,17 +31434,21 @@ function mvTabExcl(){
           +'<td style="'+TD2+';font-weight:800">'+mvWon(x.amt)+'</td>'
           +'<td style="'+TD2+';color:#0d9488;font-weight:700">'+mvPct(x.amt,allAmt||1).toFixed(1)+'%</td>'
           +'<td style="'+TD2+';color:'+(x.riskAmt>0?'#dc2626':'#94a3b8')+';font-weight:800">'+(x.riskAmt>0?(mvWon(x.riskAmt)+' <span style="font-size:10.5px;font-weight:600;color:#94a3b8">'+x.risk+'종</span>'):'-')+'</td>'
+          +'<td style="'+TD2+';color:'+(x.dsp?'#be123c':'#cbd5e1')+';font-weight:700">'+(x.dsp?(mvWon(x.dsp)+'<span style="font-size:10.5px;font-weight:600;color:#94a3b8">종</span>'):'-')+'</td>'
+          +'<td style="'+TD2+';color:'+(x.dspAmt>0?'#be123c':'#cbd5e1')+';font-weight:800">'+(x.dspAmt>0?mvWon(x.dspAmt):'-')+'</td>'
           +'<td style="'+TD2+';color:#1d4ed8">'+mvNum(x.mavg,0)+'</td>'
           +'<td style="'+TD2+'">'+mvNum(x.m3,0)+'</td>'
           +'<td style="'+TD2+';color:'+(x.short>0?'#dc2626':'#16a34a')+';font-weight:800">'+(x.short>0?(mvNum(x.short,0)+' <span style="font-size:10.5px;font-weight:600;color:#94a3b8">'+x.shortN+'종</span>'):'충분')+'</td></tr>';
-      }).join(''):'<tr><td colspan="10" style="'+TD2+';text-align:center;color:#94a3b8;padding:18px">전용품이 없습니다.</td></tr>')
-    +(xcMore>0?('<tr><td colspan="10" style="'+TD2+';text-align:center;color:#0f766e;font-weight:700;background:#f8fafc;cursor:pointer" class="mvxcall">▼ 나머지 '+xcMore+'개 업체 더보기 (전체보기)</td></tr>'):'')
+      }).join(''):'<tr><td colspan="12" style="'+TD2+';text-align:center;color:#94a3b8;padding:18px">전용품이 없습니다.</td></tr>')
+    +(xcMore>0?('<tr><td colspan="12" style="'+TD2+';text-align:center;color:#0f766e;font-weight:700;background:#f8fafc;cursor:pointer" class="mvxcall">▼ 나머지 '+xcMore+'개 업체 더보기 (전체보기)</td></tr>'):'')
     +'<tr><td style="'+TD2+';background:#f1f5f9"></td><td style="'+TD2+';text-align:left;font-weight:800;background:#f1f5f9">합 계</td>'
       +'<td style="'+TD2+';font-weight:800;background:#f1f5f9">'+mvWon(all0.length)+'</td>'
       +'<td style="'+TD2+';font-weight:800;background:#f1f5f9">'+mvNum(all0.reduce(function(a,o){return a+o.stock;},0),0)+'</td>'
       +'<td style="'+TD2+';font-weight:800;background:#f1f5f9">'+mvWon(allAmt)+'</td>'
       +'<td style="'+TD2+';background:#f1f5f9">100%</td>'
       +'<td style="'+TD2+';font-weight:800;background:#f1f5f9;color:#dc2626">'+mvWon(custRows.reduce(function(a,x){return a+x.riskAmt;},0))+'</td>'
+      +'<td style="'+TD2+';font-weight:800;background:#f1f5f9;color:#be123c">'+mvWon(custRows.reduce(function(a,x){return a+x.dsp;},0))+'종</td>'
+      +'<td style="'+TD2+';font-weight:800;background:#f1f5f9;color:#be123c">'+mvWon(custRows.reduce(function(a,x){return a+x.dspAmt;},0))+'</td>'
       +'<td style="'+TD2+';background:#f1f5f9">'+mvNum(custRows.reduce(function(a,x){return a+x.mavg;},0),0)+'</td>'
       +'<td style="'+TD2+';background:#f1f5f9">'+mvNum(custRows.reduce(function(a,x){return a+x.m3;},0),0)+'</td>'
       +'<td style="'+TD2+';background:#f1f5f9">'+mvNum(custRows.reduce(function(a,x){return a+x.short;},0),0)+'</td></tr>'
@@ -73902,4 +73908,5 @@ document.addEventListener('click',function(e){ var t=e.target.closest&&e.target.
 <style id="v2354">
 #result button[style*="font-weight:800"] .dspBV.dspBV{color:#fff!important;opacity:.95}
 </style>
+<style id="v2356-memo-ph">input.mvmemoV2310::placeholder{color:transparent!important}input.mvmemoV2310::-webkit-input-placeholder{color:transparent!important}</style>
 </html>
