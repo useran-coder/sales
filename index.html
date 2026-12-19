@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2337';
+<script>window.APP_BUILD='v2338';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30768,6 +30768,13 @@ function mvTabDead(){
   {k:'txn',t:'거래건수',cell:function(o){ var n=mvTxnV2309(o.code); return n?'<span style="color:#475569">'+mvWon(n)+'</span>':'<span style="color:#cbd5e1">0</span>'; },sortVal:function(o){return mvTxnV2309(o.code);}},
       {k:'verdict',t:'판정',cell:function(o){return '<span class="vdV2321" style="display:inline-block;padding:1px 7px;border-radius:8px;font-size:10.5px;font-weight:800;background:'+MV_DC[o.verdict]+'1a;color:'+MV_DC[o.verdict]+'">'+o.verdict+'</span>';},sortVal:function(o){return o.verdict;}}
     ].concat(mvMonCols(_MI,1));
+  }
+  /* v2338 : 판정 버튼(출고·소요 없음·12개월↑·6~12개월·3~6개월) 고르면 폐기 왼쪽 «사용» 체크 */
+  if(['출고·소요 없음','12개월↑ 장기체류','6~12개월','3~6개월'].indexOf(f)>=0){
+    var _di=-1; cols.forEach(function(c,q){ if(c.k==='dispose')_di=q; });
+    if(_di>=0) cols.splice(_di,0,{k:'useV2338',t:'사용',cell:function(o){ var k=mvDispKey(o), on=!!((state.inv&&state.inv.useKeepV2307)||{})[k];
+        return '<span onclick="event.stopPropagation()" title="체크하면 «사용(유지)» 품목으로 표시 · 폐기와 함께 체크 안 됨"><input type="checkbox" class="mvuseV2338" data-k="'+mvEsc(k)+'"'+(on?' checked':'')+' style="cursor:pointer;width:15px;height:15px;accent-color:#16a34a"></span>'; },
+      sortVal:function(o){ return ((state.inv&&state.inv.useKeepV2307)||{})[mvDispKey(o)]?1:0; }});
   }
   var byCat={}; risk.forEach(function(o){byCat[o.cat]=(byCat[o.cat]||0)+o.amt;});
   var catList=Object.keys(byCat).sort(function(a,b){return byCat[b]-byCat[a];}).map(function(k){return k+' '+mvWon(byCat[k])+'원';}).join(' · ');
@@ -73609,4 +73616,34 @@ table.mvxcTblV2317 thead th .srtV2317{font-size:10px;margin-left:3px;color:#fde6
 #result #tbl td .mc2V2322.chg{background:#ede9fe;box-shadow:inset 0 0 0 1px #c4b5fd}
 #result #tbl td .mc2V2322.chg .t{color:#6d28d9;font-weight:700}
 </style>
+
+<style id="v2338-dead-font">
+#result:has(.mvdchip) #tbl thead th,#result:has(.mvdchip) #tbl thead th *,#result:has(.mvdchip) #tbl tbody td,#result:has(.mvdchip) #tbl tbody td *:not(input[type=checkbox]){font-size:11px!important}
+#result:has(.mvdchip) #tbl tbody td span.vdV2321.vdV2321.vdV2321.vdV2321{font-size:10.5px!important}
+#result:has(.mvdchip) #tbl tbody td .mc2V2322.mc2V2322 div,#result:has(.mvdchip) #tbl tbody td .mc2V2322.mc2V2322 span{font-size:10.5px!important}
+#result:has(.mvdchip) #tbl tbody td:has(>.mc2V2322){width:54px;min-width:54px;max-width:54px;box-sizing:border-box}
+#result:has(.mvdchip) #tbl thead th.monV2338{width:54px;min-width:54px;max-width:54px;box-sizing:border-box;text-align:right}
+</style>
+<script id="v2338-dead-use">
+(function(){
+  /* 월 머리 칸 폭 같게 : 'N월' 글자 th 에 클래스 */
+  new MutationObserver(function(){ var t=document.querySelector('#result:has(.mvdchip) #tbl thead'); if(!t)return;
+    t.querySelectorAll('th').forEach(function(th){ if(/^\s*\d{1,2}월\s*$/.test(th.textContent.replace(/[▲▼]/g,''))&&!th.classList.contains('monV2338'))th.classList.add('monV2338'); }); })
+    .observe(document.documentElement,{childList:true,subtree:true});
+  ['mousedown','click'].forEach(function(t){ document.addEventListener(t,function(e){ if(e.target.classList&&e.target.classList.contains('mvuseV2338'))e.stopPropagation(); },true); });
+  document.addEventListener('change',function(e){
+    var ck=e.target; if(!ck.classList)return;
+    if(ck.classList.contains('mvuseV2338')){
+      var k=ck.dataset.k;
+      try{ state.inv=state.inv||{}; state.inv.useKeepV2307=state.inv.useKeepV2307||{};
+        if(ck.checked)state.inv.useKeepV2307[k]=true; else delete state.inv.useKeepV2307[k];
+        if(typeof logEdit==='function')logEdit('재고',k+' 사용체크'+(ck.checked?'':' 해제'));
+        if(typeof saveSettings==='function')saveSettings(); if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){}
+      if(ck.checked){ var tr=ck.closest('tr'), d=tr&&tr.querySelector('.mvdispck'); if(d&&d.checked){ d.checked=false; d.dispatchEvent(new Event('change',{bubbles:true})); } }
+    } else if(ck.classList.contains('mvdispck')&&ck.checked){
+      var tr2=ck.closest('tr'), u=tr2&&tr2.querySelector('.mvuseV2338'); if(u&&u.checked)u.checked=false;
+    }
+  },true);
+})();
+</script>
 </html>
