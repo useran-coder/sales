@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2345';
+<script>window.APP_BUILD='v2346';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -30553,7 +30553,7 @@ function mvFixSaveV2340(ym,o,val){
   return true; }
 function mvDispMap(){ try{ return (state.inv&&state.inv.dispose)||{}; }catch(e){ return {}; } }
 function mvDispKey(o){ return (o.code||'(미상)')+'\u2502'+(o.spec||''); }
-function mvDeadData(){
+function mvDeadData(withZero){
   var ym=MV.ui.cur, rows=mvRows(ym);
   var _DM2345=mvDispMap(), SI=mvSalesIdx(0,ym);
   var MD=null; try{ MD=mvMatData(); }catch(e){}
@@ -30564,7 +30564,7 @@ function mvDeadData(){
   var m=new Map();
   rows.forEach(function(r){
     if(r.cat==='매출이월') return;
-    if(!(r.amt>0)&&!(+r.stock>0)&&!_DM2345[(r.code||'(미상)')+'\u2502'+(r.spec||'')]) return;   /* v2345 : 폐기 체크한 품목은 재고 0 이어도 포함 · v2339 : 단가 없어 금액 0 이어도 재고 있으면 포함 (DLIAP0004 등) */
+    if(!(r.amt>0)&&!(+r.stock>0)&&!_DM2345[(r.code||'(미상)')+'\u2502'+(r.spec||'')]&&!withZero) return;   /* v2345 : 폐기 체크한 품목은 재고 0 이어도 포함 · v2339 : 단가 없어 금액 0 이어도 재고 있으면 포함 (DLIAP0004 등) */
     var k=(r.code||'')+'│'+(r.spec||'');
     var o=m.get(k);
     if(!o){o={code:r.code,name:r.name,spec:r.spec,cat:r.cat,locs:{},byLoc:{},byLocStock:{},stock:0,amt:0,unit:r.unit,note:r.note};m.set(k,o);}
@@ -30598,6 +30598,7 @@ function mvDeadData(){
     if(o.cat==='원자재'){ var rr=rawByKey[k]; o.raw=rr||null; o.rawUse=rr?rr.nUse:0; o.nCust=0; }
     else { o.nCust=mvCustCount(o.code); }
     o.label=o.name||o.code; o.key=o.code; o._search=[o.code,o.name,o.spec,o.cat,o.loc,o.note].join(' ');
+    o.zeroV2346=!(o.stock>0)&&!(o.amt>0);
     arr.push(o);
   });
   arr.sort(function(a,b){return b.amt-a.amt;});
@@ -30816,6 +30817,10 @@ function mvTabDead(){
     '🗑 폐기 합계 '+mvWon(dispArr.length)+'품목 · '+mvWon(dispAmt)+'원',
     show, cols, 'amt', (_mon?(mvMonNote(_MI)+'<br>'+note):note),
     {controlsHtml:mvTabBar()+pickBar+chips, pageLimit:200, tableClass:(_mon?'mv-tbl mv-mon-tbl':'mv-tbl'),
+     /* v2346 : 검색할 때는 기준월 재고 0 품목도 함께 찾음 */
+     get searchData(){ if(this.__sdV2346)return this.__sdV2346; var seen={}; show.forEach(function(o){ seen[mvDispKey(o)]=1; });
+       var Z=[]; try{ Z=mvDeadData(true).arr.filter(function(o){ return o.zeroV2346&&!seen[mvDispKey(o)]; }); Z.forEach(function(o){ o.verdict=o.verdict; o._search+=' 재고0'; }); }catch(e){}
+       return (this.__sdV2346=show.concat(Z)); },
      total:{label:'합 계',amt:tot,cells:{amt:mvWon(tot),share:mvPct(tot,totAll).toFixed(1)+'%'}},
      afterDraw:function(){
        document.querySelectorAll('#result .mvuseckV2307').forEach(function(ck){
