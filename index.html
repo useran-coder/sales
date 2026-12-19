@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2343';
+<script>window.APP_BUILD='v2344';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -31599,6 +31599,37 @@ function mvExclBind(){
 
 /* ==================== TAB 7 · 품목 상세 ==================== */
 /* v2340 : 품목 상세 재고 칸(누르면 수정)·폐기 체크 */
+/* v2344 : 품목 상세 월별보기 1~12월 재고 칸 누르면 그 달 재고 수정 */
+function mvMonColsEdV2344(MI){
+  var F=mvFixMapV2340(), FK={}; Object.keys(F).forEach(function(k){ var p=k.split('\u2502'); FK[p[0]+'\u2502'+p[1]+'\u2502'+p[2]]=1; });
+  return mvMonCols(MI).map(function(c){ var mm=+String(c.k).replace('mon',''); if(!(MI.has.indexOf(mm)>=0))return c;
+    var ymk=MI.yr+'-'+(mm<10?'0':'')+mm, cf=c.cell;
+    return Object.assign({},c,{cell:function(o,i){ var fx=!!FK[ymk+'\u2502'+(o.code||'')+'\u2502'+(o.spec||'')];
+      return '<span class="mvmstkV2344'+(fx?' fx':'')+'" data-kk="'+mvEsc(mvRkV2340(o))+'" data-ym="'+ymk+'" title="'+(fx?'실물 보정한 달 · ':'')+mm+'월 재고 누르면 수정">'+cf(o,i)+'</span>'; }}); });
+}
+function mvMonEditV2344(sp,o){
+  var ym=sp.dataset.ym; if(!ym||!o)return;
+  var R=[]; try{ R=mvRows(ym,true).filter(function(r){ return (r.code||'')===(o.code||'')&&(r.spec||'')===(o.spec||''); }); }catch(e){ R=[]; }
+  if(!R.length){ alert(ym+' 재고표에 이 품목 줄이 없음 — 수정 불가'); return; }
+  var tot=R.reduce(function(a,r){return a+(+r.stock||0);},0);
+  var tg=R.filter(function(r){return (r.loc||'')===(o.loc||'');})[0]||R[0];
+  var inp=document.createElement('input'); inp.type='text'; inp.inputMode='decimal'; inp.className='mvstkInV2340';
+  inp.value=String(tot); inp.title=ym+' 재고 · Enter 저장 · Esc 취소 · 빈칸 = 원래 재고로';
+  var keep=sp.innerHTML; sp.innerHTML=''; sp.appendChild(inp); inp.focus(); inp.select();
+  var done=false;
+  var fin=function(save){ if(done)return; done=true;
+    var t=String(inp.value).replace(/,/g,'').trim();
+    if(save&&t!==String(tot)){
+      var nv;
+      if(t===''){ nv=''; }
+      else { if(!isFinite(+t)){ alert('숫자로 입력'); done=false; inp.focus(); return; } nv=(+tg.stock||0)+(+t-tot); }
+      if(R.length>1&&t==='') R.forEach(function(r){ mvFixSaveV2340(ym,r,''); }); else mvFixSaveV2340(ym,tg,nv);
+      mvRender(); return; }
+    sp.innerHTML=keep; };
+  inp.addEventListener('keydown',function(ev){ ev.stopPropagation(); if(ev.key==='Enter'){ev.preventDefault();fin(true);} else if(ev.key==='Escape'){ev.preventDefault();fin(false);} });
+  ['click','mousedown'].forEach(function(t){ inp.addEventListener(t,function(ev){ ev.stopPropagation(); }); });
+  inp.addEventListener('blur',function(){ fin(true); });
+}
 function mvStkCellV2340(o){ var f=o.fixV2340;
   var tip=f?('실물 보정 · 원래 '+mvNum(f.o)+(f.by?(' · '+f.by):'')+(f.at?(' · '+new Date(f.at).toLocaleString()):'')+' · 누르면 수정'):'누르면 실물 재고수량 수정';
   return '<span class="mvstkV2340'+(f?' fx':'')+'" data-kk="'+mvEsc(mvRkV2340(o))+'" title="'+mvEsc(tip)+'">'+mvNum(o.stock)+'</span>'; }
@@ -31620,6 +31651,11 @@ function mvItemsBindV2340(ym,show){
       var b=document.getElementById('mvItemsDispViewV2340'); if(b){ var n=0, M=mvDispMap(); (show||[]).forEach(function(o){ if(M[mvDispKey(o)])n++; });
         b.innerHTML='🗑 폐기품 보기'+(n?(' ('+mvWon(n)+'종)'):'')+(MV.ui.itemDispOnlyV2340?' ✓':''); }
     });
+  });
+  document.querySelectorAll('#tbl .mvmstkV2344').forEach(function(sp){
+    if(sp.__b2344)return; sp.__b2344=1;
+    sp.addEventListener('mousedown',function(e){ e.stopPropagation(); });
+    sp.addEventListener('click',function(e){ e.stopPropagation(); e.preventDefault(); if(sp.querySelector('input'))return; mvMonEditV2344(sp,by[sp.dataset.kk]); });
   });
   document.querySelectorAll('#tbl .mvstkV2340').forEach(function(sp){
     if(sp.__b2340)return; sp.__b2340=1;
@@ -31744,8 +31780,8 @@ function mvTabItems(){
       {k:'cat',t:'구분',cell:function(o){return '<span style="color:'+mvCatCol(o.cat)+';font-weight:800">'+mvEsc(o.cat)+'</span>';},sortVal:function(o){return o.cat;}},
       {k:'label',t:'품명',cls:'l',cell:function(o){return mvEsc(o.name);},sortVal:function(o){return o.name;}},
       {k:'spec',t:'규격',cls:'l',cell:function(o){return mvEsc(o.spec);},sortVal:function(o){return o.spec;}},
-      {k:'stock',t:'재고',cell:mvStkCellV2340,sortVal:function(o){return o.stock;}}
-    ].concat(_matCol?[_matCol]:[]).concat(mvMonCols(_IMI));
+      {k:'stock',t:'재고',cell:function(o){return mvNum(o.stock);},sortVal:function(o){return o.stock;}}
+    ].concat(_matCol?[_matCol]:[]).concat(mvMonColsEdV2344(_IMI));
   }
   (function(){ var si=-1; cols.forEach(function(c,i){ if(c.k==='stock')si=i; });
     if(si>=0)cols.splice(si,0,{k:'_dispV2340',t:'폐기',cls:'c',cell:function(o){ var k=mvDispKey(o);
@@ -73744,5 +73780,11 @@ document.addEventListener('click',function(e){ var t=e.target.closest&&e.target.
 #result #tbl .mvstkV2340.fx{color:#6d28d9;font-weight:800;background:#ede9fe;border-radius:4px;border-bottom:0}
 #result #tbl .mvstkV2340.fx::after{content:'수정';font-size:9.5px;font-weight:700;margin-left:3px;color:#7c3aed}
 #result #tbl input.mvstkInV2340{width:72px;font-size:12px;padding:2px 4px;border:1px solid #6366f1;border-radius:4px;text-align:right;font-family:inherit}
+</style>
+<style id="v2344-mon-ed">
+#result #tbl .mvmstkV2344{display:inline-block;min-width:30px;cursor:pointer;border-radius:4px;padding:0 2px}
+#result #tbl .mvmstkV2344:hover{background:#eef2ff;box-shadow:inset 0 -1px 0 #94a3b8}
+#result #tbl .mvmstkV2344.fx{background:#ede9fe}
+#result #tbl .mvmstkV2344.fx span{color:#6d28d9!important;font-weight:800!important}
 </style>
 </html>
