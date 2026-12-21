@@ -109,7 +109,7 @@
   var MUTE = false;
   function inject() {
     var dd = document.getElementById('omDd'); if (!dd || !dd.classList.contains('on')) return;
-    var TD = wfpToday(); if (TM) tmList(TD); /* wfp-v17: 날짜별 불러오기 열면 오늘 웹팩스 목록 늘 새로 (서버 기록 없어도) */
+    var TD = wfpToday(); if (!TM) { TM = (document.documentElement && document.documentElement.dataset.wfpTm) || ''; if (!TM && Date.now() - (window.__wfpPingAt || 0) > 5000) { window.__wfpPingAt = Date.now(); tm({ wfpTmReq: 'ping' }, 3000).then(function () { inject(); }).catch(function () {}); } } if (TM) tmList(TD); /* wfp-v19b: 열 때 탬퍼몽키 다시 찾음 */ /* wfp-v17: 날짜별 불러오기 열면 오늘 웹팩스 목록 늘 새로 (서버 기록 없어도) */
     MUTE = true;
     try {
       css();
