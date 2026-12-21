@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2364';
+<script>window.APP_BUILD='v2365';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -58874,7 +58874,7 @@ function wr(L){ mem=L; if(!lsOk)return; try{ if(Object.keys(L).length)localStora
 function MM(){ var m=state.nsStdEdit; if(!m||typeof m!=='object'){ m=state.nsStdEdit={}; } return m; }
 function meta(k){ k=String(k); return k.indexOf('T│')===0||k.indexOf('W│')===0; }
 function eq(a,b){ if(a===b)return true; if(a==null&&b==null)return true; if(a==null||b==null)return false; if(typeof a!=='object'&&typeof b!=='object')return false; try{ return JSON.stringify(a)===JSON.stringify(b); }catch(_e){ return false; } }
-function base(){ try{ return (typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null; }catch(_e){ return null; } }
+function base(){ try{ if(!window.__nsSrvSeenV2365)return null;   /* v2365 : 이번 접속에서 서버 규격화 값을 받은 뒤에만 기준으로 씀(조각 시절 옛 기준값으로 되돌리던 문제) */ return (typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null; }catch(_e){ return null; } }
 function gbase(){ try{ return (typeof _gsBase!=='undefined')?_gsBase:null; }catch(_e){ return null; } }
 function settled(){ return window.__FC_GS_SETTLED_V860===true||!(state.gsync&&state.gsync.url); }
 function wid(){ if(window.__nsWidV2111)return window.__nsWidV2111; var id=''; try{ id=localStorage.getItem('nsWidV2111')||''; if(!id){ id=Math.random().toString(36).slice(2,6); localStorage.setItem('nsWidV2111',id); } }catch(_e){ id=id||Math.random().toString(36).slice(2,6); }
@@ -58888,7 +58888,7 @@ function active(){ return Date.now()-LG.act<5000&&!document.hidden; }
 /* 사용자 수정 한 칸 → 장부 + 시각 */
 function put(m,k,B){ var v=m[k]===undefined?null:m[k], t=Math.max(Date.now(),(B?(+B['T│'+k]||0):0)+1,(+m['T│'+k]||0)+1), w=wid(); m['T│'+k]=t; m['W│'+k]=w; var L=rd(); L[k]={v:v,t:t,w:w}; wr(L); if(LG.snap){ LG.snap[k]=m[k]; LG.snap['T│'+k]=t; LG.snap['W│'+k]=w; } try{ localStorage.setItem('nsChgV2114',JSON.stringify({w:w,t:t})); }catch(_c){} }
 function reconcile(m,B){ var L=rd(), ch=0, lch=false, now=Date.now();
-  Object.keys(L).forEach(function(k){ var e=L[k]; if(!e||!(+e.t)||now-e.t>TTL){ delete L[k]; lch=true; return; }
+  Object.keys(L).forEach(function(k){ var e=L[k]; if(!e||!(+e.t)||now-(+e.at||+e.t)>TTL){ delete L[k]; lch=true; return; }
     var sT=+B['T│'+k]||0;
     if(sT>=e.t){ if(sT>e.t&&!eq(B[k],e.v)){ var by=String(B['W│'+k]||''); LG.log.push({k:k,mine:e.v,now:B[k],by:by,t:now}); if(LG.log.length>50)LG.log.shift(); if(now-e.t<6e5&&by.split('·')[0]!==String(e.w||'').split('·')[0])note(k,by); } delete L[k]; lch=true; return; }
     if(!eq(m[k],e.v)){ if(e.v==null)delete m[k]; else m[k]=e.v; ch++; }
@@ -58909,7 +58909,7 @@ function tick(){ try{ var m=state&&state.nsStdEdit; if(!m||typeof m!=='object')r
     if(Object.keys(rd()).length&&settled())schedPush(); }catch(_e){ try{ console.warn('v2364 tick',_e); }catch(_x){} } }
 /* ✎ 저장 등 명시적 저장 : 저장 직전 값(pre)과 비교해 바뀐 칸 모두 사용자 수정 */
 function record(pre){ try{ var m=MM(), B=base(), n=0, ks={}, k; pre=pre||{}; for(k in m)ks[k]=1; for(k in pre)ks[k]=1; for(k in ks){ if(meta(k)||eq(pre[k],m[k]))continue; put(m,k,B); n++; } if(n){ try{ saveSettings(); }catch(_e){} schedPush(); } return n; }catch(_e){ try{ console.warn('v2364 record',_e); }catch(_x){} return 0; } }
-window.__nsLgV2364={ tick:tick, record:record, mark:function(k){ LG.auto[k]=1; }, ledger:function(){ return rd(); }, log:LG.log };
+window.__nsLgV2364={ tick:tick, record:record, mark:function(k){ LG.auto[k]=1; }, adopt:function(k,v,t,w){ var L=rd(); L[k]={v:v,t:t,w:w,at:Date.now()}; wr(L); LG.auto[k]=1; }, ledger:function(){ return rd(); }, log:LG.log };
 /* 서버로 보낼 규격화 값 = 장부 값 + 아직 아무도 정하지 않은 칸 채우기 */
 function filt(d){ if(!d||typeof d!=='object')return d; var L=rd(), m=MM(), B=base()||{}, sub=(d.nsStdEdit&&typeof d.nsStdEdit==='object')?d.nsStdEdit:{}, out={}, drop=0;
   Object.keys(sub).forEach(function(k){ if(meta(k)||L[k])return; if((+B['T│'+k]||0)>0||(+m['T│'+k]||0)>0){ drop++; return; } out[k]=sub[k]; });
@@ -58928,6 +58928,120 @@ function oldOff(){ try{ ['nsEdPendV2052','nsEdGuardV2105','mgIntV2225'].forEach(
 oldOff(); setInterval(oldOff,20000);
 var n0=0, t0=setInterval(function(){ n0++; var o=window.gsDelta; if(o&&(o.__v2117||n0>30))wrapDelta(); if(n0>240)clearInterval(t0); },500);   /* v2079·v2117 감싸기가 먼저 붙은 뒤 바깥에 */
 setInterval(tick,1000);
+})();
+</script>
+
+<script id="v2365-ns-nochunk">
+/* v2365 [사용자 «이번에도 저장해도 계속 풀림, 이전에 저장한 것도 풀려 있음 → 진짜 원인 찾아 고쳐」]
+   진짜 원인(서버 «매출도구» 시트 _store 동기화 기록으로 확인) :
+   ① 규격화 수정값(nsStdEdit)이 3만 자를 넘자 v1077 이 «통째 글자 조각»(__ckV1077_nsStdEdit__0~5)으로 잘라 보냄
+      → 서버 키별 보호(Code_v29~31 nsGuardV29_ : 더 늦게 고친 값만 받기)는 nsStdEdit 라는 이름이 올 때만 돌아서 한 번도 적용 안 됨
+      → 어느 창·PC 든 저장하면 규격화 값 «전체»를 자기 화면 값으로 덮어씀 = 합치기가 계속 풀린 근본 원인
+   ② v2364 수정 장부는 서버 기준값으로 _gsBase.nsStdEdit 를 썼는데, 조각으로 바뀐 뒤 이 값은 조각 이전의 아주 옛 값에 멈춰 있었음
+      → 옛 값 기준으로 «서버와 맞춤» → 그 뒤 합친 값이 지워지고 조각 6개 → 2개(12-22 06:21 저장)
+   고침 ① nsStdEdit 는 조각 내지 않음(키별로 보냄 → 서버 보호·키별 합치기 작동)
+        ② 서버에 남은 조각은 받을 때 한 덩어리로 합쳐(키별 고친 시각 비교) 서버 원래 칸으로 옮기고 조각은 지움(한 번)
+        ③ 장부 비교 기준은 이번 접속에서 서버 값을 받은 뒤에만 씀
+        ④ 지워진 값 되살리기 : 이 PC 에 남은 저장본·구글시트 옛 버전 사본에서 «고친 시각이 더 늦은 값»만 되살림 */
+(function(){
+'use strict';
+var P='__ckV1077_', MAN='__ckManV1077', F='nsStdEdit', PF=P+F+'__', MK='MIG│v2365';
+var MIG=null, RESC=null, RESC_T=0;
+function isO(x){ return !!x&&typeof x==='object'&&!Array.isArray(x); }
+function meta(k){ k=String(k); return k.indexOf('T│')===0||k.indexOf('W│')===0; }
+function eq(a,b){ if(a===b)return true; if(a==null&&b==null)return true; if(a==null||b==null)return false; if(typeof a!=='object'&&typeof b!=='object')return false; try{ return JSON.stringify(a)===JSON.stringify(b); }catch(_e){ return false; } }
+function cl(o){ try{ return JSON.parse(JSON.stringify(o)); }catch(_e){ return {}; } }
+function lg(){ return window.__nsLgV2364; }
+window.__nsV2365={ get mig(){ return MIG; }, log:[] };
+function L(x){ try{ window.__nsV2365.log.push(Object.assign({t:Date.now()},x)); if(window.__nsV2365.log.length>40)window.__nsV2365.log.shift(); }catch(_e){} }
+
+/* ① 보낼 때 nsStdEdit 조각 안 냄 */
+function wrapFields(){ try{ var o=window.gsFields; if(typeof o!=='function')return false; if(o.__v2365)return true;
+  var w=function(){ var rows=o.apply(this,arguments)||[], out=[], has=false;
+    rows.forEach(function(r){ if(!r)return; var n=r[0]; if(typeof n==='string'&&n.indexOf(PF)===0)return; if(n===F)has=true; out.push(r); });
+    if(!has)out.push([F,state,F]);
+    try{ if(isO(state[MAN])&&(F in state[MAN]))delete state[MAN][F]; }catch(_m){}
+    try{ var bx=state.__ckBoxV1077; if(bx)Object.keys(bx).forEach(function(k){ if(k.indexOf(F+'__')===0)delete bx[k]; }); }catch(_b){}
+    try{ if(window.__ckTargetsV1100)delete window.__ckTargetsV1100[F]; }catch(_t){}
+    return out; };
+  try{ Object.keys(o).forEach(function(k){ w[k]=o[k]; }); }catch(_k){} w.__v1077=true; w.__v2365=true; window.gsFields=w; try{ gsFields=w; }catch(_g){} return true; }catch(_e){ return false; } }
+wrapFields(); var nf=0, tf=setInterval(function(){ wrapFields(); if(++nf>60)clearInterval(tf); },1000);
+
+/* ② 받을 때 : 서버 조각 → 한 덩어리(키마다 고친 시각 늦은 쪽) */
+function mergeMaps(Pl,C,post){ var R={}, ks={};
+  [Pl,C].forEach(function(O){ Object.keys(O).forEach(function(k){ ks[meta(k)?k.slice(2):k]=1; }); });
+  Object.keys(ks).forEach(function(k){ var pt=+Pl['T│'+k]||0, ct=+C['T│'+k]||0, W=post?(ct>pt?C:Pl):(pt>ct?Pl:C);
+    if(W[k]!==undefined)R[k]=W[k]; if(W['T│'+k]!==undefined)R['T│'+k]=W['T│'+k]; if(W['W│'+k]!==undefined)R['W│'+k]=W['W│'+k]; });
+  return R; }
+function norm(d){ if(!isO(d))return false;
+  var man=isO(d[MAN])?d[MAN]:null, n=man?(+man[F]||0):0, ck=Object.keys(d).filter(function(k){ return k.indexOf(PF)===0; });
+  if(isO(d[F])||n||ck.length){
+    if(!RESC_T){ RESC_T=Date.now(); try{ if(isO(state.nsStdEdit)&&!localStorage.getItem('nsRescueDoneV2365'))RESC=cl(state.nsStdEdit); }catch(_r){} }
+    window.__nsSrvSeenV2365=Date.now(); }
+  if(!n&&!ck.length){ if(MIG&&(man||isO(d[F]))){ L({a:'mig done'}); MIG=null; } return false; }
+  var txt='', ok=n>0; for(var i=0;i<n;i++){ var s=d[PF+i]; if(typeof s!=='string'){ ok=false; break; } txt+=s; }
+  var C=null; if(ok){ try{ C=JSON.parse(txt); }catch(_j){ C=null; } }
+  var Pl=isO(d[F])?d[F]:{}, post=!!Pl[MK];
+  if(isO(C))d[F]=mergeMaps(Pl,C,post); else d[F]=Pl;
+  MIG={plain:cl(Pl), ck:ck.slice(), at:Date.now()};
+  ck.forEach(function(k){ delete d[k]; }); if(man){ d[MAN]=Object.assign({},man); delete d[MAN][F]; }
+  L({a:'chunks',n:n,ck:ck.length,ok:!!C,post:post,keys:C?Object.keys(C).length:0,plain:Object.keys(Pl).length});
+  return true; }
+function syncUrl(u){ u=String(u||''); if(/script\.google\.com\/macros/.test(u))return true; try{ var g=String(state.gsync&&state.gsync.url||'').split('?')[0]; return !!g&&u.indexOf(g)===0; }catch(_e){ return false; } }
+(function(){ var of=window.fetch; if(typeof of!=='function'||of.__v2365)return;
+  var w=function(input,init){ var u=(typeof input==='string')?input:((input&&input.url)||''); var p=of.apply(this,arguments); if(!syncUrl(u))return p;
+    return p.then(function(r){ try{ if(!r||!r.ok)return r; return r.clone().text().then(function(tx){ if(tx.indexOf(F)<0)return r; var o; try{ o=JSON.parse(tx); }catch(_p){ return r; }
+        var d=isO(o&&o.data)?o.data:null; if(!d)return r; var ch=false; try{ ch=norm(d); }catch(_n){ console.warn('v2365 norm',_n); return r; }
+        if(!ch)return r; return new Response(JSON.stringify(o),{status:r.status,statusText:r.statusText,headers:r.headers}); }).catch(function(){ return r; }); }catch(_e){ return r; } }); };
+  w.__v2365=true; window.fetch=w; })();
+
+/* ③ 서버 조각 옮기기 : 서버 원래 칸(plain)을 지금 값과 같게 + 조각 지움 (서버 보호를 지나도록 시각은 서버보다 1 늦게) */
+function addMig(d){ if(!d||!MIG)return d; var M=state.nsStdEdit; if(!isO(M))return d; var Pl=MIG.plain, out=isO(d[F])?d[F]:{}, ks={}, n=0;
+  [M,Pl].forEach(function(O){ Object.keys(O).forEach(function(k){ ks[meta(k)?k.slice(2):k]=1; }); });
+  Object.keys(ks).forEach(function(k){ if(k in out)return; var mv=M[k], pv=Pl[k], mt=+M['T│'+k]||0, pt=+Pl['T│'+k]||0, t=0;
+    if(eq(mv,pv)){ if(!(mt>pt))return; t=mt; } else t=mt>pt?mt:(pt?pt+1:0);
+    out[k]=(mv===undefined?null:mv); n++;
+    if(t){ out['T│'+k]=t; if(+M['T│'+k]!==t){ M['T│'+k]=t; try{ lg()&&lg().mark('T│'+k); }catch(_m){} } out['W│'+k]=M['W│'+k]||Pl['W│'+k]||'v2365 옮김'; } });
+  out[MK]=Date.now(); if(!M[MK]){ M[MK]=out[MK]; try{ lg()&&lg().mark(MK); }catch(_m){} }
+  d[F]=out; MIG.ck.forEach(function(k){ d[k]=null; }); d[MAN]=Object.assign({},isO(d[MAN])?d[MAN]:{}); d[MAN][F]=null;
+  try{ var lgx=window.__nsV2365.log, la=lgx[lgx.length-1]; if(!la||la.a!=='mig send')L({a:'mig send',n:n}); }catch(_l){} return d; }
+function wrapDelta(){ try{ var o=window.gsDelta; if(typeof o!=='function')return false; if(o.__v2365)return true; if(!o.__v2364)return false;
+  var w=function(){ var d=o.apply(this,arguments); try{ addMig(d); }catch(_e){ console.warn('v2365 mig',_e); } return d; };
+  try{ Object.keys(o).forEach(function(k){ w[k]=o[k]; }); }catch(_k){} w.__v2365=true; w.__v2364=true; w.__v2079=true; w.__v2117=true; window.gsDelta=w; try{ gsDelta=w; }catch(_g){} return true; }catch(_e){ return false; } }
+var nd=0, td=setInterval(function(){ if(wrapDelta()||++nd>120)clearInterval(td); },500);
+
+/* ④ 되살리기 : O(옛 값) 중 «고친 시각이 지금 서버·화면보다 늦은 값»만 장부로 다시 얹어 올림 */
+function adopt(O,label){ var M=state.nsStdEdit, G=lg(); if(!isO(O)||!isO(M)||!G||!G.adopt)return 0; var B={}; try{ B=(_gsBase&&isO(_gsBase[F]))?_gsBase[F]:{}; }catch(_b){} var n=0, ks=[];
+  Object.keys(O).forEach(function(k){ if(meta(k))return; var ot=+O['T│'+k]||0; if(!ot)return; var st=Math.max(+B['T│'+k]||0,+M['T│'+k]||0); if(ot<=st)return;
+    var v=(O[k]===undefined?null:O[k]), w=String(O['W│'+k]||label); G.adopt(k,v,ot,w);
+    if(v===null)delete M[k]; else M[k]=v; M['T│'+k]=ot; M['W│'+k]=w; G.mark(k); G.mark('T│'+k); G.mark('W│'+k); n++; if(ks.length<30)ks.push(k); });
+  if(n){ try{ if(typeof saveSettings==='function')saveSettings(); }catch(_s){} try{ window.__nsInvalV2364&&window.__nsInvalV2364(); }catch(_i){} setTimeout(function(){ try{ window.gsSave&&window.gsSave(true); }catch(_g){} },1500); }
+  L({a:'adopt',label:label,n:n,ks:ks}); return n; }
+window.nsAdoptV2365=adopt;
+/* 이 PC 저장본(첫 서버 받기 직전 화면 값) — 한 번만 */
+var nr=0, tr=setInterval(function(){ nr++; try{ if(nr>240){ clearInterval(tr); return; } var s=window.__nsSrvSeenV2365; if(!s||Date.now()-s<4000||!lg()||!lg().adopt)return; clearInterval(tr);
+    if(RESC){ var n=adopt(RESC,'이 PC 저장본'); if(n&&typeof toast==='function')toast('🛟 이 PC 에 남아 있던 규격화 값 '+n+'곳 되살림(서버보다 나중에 고친 값)'); }
+    try{ localStorage.setItem('nsRescueDoneV2365',String(Date.now())); }catch(_l){} RESC=null; }catch(_e){} },500);
+/* 구글시트 옛 버전 사본에서 되살리기 (서버 Code_v32 의 nsOldV32) */
+window.nsOldRecoverV2365=async function(link){ try{
+  var id=(String(link||'').match(/[-\w]{25,}/)||[])[0]; if(!id)return {ok:false,msg:'사본 링크에서 시트 ID 를 찾지 못함'};
+  var u=String(state.gsync&&state.gsync.url||'').trim(), k=String(state.gsync&&state.gsync.key||'').trim(); if(!u||!k)return {ok:false,msg:'동기화 주소·비밀키 없음'};
+  var r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'nsOldV32',key:k,id:id,clientBuild:window.APP_BUILD||''}),cache:'no-store'});
+  var o=JSON.parse(await r.text()); if(!o||!o.ok)return {ok:false,msg:(o&&o.error)||'서버 응답 오류'+(/지원하지 않는 action/.test(String(o&&o.error))?' — Code_v32.gs 설치 필요':'')};
+  if(!isO(o.nsStdEdit))return {ok:false,msg:'사본에 규격화 값 없음'};
+  var n=adopt(o.nsStdEdit,'옛 버전 사본'); return {ok:true,n:n,keys:Object.keys(o.nsStdEdit).length,title:o.title||''};
+}catch(e){ return {ok:false,msg:String(e&&e.message||e)}; } };
+/* 규격화 수정 화면 머리에 «옛 버전 되살리기» 버튼 */
+function btn(){ try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(!h||h.querySelector('.nsOldBtnV2365'))return; var b=document.createElement('button'); b.type='button'; b.className='nsOldBtnV2365'; b.textContent='🛟 옛 버전 되살리기';
+    b.title='구글시트 «매출도구» 옛 버전 사본 링크를 넣으면, 지워진 규격화 값 중 더 나중에 고친 값만 되살림';
+    b.style.cssText='margin-left:8px;padding:3px 9px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#1e3a8a;font-size:11.5px;cursor:pointer';
+    b.addEventListener('click',async function(e){ e.preventDefault(); e.stopPropagation(); var l=prompt('구글시트 «매출도구» 옛 버전 «사본» 링크를 붙여 넣으세요'); if(!l)return; b.disabled=true; b.textContent='읽는 중…';
+      var r=await window.nsOldRecoverV2365(l); b.disabled=false; b.textContent='🛟 옛 버전 되살리기';
+      alert(r.ok?('되살림 '+r.n+'곳 (사본 규격화 값 '+r.keys+'칸 중, 지금보다 나중에 고친 값만)'+(r.n?'\n서버로 보내는 중':'')):('되살리기 실패 : '+r.msg)); },true);
+    h.appendChild(b); }catch(_e){} }
+setInterval(btn,1500);
+/* 서버 조각 정리 끝나면 기준본의 옛 조각도 지움 */
+setInterval(function(){ try{ if(MIG||typeof _gsBase==='undefined'||!_gsBase)return; Object.keys(_gsBase).forEach(function(k){ if(k.indexOf(PF)===0)delete _gsBase[k]; }); if(isO(_gsBase[MAN])&&(F in _gsBase[MAN]))delete _gsBase[MAN][F]; }catch(_e){} },5000);
 })();
 </script>
 
