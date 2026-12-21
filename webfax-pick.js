@@ -1,4 +1,4 @@
-/* wfp-v18 (12-21 사용자 «U+웹팩스에서 모든 것을 우선으로 불러오고 다운»: 팩스 파일은 U+웹팩스에서 먼저 받음 · 웹팩스에서 못 받은 것만(로그인 풀림 제외) 아웃룩 HUB PDF · 버튼 «U+웹팩스에서 받기») */
+/* wfp-v18 (12-21 사용자 «U+웹팩스에서 모든 것을 우선으로 불러오고 다운»: 팩스 파일은 U+웹팩스에서 먼저 받음 · 웹팩스에서 못 받은 것(로그인 풀림 포함)만 아웃룩 HUB PDF, 아웃룩도 안 되면 웹팩스 로그인 창 · 버튼 «U+웹팩스에서 받기») */
 /* wfp-v17 (12-17: 날짜별 불러오기 열면 오늘 웹팩스 목록 늘 받아옴 · 오늘 줄은 0건이어도 «팩스 목록» 보임) */
 /* wfp-v16 (12-16 od-v91: HUB 판독 줄도 원본 번호 상자 — 같은 쪽 글자 읽기 줄과 글자·수량으로 짝지어 상자·비고 옮김) */
 /* wfp-v15 (12-15 사용자 «인식률을 아주 좋게»: 아웃룩으로 받은 팩스는 HUB 메일 본문의 판독 결과(거래처·납기·품목 «품명 · 규격 × 수량 단위»)를 그 쪽 품목으로 넣고 매칭 · 이 PC 글자 읽기 결과 대신 씀 · HUB 가 품목 못 찾은 쪽은 이 PC 읽기 그대로) */
@@ -192,7 +192,7 @@
       var f = items[i], who = (f.from && f.from !== '-' ? f.from : (f.num || '미상')).replace(/[\\/:*?"<>|]/g, '').trim();
       MSG[day] = '웹팩스에서 받는 중 ' + (i + 1) + '/' + items.length + '…'; inject();
       try { var d = null, ew0 = null; /* wfp-v18: U+웹팩스 먼저 → 못 받으면(로그인 풀림 아님) 아웃룩 */
-        try { d = await tm({ wfpTmReq: 'file', id: f.id }); } catch (ew) { if (ew && ew.login) throw ew; ew0 = ew; d = null; }
+        try { d = await tm({ wfpTmReq: 'file', id: f.id }); } catch (ew) { if (ew && ew.login && !tm3()) throw ew; ew0 = ew; d = null; }
         if (!d && tm3()) { MSG[day] = '웹팩스 못 받음 → 아웃룩에서 받는 중 ' + (i + 1) + '/' + items.length + '…'; inject(); try { d = await tm({ wfpTmReq: 'olfile', day: day, t: f.t || '', num: f.num || '' }, 90000); } catch (eo) { d = null; if (eo.ol && Date.now() - OLOPEN > 600000) { OLOPEN = Date.now(); window.open('https://outlook.cloud.microsoft/mail/', '_blank'); } } }
         if (!d) throw (ew0 || new Error('못 받음')); var pdf = /pdf/i.test(d.type || ''), fnm = f.key + '_' + who + (pdf ? '.pdf' : '.tif'); files.push(new File([d.buf], fnm, { type: d.type || 'image/tiff' })); if (d.hub) hubs.push({ name: fnm, body: d.hub }); got.push(f); }
       catch (e) { if (e.login) { login = true; rest = items.slice(i); break; } bad.push(String(f.t || '').slice(0, 5) + ' ' + who); }
