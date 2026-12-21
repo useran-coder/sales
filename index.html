@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2363';
+<script>window.APP_BUILD='v2364';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -17960,7 +17960,7 @@ var APP_VERSION='v874';
     var d=await requestJson(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)},50000,4);return {data:responseData(d),meta:d};
   }
   function patchSatisfied(full,patch){
-    if(!patch)return true;return Object.keys(patch).every(function(k){var pv=patch[k],has=hasOwn(full,k),fv=has?full[k]:undefined;if(pv===null)return !has||fv===null;if(isPlain(pv))return isPlain(fv)&&patchSatisfied(fv,pv);try{return JSON.stringify(fv)===JSON.stringify(pv)}catch(_){return fv===pv}});
+    if(!patch)return true;return Object.keys(patch).every(function(k){var pv=patch[k],has=hasOwn(full,k),fv=has?full[k]:undefined;if(k==='nsStdEdit'&&isPlain(pv)&&typeof window.__nsSatV2364==='function')return window.__nsSatV2364(fv,pv);/* v2364 */if(pv===null)return !has||fv===null;if(isPlain(pv))return isPlain(fv)&&patchSatisfied(fv,pv);try{return JSON.stringify(fv)===JSON.stringify(pv)}catch(_){return fv===pv}});
   }
 
   function scheduleAuto(delay){
@@ -58856,6 +58856,81 @@ document.addEventListener('click',function(e){try{var el=e.target;if(!el||el.nod
 })();
 </script>
 <style id="v2362-pc-sort-css">#hwOvV1944 table.pcV2323 thead th{cursor:pointer;user-select:none}#hwOvV1944 table.pcV2323 thead th:hover{background:#e2e8f0}</style>
+<script id="v2364-ns-ledger">
+/* v2364 [사용자 «하나씩 고치지 말고 처음부터 원인 분석해서 근본 해결»] 규격화 수정값(nsStdEdit) 저장·동기화 새 방식
+   원인 = 서버(Code_v29~31)는 «고친 시각(T│) 더 늦은 값만 받기»로 정상인데, 화면 쪽에 덧댄 되돌림 장치 8겹(일지 v2052·보호 v2105·옛 값 되돌림 v2110/v2118/v2214/v2361·
+          손 안 댄 창 v2112·합치기 되살림 v2225·mrgV2206/repairV2002 자동 맞춤)이 «자동으로 바꾼 값»에도 새 시각을 찍어 올림 → 옛 값이 더 나중 수정으로 둔갑해 사용자가 고친 값을 이김.
+          또 서버가 받지 않은(시각이 늦지 않은) 값을 보내면 저장 확인(patchSatisfied)이 실패해 저장 전체가 오류로 끝남.
+   새 방식 ① 시각은 «사용자가 이 창에서 직접 고친 값»에만 찍음(수정 장부 nsLedgerV2364). 자동 맞춤이 바꾼 값은 시각 없음
+          ② 서버로는 장부에 있는 값(+ 아직 아무도 정하지 않은 칸 채우기)만 보냄. 정해진 칸(시각 있음)을 자동으로 바꾼 값은 이 화면에만
+          ③ 서버에서 받으면 정해진 칸은 서버 값 그대로(더 늦게 고친 값이 이김). 내 장부 값이 서버보다 늦으면 다시 얹어 올림, 서버가 같거나 늦으면 장부에서 지움
+          ④ 예전 되돌림 장치(일지·보호·옛 값 되돌림·합치기 되살림)는 모두 끔 */
+(function(){
+var LK='nsLedgerV2364', TTL=7*864e5, mem={}, lsOk=true;
+var LG={snap:null,bRef:undefined,act:0,auto:{},push:0,log:[],q:0};
+window.__nsLgLogV2364=LG.log;
+function rd(){ if(!lsOk)return mem; try{ var v=JSON.parse(localStorage.getItem(LK)||'{}'); mem=(v&&typeof v==='object')?v:{}; }catch(_e){} return mem; }
+function wr(L){ mem=L; if(!lsOk)return; try{ if(Object.keys(L).length)localStorage.setItem(LK,JSON.stringify(L)); else localStorage.removeItem(LK); }catch(_e){ lsOk=false; } }
+function MM(){ var m=state.nsStdEdit; if(!m||typeof m!=='object'){ m=state.nsStdEdit={}; } return m; }
+function meta(k){ k=String(k); return k.indexOf('T│')===0||k.indexOf('W│')===0; }
+function eq(a,b){ if(a===b)return true; if(a==null&&b==null)return true; if(a==null||b==null)return false; if(typeof a!=='object'&&typeof b!=='object')return false; try{ return JSON.stringify(a)===JSON.stringify(b); }catch(_e){ return false; } }
+function base(){ try{ return (typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null; }catch(_e){ return null; } }
+function gbase(){ try{ return (typeof _gsBase!=='undefined')?_gsBase:null; }catch(_e){ return null; } }
+function settled(){ return window.__FC_GS_SETTLED_V860===true||!(state.gsync&&state.gsync.url); }
+function wid(){ if(window.__nsWidV2111)return window.__nsWidV2111; var id=''; try{ id=localStorage.getItem('nsWidV2111')||''; if(!id){ id=Math.random().toString(36).slice(2,6); localStorage.setItem('nsWidV2111',id); } }catch(_e){ id=id||Math.random().toString(36).slice(2,6); }
+  var pg=String(location.pathname||'').split('/').pop()||'index.html'; pg=pg.replace(/\.html$/,'')||'index'; if(/price/.test(location.pathname))pg='price'; var ua=navigator.userAgent||'', br=/Edg\//.test(ua)?'Edge':/Whale/.test(ua)?'Whale':/Chrome\//.test(ua)?'Chrome':'기타';
+  return window.__nsWidV2111=id+'·'+pg+'·'+br+'·'+(window.APP_BUILD||'')+'·'+Math.random().toString(36).slice(2,4); }
+function inval(){ try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ if(typeof window.__nsInvalV2364==='function')window.__nsInvalV2364(); else window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; }catch(_e){} }
+function schedPush(){ clearTimeout(LG.push); LG.push=setTimeout(function(){ try{ if(settled()&&Object.keys(rd()).length&&typeof window.gsSave==='function')window.gsSave(true); }catch(_e){} },1200); }
+/* 사용자가 이 창에서 누르거나 입력함 */
+['pointerdown','keydown','input','change','paste','drop'].forEach(function(ev){ try{ document.addEventListener(ev,function(e){ if(e&&e.isTrusted===false)return; LG.act=Date.now(); clearTimeout(LG.q); LG.q=setTimeout(tick,80); setTimeout(tick,700); },true); }catch(_e){} });
+function active(){ return Date.now()-LG.act<5000&&!document.hidden; }
+/* 사용자 수정 한 칸 → 장부 + 시각 */
+function put(m,k,B){ var v=m[k]===undefined?null:m[k], t=Math.max(Date.now(),(B?(+B['T│'+k]||0):0)+1,(+m['T│'+k]||0)+1), w=wid(); m['T│'+k]=t; m['W│'+k]=w; var L=rd(); L[k]={v:v,t:t,w:w}; wr(L); if(LG.snap){ LG.snap[k]=m[k]; LG.snap['T│'+k]=t; LG.snap['W│'+k]=w; } try{ localStorage.setItem('nsChgV2114',JSON.stringify({w:w,t:t})); }catch(_c){} }
+function reconcile(m,B){ var L=rd(), ch=0, lch=false, now=Date.now();
+  Object.keys(L).forEach(function(k){ var e=L[k]; if(!e||!(+e.t)||now-e.t>TTL){ delete L[k]; lch=true; return; }
+    var sT=+B['T│'+k]||0;
+    if(sT>=e.t){ if(sT>e.t&&!eq(B[k],e.v)){ var by=String(B['W│'+k]||''); LG.log.push({k:k,mine:e.v,now:B[k],by:by,t:now}); if(LG.log.length>50)LG.log.shift(); if(now-e.t<6e5&&by.split('·')[0]!==String(e.w||'').split('·')[0])note(k,by); } delete L[k]; lch=true; return; }
+    if(!eq(m[k],e.v)){ if(e.v==null)delete m[k]; else m[k]=e.v; ch++; }
+    if(+m['T│'+k]!==+e.t){ m['T│'+k]=e.t; m['W│'+k]=e.w; ch++; } });
+  var ks={}; [B,m].forEach(function(O){ Object.keys(O).forEach(function(k){ if(k.indexOf('T│')===0||k.indexOf('W│')===0)ks[k.slice(2)]=1; else ks[k]=1; }); });
+  Object.keys(ks).forEach(function(k){ if(L[k])return; var sT=+B['T│'+k]||0, lT=+m['T│'+k]||0; if(!sT&&!lT)return;
+    if(!eq(m[k],B[k])){ if(B[k]===undefined||B[k]===null)delete m[k]; else m[k]=B[k]; ch++; }
+    if(sT){ if(m['T│'+k]!==B['T│'+k]){ m['T│'+k]=B['T│'+k]; ch++; } if(B['W│'+k]!==undefined&&m['W│'+k]!==B['W│'+k]){ m['W│'+k]=B['W│'+k]; } }
+    else { if('T│'+k in m){ delete m['T│'+k]; ch++; } delete m['W│'+k]; } });
+  if(lch)wr(L); return ch; }
+function note(k,by){ try{ var p=String(by||'').split('·'); var s='다른 '+(p[1]==='price'?'단가표 창':'창·PC')+'('+(p[0]||'?')+(p[3]?' · '+p[3]:'')+')에서 더 나중에 고친 값으로 맞춤 : '+String(k).replace(/^(IR|IRC|MRG|FIX)│/,'').slice(0,40); if(typeof toast==='function')toast(s); }catch(_e){} }
+function tick(){ try{ var m=state&&state.nsStdEdit; if(!m||typeof m!=='object')return; var gb=gbase(), B=base();
+    if(gb!==LG.bRef){ LG.bRef=gb; if(B){ var c=reconcile(m,B); if(c)inval(); } LG.snap=Object.assign({},m); LG.auto={}; if(Object.keys(rd()).length)schedPush(); return; }
+    if(!LG.snap){ LG.snap=Object.assign({},m); return; }
+    var S=LG.snap, ks={}, k; for(k in m)ks[k]=1; for(k in S)ks[k]=1; var n=0, act=active();
+    for(k in ks){ if(meta(k)||eq(S[k],m[k]))continue; if(LG.auto[k]||!act){ LG.log.push({k:k,auto:1,v:m[k],t:Date.now()}); if(LG.log.length>50)LG.log.shift(); continue; } put(m,k,B); n++; }
+    LG.auto={}; LG.snap=Object.assign({},m); if(n){ try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} }
+    if(Object.keys(rd()).length&&settled())schedPush(); }catch(_e){ try{ console.warn('v2364 tick',_e); }catch(_x){} } }
+/* ✎ 저장 등 명시적 저장 : 저장 직전 값(pre)과 비교해 바뀐 칸 모두 사용자 수정 */
+function record(pre){ try{ var m=MM(), B=base(), n=0, ks={}, k; pre=pre||{}; for(k in m)ks[k]=1; for(k in pre)ks[k]=1; for(k in ks){ if(meta(k)||eq(pre[k],m[k]))continue; put(m,k,B); n++; } if(n){ try{ saveSettings(); }catch(_e){} schedPush(); } return n; }catch(_e){ try{ console.warn('v2364 record',_e); }catch(_x){} return 0; } }
+window.__nsLgV2364={ tick:tick, record:record, mark:function(k){ LG.auto[k]=1; }, ledger:function(){ return rd(); }, log:LG.log };
+/* 서버로 보낼 규격화 값 = 장부 값 + 아직 아무도 정하지 않은 칸 채우기 */
+function filt(d){ if(!d||typeof d!=='object')return d; var L=rd(), m=MM(), B=base()||{}, sub=(d.nsStdEdit&&typeof d.nsStdEdit==='object')?d.nsStdEdit:{}, out={}, drop=0;
+  Object.keys(sub).forEach(function(k){ if(meta(k)||L[k])return; if((+B['T│'+k]||0)>0||(+m['T│'+k]||0)>0){ drop++; return; } out[k]=sub[k]; });
+  Object.keys(L).forEach(function(k){ var e=L[k]; if(!e||(+B['T│'+k]||0)>=e.t)return; out[k]=e.v; out['T│'+k]=e.t; out['W│'+k]=e.w; });
+  if(Object.keys(out).length)d.nsStdEdit=out; else delete d.nsStdEdit; LG.drop=(LG.drop||0)+drop; return d; }
+function wrapDelta(){ try{ var o=window.gsDelta; if(typeof o!=='function')return false; if(o.__v2364)return true;
+  var w=function(){ try{ tick(); }catch(_t){} var d=o.apply(this,arguments); try{ filt(d); }catch(_e){ console.warn('v2364 filt',_e); } return d; };
+  try{ Object.keys(o).forEach(function(k){ w[k]=o[k]; }); }catch(_k){} w.__v2364=true; w.__v2079=true; w.__v2117=true; window.gsDelta=w; try{ gsDelta=w; }catch(_e){} return true; }catch(_e){ return false; } }
+/* 서버가 더 늦은 수정이 있어 받지 않은 규격화 값은 «저장 확인 실패»로 보지 않음 */
+window.__nsSatV2364=function(fv,pv){ fv=(fv&&typeof fv==='object')?fv:{}; if(!pv||typeof pv!=='object')return true; return Object.keys(pv).every(function(k){ var p=pv[k], f=fv[k];
+  if(p===null?(f===undefined||f===null):eq(f,p))return true;
+  if(String(k).indexOf('T│')===0)return (+f||0)>=(+p||0); if(String(k).indexOf('W│')===0)return true;
+  var sT=+fv['T│'+k]||0, pT=+pv['T│'+k]||0; return sT>0&&sT>=pT; }); };
+/* 예전 되돌림 장치 끔 */
+function oldOff(){ try{ ['nsEdPendV2052','nsEdGuardV2105','mgIntV2225'].forEach(function(k){ if(localStorage.getItem(k)!=null)localStorage.removeItem(k); }); }catch(_e){} try{ if(window.__nsMemV2109){ window.__nsMemV2109.J={}; window.__nsMemV2109.G={}; } }catch(_e){} try{ if(window.mgIntV2225&&!window.mgIntV2225.__off2364){ window.mgIntV2225.apply=function(){ return 0; }; window.mgIntV2225.__off2364=true; } }catch(_e){} }
+oldOff(); setInterval(oldOff,20000);
+var n0=0, t0=setInterval(function(){ n0++; var o=window.gsDelta; if(o&&(o.__v2117||n0>30))wrapDelta(); if(n0>240)clearInterval(t0); },500);   /* v2079·v2117 감싸기가 먼저 붙은 뒤 바깥에 */
+setInterval(tick,1000);
+})();
+</script>
+
 </body>
 <style id="v949-goal-title-and-receipt-date">
 /* v949 · 목표설정은 제목 바로 오른쪽에 고정하고 선택 메뉴도 같은 줄에 표시 */
@@ -67083,7 +67158,7 @@ function stripCode(c,f){ c=String(c||''); if(f.dir)c=c.replace(/-(?:L|R)(?:HT|H|
 var GRO={'공용':0,'반복':1,'검토':2,'1회':3};
 window.pcStripV1595={std:stripStd,code:stripCode};   /* v1595 : 내부보강 단가 만들기 «방향·도면참조 미포함»도 같은 규칙으로 */
 function mergeG(gs,f){ if(!f.dir&&!f.dwg&&!f.site&&!f.pno&&!gs.some(function(g){ return g.edited; }))return gs;   /* v1620 : 규격 수정으로 같은 표기가 된 것도 한 줄로 */ var m=new Map(), out=[];
-  try{ var MF03=state.nsStdEdit; if(MF03&&typeof MF03==='object')gs.forEach(function(g){ if(!g.edited)return; var full=String(g.std).replace(/\s+/g,' ').trim(), st=stripStd(g.std,f); if(st===full)return; var ko='FIX│'+(g.name||'')+'│'+st, kn='FIX│'+(g.name||'')+'│'+full; if(MF03[ko]&&!MF03[kn]&&!MF03['FXM│'+kn]){ MF03[kn]=MF03[ko]; MF03['FXM│'+kn]=1; window.__fxMig03=(window.__fxMig03||0)+1; } }); }catch(_e){}   /* v2103 : v2101·v2102 전 깎인 이름에 확정했던 것 → 지금 이름에도 확정 */
+  try{ var MF03=state.nsStdEdit; if(MF03&&typeof MF03==='object')gs.forEach(function(g){ if(!g.edited)return; var full=String(g.std).replace(/\s+/g,' ').trim(), st=stripStd(g.std,f); if(st===full)return; var ko='FIX│'+(g.name||'')+'│'+st, kn='FIX│'+(g.name||'')+'│'+full; if(MF03[ko]&&!MF03[kn]&&!MF03['FXM│'+kn]){ MF03[kn]=MF03[ko]; MF03['FXM│'+kn]=1; nsAmV2364(kn); nsAmV2364('FXM│'+kn); window.__fxMig03=(window.__fxMig03||0)+1; } }); }catch(_e){}   /* v2103 : v2101·v2102 전 깎인 이름에 확정했던 것 → 지금 이름에도 확정 */
   gs.forEach(function(g){ var s=g.edited?String(g.std).replace(/\s+/g,' ').trim():stripStd(g.std,f), key=g.scope+'\u0001'+s, o=m.get(key);   /* v2101·v2102 : ✎ 로 정한 이름(이너프레임처럼 [길이] 없이 저장되는 것 포함)은 미포함 스위치로 깎지 않음(비고 (좌00/우00) 가 방향으로 지워져 저장 안 된 것처럼 보였음) */
     if(!o){ o=Object.assign({},g,{std:s,rows:(g.rows||[]).slice(),_n:(g.rows||[]).length,_pc:g.pcode||g.code||'',_bases:[g]}); o.pcode=g.pcEdited?(g.pcode||''):stripCode(o._pc,f); m.set(key,o); out.push(o); return; }
     o.rows=o.rows.concat(g.rows||[]); o._bases.push(g); if((g.rows||[]).length>o._n){ o._n=(g.rows||[]).length; o.pcode=stripCode(g.pcode||g.code||'',f); }
@@ -67093,7 +67168,7 @@ function mergeG(gs,f){ if(!f.dir&&!f.dwg&&!f.site&&!f.pno&&!gs.some(function(g){
 var RGC={k:'',src:null,rows:null};
 function RGR(){ var r=null; try{ r=window.setRangeV1348&&window.setRangeV1348(); }catch(_e){} if(!r)return {k:'all',rows:CUR}; var k=(+r.s)+'_'+(+r.e)+'_'+CUR.length; if(RGC.k===k&&RGC.src===CUR)return RGC;
   RGC={k:k,src:CUR,rows:CUR.filter(function(x){ return x.d&&x.d>=r.s&&x.d<=r.e; })}; return RGC; }
-function mrgV2206(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')return; var ch=0; try{ ch+=window.mgIntV2225?window.mgIntV2225.apply(M):0; }catch(_i){} for(var k in M){ if(k.charCodeAt(0)!==77||k.indexOf('MRG│')!==0)continue; var v=M[k]; if(!v)continue; var ik='IR│'+k.slice(4); if(M[ik]!==v){ if(M[ik]!=null&&M[ik]!==''){ M[k]=M[ik]; ch++; continue; }   /* v2224 [사용자 «비고 고쳐도 계속 돌아옴»] 고친 이름(IR│)이 있으면 절대 덮지 않고 합치기 기록을 그 이름으로 맞춤 — 전엔 ✎ 저장 직후 화면 그리기가 먼저 돌아 옛 합친 이름으로 되돌렸음. 지워진(빈) 때만 되살림 */ (window.__mrgLogV2206=window.__mrgLogV2206||[]).push({k:ik,was:M[ik],v:v,t:Date.now()}); M[ik]=v; ch++; } } if(ch){ window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; try{ saveSettings(); }catch(_e){} } }catch(_e){} }
+function mrgV2206(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')return; var ch=0; try{ ch+=window.mgIntV2225?window.mgIntV2225.apply(M):0; }catch(_i){} for(var k in M){ if(k.charCodeAt(0)!==77||k.indexOf('MRG│')!==0)continue; var v=M[k]; if(!v)continue; var ik='IR│'+k.slice(4); if(M[ik]!==v){ if(M[ik]!=null&&M[ik]!==''){ M[k]=M[ik]; nsAmV2364(k); ch++; continue; }   /* v2224 [사용자 «비고 고쳐도 계속 돌아옴»] 고친 이름(IR│)이 있으면 절대 덮지 않고 합치기 기록을 그 이름으로 맞춤 — 전엔 ✎ 저장 직후 화면 그리기가 먼저 돌아 옛 합친 이름으로 되돌렸음. 지워진(빈) 때만 되살림 */ (window.__mrgLogV2206=window.__mrgLogV2206||[]).push({k:ik,was:M[ik],v:v,t:Date.now()}); M[ik]=v; nsAmV2364(ik); ch++; } } if(ch){ window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; try{ saveSettings(); }catch(_e){} } }catch(_e){} }
 function groups(rg){ mrgV2206(); var R0=rg?RGR():null, np=npOn(), f=xf(), fk=(np?1:0)+''+(f.dir?1:0)+(f.dwg?1:0)+(f.site?1:0)+(f.pno?1:0)+(R0?'r'+R0.k:''), k=ck()+'|'+fk, c0=GC[fk]; if(c0&&c0.key===k)return c0.gs; var gs=[];
   try{ var sc=window.irScopeV1135, bd=window.irBuildV1135; if(typeof sc==='function'&&typeof bd==='function'){ var o=state.irs; state.irs=Object.assign({},o||{},{noLen:true,noPos:np}); try{ gs=bd((R0?R0.rows:CUR).filter(function(r){ return !!sc(r); })); }finally{ state.irs=o; }
     gs.forEach(function(g){ g.std=String(g.std||'').trim(); g.scope=g.rows&&g.rows[0]?sc(g.rows[0]):''; g._pk=(g.name||'')+'\u0001'+g.std+'\u0001'+(g.pcode||g.code||''); g._md=modelOf(g.std); }); } }catch(_e){ console.warn('v1518 groups',_e); }
@@ -67121,7 +67196,7 @@ function repairV2002(){ try{ if(!nsSettledV2052())return 0; var M=state.nsStdEdi
   S2.forEach(function(e){ if(!e.ed.length||!e.un.length)return;
     var vs=new Set(e.ed.map(function(b){ return b.edited?b.std:''; })), ps=new Set(e.ed.map(function(b){ return b.pcEdited?b.pcode:''; }));
     var v=vs.size===1?Array.from(vs)[0]:'', pc=ps.size===1?Array.from(ps)[0]:''; if(!v&&!pc)return;
-    e.un.forEach(function(b){ var c0=0; [b.key].concat(window.calcKeysV1608?window.calcKeysV1608(b.key):[]).forEach(function(kk){ if(v&&v!==b.stdOrig&&!M['IR│'+kk]){ M['IR│'+kk]=v; c0++; } if(pc&&pc!==(b.pcodeOrig||'')&&!M['IRC│'+kk]){ M['IRC│'+kk]=pc; c0++; } }); if(c0){ n++; if(ls.length<30)ls.push(b.key+' : '+b.stdOrig+' → '+(v||b.stdOrig)+(pc?' ['+pc+']':'')); } }); });
+    e.un.forEach(function(b){ var c0=0; [b.key].concat(window.calcKeysV1608?window.calcKeysV1608(b.key):[]).forEach(function(kk){ if(v&&v!==b.stdOrig&&!M['IR│'+kk]){ M['IR│'+kk]=v; nsAmV2364('IR│'+kk); c0++; } if(pc&&pc!==(b.pcodeOrig||'')&&!M['IRC│'+kk]){ M['IRC│'+kk]=pc; nsAmV2364('IRC│'+kk); c0++; } }); if(c0){ n++; if(ls.length<30)ls.push(b.key+' : '+b.stdOrig+' → '+(v||b.stdOrig)+(pc?' ['+pc+']':'')); } }); });
   if(n){ window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; GNA={k:'',v:null}; RPK=''; window.__rpLogV2002=ls;
     try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ if(typeof toast==='function')toast('합치기에서 빠져 있던 출고 묶음 '+n+'개 → 같은 규격으로 다시 합침'); }catch(_e){} }
   return n; }catch(_e){ console.warn('v2002 repair',_e); return 0; } }
@@ -67169,7 +67244,7 @@ document.addEventListener('click',function(ev){ var em=ev.target&&ev.target.clos
 window.stdRawFixV2049=function(dry,only,onlyNm){ var r=rawFixV2049(dry,only,onlyNm); if(!dry){ var M=state.nsStdEdit; if(M)M['MIG│rawfix2049']=Date.now(); try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} window.__rawFixLogV2049=r.ls;
   /* v2081 : 단가계산 목록에서 부르면 그 목록만 다시 그림(전엔 stdRender 가 규격화 수정 페이지로 바꿔 버림) */ try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h||S.ui.mode==='std'){ if(h)h.__sig=''; stdRender(true); } else if(document.querySelector('#pcOvV1516 .pcL'))render('L'); }catch(_e){ console.warn('v2081 rawfix render',_e); } } return r; };
 function rawFixOnceV2049(){ try{ if(!nsSettledV2052())return; var M=state.nsStdEdit; try{ if(localStorage.getItem('rawFixDoneV2098'))return; }catch(_e){} if(M&&typeof M==='object'&&(M['MIG│rawfix2049']||M['MIG│rawfix2067']||M['MIG│rawfix2081'])){ try{ localStorage.setItem('rawFixDoneV2098','1'); }catch(_e){} return; }   /* v2098 */ if(!M||typeof M!=='object'||M['MIG│rawfix2081']||typeof CUR==='undefined'||!CUR||!CUR.length)return; if(!Object.keys(M).some(function(k){ return k.indexOf('IR│')===0; }))return;
-  var r=rawFixV2049(false); M['MIG│rawfix2049']=M['MIG│rawfix2067']=M['MIG│rawfix2081']=Date.now(); try{ localStorage.setItem('rawFixDoneV2098','1'); }catch(_e){}   /* v2081 : 이름 겹침·다시 합쳐짐 고친 규칙으로 한 번 더 */   /* v2067 [사용자 «외 1 인 TB_A1_02 TBC-A1 (1.6x38.5) 를 해당 품목으로»] : 고친 규칙으로 한 번 더 자동 정리 */ window.__rawFixLogV2049=r.ls; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){}
+  var pre64=Object.assign({},M), r=rawFixV2049(false); M['MIG│rawfix2049']=M['MIG│rawfix2067']=M['MIG│rawfix2081']=Date.now(); nsAmDiffV2364(pre64,M); try{ localStorage.setItem('rawFixDoneV2098','1'); }catch(_e){}   /* v2081 : 이름 겹침·다시 합쳐짐 고친 규칙으로 한 번 더 */   /* v2067 [사용자 «외 1 인 TB_A1_02 TBC-A1 (1.6x38.5) 를 해당 품목으로»] : 고친 규칙으로 한 번 더 자동 정리 */ window.__rawFixLogV2049=r.ls; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){}
   if(r.n)try{ if(typeof toast==='function')toast('원래 규격이 다른 묶음 '+r.n+'개를 제자리로 옮김 («외 N» 정리)'); }catch(_e){} }catch(_e){ console.warn('v2049 rawfix',_e); } }
 
 /* v2052 [사용자 «비고 내용을 수정해도 다시 원상태로 돌아감»]
@@ -67209,7 +67284,7 @@ function ownV2104(old,prev){ var o=[]; try{ if(old){ (old.o||[]).forEach(functio
 var NSACT2112=0; ['pointerdown','keydown','input','change','paste','drop'].forEach(function(ev){ try{ document.addEventListener(ev,function(){ NSACT2112=Date.now(); },true); }catch(_e){} });
 function nsActV2112(){ try{ if(window.__nsOwnerV2117&&!window.__nsOwnerV2117())return false; if(document.hidden)return false; if(window.__nsStaleV2114&&window.__nsStaleV2114())return false; return true; }catch(_e){ return true; } }   /* v2116 : «20초 안 입력·포커스» 기준은 저장 뒤 다른 앱으로 옮기면(캡처 등) 저장에 딸린 늦은 변경까지 되돌렸음 → 숨은 창이거나 다른 창이 더 최근에 고친 옛 창만 막음 */
 window.nsActV2112=nsActV2112;
-function nsTickV2052(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')return; if(!nsSettledV2052()){ return; }
+function nsTickV2052(){ if(window.__nsLgV2364)return window.__nsLgV2364.tick();   /* v2364 : 새 수정 장부로 */ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')return; if(!nsSettledV2052()){ return; }
   Object.keys(M).forEach(function(k){ if(M[k]===null)delete M[k]; });   /* v2079 : 서버에서 지운 키(null)는 없앤 것으로 */
   var LOC5=null, J=nsJGetV2052(), now=Date.now(), jch=false, rech=0, need=false, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
   var eq=function(a,b){ return (a==null&&b==null)||JSON.stringify(a)===JSON.stringify(b); }, GB=(typeof _gsBase!=='undefined')?_gsBase:null, syn=GB!==NSJ.bRef; NSJ.bRef=GB;   /* syn = 지난번 뒤로 서버 받기·올리기가 있었음 */
@@ -67247,12 +67322,15 @@ function nsTickV2052(){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object')r
   if(rech){ window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; RPK=''; try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h){ h.__sig=''; stdRender(true); } }catch(_e){} }
   if(need&&now-NSJ.t>4000){ NSJ.t=now; nsPushV2052(); } }catch(_e){ console.warn('v2052 ns journal',_e); } }
 setInterval(nsTickV2052,1000);
+window.__nsInvalV2364=function(){ window.__nsEdVerV1596=(window.__nsEdVerV1596||0)+1; GC={}; GNC={k:'',v:null}; GNA={k:'',v:null}; RPK=''; try{ var h=document.querySelector('#pcOvV1516 .stdHV1640'); if(h){ h.__sig=''; stdRender(true); } }catch(_e){} };   /* v2364 : 서버 값으로 맞춘 뒤 다시 그림 */
+function nsAmV2364(k){ try{ if(window.__nsLgV2364)window.__nsLgV2364.mark(k); }catch(_e){} }   /* v2364 : 자동 맞춤이 바꾼 칸 표시(사용자 수정 아님 → 시각 안 찍음) */
+function nsAmDiffV2364(pre,M){ try{ var ks={}, k; for(k in M)ks[k]=1; for(k in pre)ks[k]=1; for(k in ks){ if(pre[k]!==M[k])nsAmV2364(k); } }catch(_e){} }
 /* v2097 [사용자 «방금 품번·비고를 고쳤는데 저장이 안 되고 원상태로 돌아옴»]
    원인 ① 서버 받기(gsLoad)는 «받기 시작할 때» 이 PC 미전송 변경을 계산해 두고 서버 답(수 초)을 기다림 → 그 사이에 저장한 규격 수정은 답이 오면 서버 옛 값으로 덮임.
         v2052 일지는 1초마다 감시해 적으므로, 저장 뒤 1초 안에 서버 답이 오면 일지에 적히기 전에 덮여 영영 사라졌음.
    원인 ② 화면을 연 뒤 첫 서버 받기가 끝나기 전(8MB 자료 받는 중)에 고치면, 일지 감시가 아예 멈춰 있고 첫 받기는 이 PC 변경을 버림 → 원상태.
    고침 : 규격 수정 저장(save) 순간 바뀐 키를 바로 일지에 적음(첫 받기 전이어도) · 서버 받기가 끝나면 바로 일지 확인해 다시 얹음 */
-window.nsJournalNowV2097=function(pre){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object'||!pre)return 0; try{ var ku={}; Object.keys(M).concat(Object.keys(pre)).forEach(function(k){ if(k.indexOf('IR│')===0)ku[k]=1; }); Object.keys(ku).forEach(function(k){ var mk='MRG│'+k.slice(3); if(M[mk]===undefined)return; if(JSON.stringify(pre[k])===JSON.stringify(M[k]))return; if(JSON.stringify(pre[mk])!==JSON.stringify(M[mk]))return; if(M[k]==null||M[k]===''){ delete M[mk]; window.mgIntV2225&&window.mgIntV2225.del(k.slice(3)); } else { M[mk]=M[k]; window.mgIntV2225&&window.mgIntV2225.set(k.slice(3),M[k]); } }); }catch(_m){}   /* v2222 [사용자 «하000 로 고쳐도 상000 로 돌아감»] ✎ 로 고친 IR│ 은 합치기 기록 MRG│ 도 같이 바꿈(안 바꾸면 v2206 mrgV2206 이 옛 합친 이름으로 되돌림) */ var J=nsJGetV2052(), now=Date.now(), n=0, ks={}, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
+window.nsJournalNowV2097=function(pre){ try{ var M=state.nsStdEdit; if(!M||typeof M!=='object'||!pre)return 0; try{ var ku={}; Object.keys(M).concat(Object.keys(pre)).forEach(function(k){ if(k.indexOf('IR│')===0)ku[k]=1; }); Object.keys(ku).forEach(function(k){ var mk='MRG│'+k.slice(3); if(M[mk]===undefined)return; if(JSON.stringify(pre[k])===JSON.stringify(M[k]))return; if(JSON.stringify(pre[mk])!==JSON.stringify(M[mk]))return; if(M[k]==null||M[k]===''){ delete M[mk]; window.mgIntV2225&&window.mgIntV2225.del(k.slice(3)); } else { M[mk]=M[k]; window.mgIntV2225&&window.mgIntV2225.set(k.slice(3),M[k]); } }); }catch(_m){}   /* v2222 [사용자 «하000 로 고쳐도 상000 로 돌아감»] ✎ 로 고친 IR│ 은 합치기 기록 MRG│ 도 같이 바꿈(안 바꾸면 v2206 mrgV2206 이 옛 합친 이름으로 되돌림) */ if(window.__nsLgV2364)return window.__nsLgV2364.record(pre);   /* v2364 */ var J=nsJGetV2052(), now=Date.now(), n=0, ks={}, B=(typeof _gsBase!=='undefined'&&_gsBase&&_gsBase.nsStdEdit&&typeof _gsBase.nsStdEdit==='object')?_gsBase.nsStdEdit:null;
     var eq=function(a,b){ return (a==null&&b==null)||JSON.stringify(a)===JSON.stringify(b); };
     Object.keys(M).forEach(function(k){ ks[k]=1; }); Object.keys(pre).forEach(function(k){ ks[k]=1; });
     Object.keys(ks).forEach(function(k){ if(eq(pre[k],M[k]))return; var v=M[k]===undefined?null:M[k]; J[k]={v:v,t:now,b:B?(B[k]==null?null:B[k]):'__nb',o:ownV2104(J[k],pre[k])}; if(NSJ.snap){ if(v==null)delete NSJ.snap[k]; else NSJ.snap[k]=JSON.parse(JSON.stringify(v)); } n++; });
