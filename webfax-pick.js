@@ -1,3 +1,4 @@
+/* wfp-v19 (12-21 사용자 «오늘 일자 다운이 안 됨»: 의심 = 받기 오류 조용히 버림·받는 번호 다른 줄 못 읽음·서버 다시 받기가 목록 덮음 → 이 PC 목록 따로 보관·서버 받기 뒤 되돌림, 0건 이유(탬퍼몽키 없음·로그인 풀림·받은 팩스 0건·형식 못 읽음)·«↻ 다시 받기», 받는 번호(070-4850-9196) 아닌 줄도 날짜·시각으로 읽음) */
 /* wfp-v18 (12-21 사용자 «U+웹팩스에서 모든 것을 우선으로 불러오고 다운»: 팩스 파일은 U+웹팩스에서 먼저 받음 · 웹팩스에서 못 받은 것(로그인 풀림 포함)만 아웃룩 HUB PDF, 아웃룩도 안 되면 웹팩스 로그인 창 · 버튼 «U+웹팩스에서 받기») */
 /* wfp-v17 (12-17: 날짜별 불러오기 열면 오늘 웹팩스 목록 늘 받아옴 · 오늘 줄은 0건이어도 «팩스 목록» 보임) */
 /* wfp-v16 (12-16 od-v91: HUB 판독 줄도 원본 번호 상자 — 같은 쪽 글자 읽기 줄과 글자·수량으로 짝지어 상자·비고 옮김) */
@@ -36,7 +37,7 @@
   async function load(force) {
     if (!force && S && Date.now() - SAT < 60000) return S;
     if (LOADING) return LOADING;
-    LOADING = (async function () { try { var d = await srv({ action: 'omGet', since: 0 }, 60000); S = (d.st && d.st.pages) || {}; SAT = Date.now(); return S; } finally { LOADING = null; } })();
+    LOADING = (async function () { try { var d = await srv({ action: 'omGet', since: 0 }, 60000); S = (d.st && d.st.pages) || {}; SAT = Date.now(); lwBack(); return S; } finally { LOADING = null; } })();
     return LOADING;
   }
   function here() { var o = {}; (window.PAGES || []).forEach(function (p) { var k = k9((p.file && p.file.name) || p.name); if (k) o[k] = (o[k] || 0) + 1; }); return o; }
@@ -85,7 +86,8 @@
   function listHtml(day) {
     var I = info(day);
     if (!I) return '<div class="wfpL"><div class="wfpE">' + (LERR && !LOADING ? '⚠ 목록 못 받음: ' + esc(LERR) + ' · 위 동기화 칩 눌러 다시' : '불러오는 중…') + '</div></div>';
-    if (!I.list.length) return '<div class="wfpL"><div class="wfpE">웹팩스 목록 없음 (Aside가 확인하면 생김)</div></div>';
+    if (!I.list.length) { var why = !TM ? '탬퍼몽키 연결 안 됨 (설치·켜짐 확인 후 새로고침) → Aside가 확인하면 생김' : (LWE[day] || (LREF[day] ? '웹팩스 목록 받는 중…' : '웹팩스 목록 없음'));
+      return '<div class="wfpL"><div class="wfpE">' + esc(why) + (TM ? ' · <a href="#" data-wfr="' + day + '">↻ 웹팩스 목록 다시 받기</a>' : '') + '</div></div>'; }
     var P = PICK[day] || (PICK[day] = {}), n = 0;
     var h = I.list.map(function (x) {
       var f = x.f, id = String(f.id || ''), on = !!P[id] && !x.st.dis; if (on) n++;
@@ -171,19 +173,23 @@
     return html.split(/<tr[\s>]/).filter(function (x) { return /downloadImageBtn-\d+/.test(x); }).map(function (x) {
       var id = x.match(/downloadImageBtn-(\d+)/)[1], t = x.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(), m = null;
       for (var i = 0; i < RX.length && !m; i++) m = t.match(RX[i]);
+      if (!m) { var m2 = t.match(/(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)/), pg2 = t.match(/보기(?: 입력 저장)? (\d{1,3}) /), nm2 = t.match(/(0\d{1,2}-?\d{3,4}-?\d{4})(?!.*0\d{1,2}-?\d{3,4}-?\d{4})/); /* wfp-v19: 형식이 달라도 날짜·시각만 있으면 */
+        if (m2) m = [0, m2[1], m2[2], m2[3], m2[4], m2[5], m2[6], pg2 ? pg2[1] : '1', '-', ''], m.length = 10; }
       return m ? { id: id, key: m[2] + m[3] + '_' + m[4] + m[5] + m[6], t: m[4] + ':' + m[5] + ':' + m[6], from: m[8].trim(), num: m[9], pg: +m[7] } : null;
     }).filter(Boolean).sort(function (a, b) { return a.key < b.key ? -1 : 1; });
   }
-  var LREF = {};
+  var LREF = {}, LW = {}, LWE = {}; /* wfp-v19: 이 PC 가 탬퍼몽키로 받은 그날 목록(서버 다시 받기에 지워지지 않게) · 목록 받기 오류 */
+  function lwBack() { if (!S) return; Object.keys(LW).forEach(function (u) { var o = S[u], c = o && o.m && o.m.chk || 0; if (!o || !(o.m.list || []).length || c < LW[u].m.chk) S[u] = LW[u]; }); }
   async function tmList(day) { /* 날짜 펼칠 때 그날 웹팩스 목록 바로 새로 (1분에 한 번) */
     if (!TM || Date.now() - (LREF[day] || 0) < 60000) return; LREF[day] = Date.now();
     try {
       var ymd = day.replace(/-/g, ''), d = await tm({ wfpTmReq: 'list', sd: ymd, ed: ymd }), L = parseList(d.html || '');
       var u = '~w_' + ymd, o = S && S[u], old = o && o.m && o.m.list;
-      if (S) S[u] = { m: { wf: 1, day: day, list: L, pg: L.reduce(function (a, f) { return a + f.pg; }, 0), chk: Date.now() }, rows: [], at: Date.now() };
+      LW[u] = { m: { wf: 1, day: day, list: L, pg: L.reduce(function (a, f) { return a + f.pg; }, 0), chk: Date.now() }, rows: [], at: Date.now() }; if (!S) S = {}; S[u] = LW[u];
+      var nb = (String(d.html || '').match(/downloadImageBtn-\d+/g) || []).length; LWE[day] = nb > L.length ? '웹팩스 목록 ' + nb + '건 중 ' + (nb - L.length) + '건 형식 못 읽음' : ''; if (!nb) LWE[day] = '웹팩스 받은 팩스 0건 (' + day.slice(5).replace('-', '/') + ' · ' + new Date().toTimeString().slice(0, 5) + ' 확인)';
       inject();
       if (JSON.stringify(old || []) !== JSON.stringify(L) && typeof window.omPutWebfax === 'function') { var x = {}; x[day] = L; window.omPutWebfax(x).catch(function () {}); }
-    } catch (e) { if (e.login) { WFL = false; MSG[day] = '웹팩스 로그인 풀림 → 아래 «🔑 웹팩스 로그인» 누르고 로그인하면 목록 새로'; LREF[day] = 0; inject(); } }
+    } catch (e) { LREF[day] = 0; if (e.login) { WFL = false; MSG[day] = '웹팩스 로그인 풀림 → 아래 «🔑 웹팩스 로그인» 누르고 로그인하면 목록 새로'; LWE[day] = '웹팩스 로그인 풀림'; } else LWE[day] = '웹팩스 목록 못 받음: ' + (e.message || e); inject(); }
   }
   async function direct(day, items) {
     var files = [], bad = [], login = false, got = [], i, rest = [], hubs = [];
@@ -316,6 +322,8 @@
     }
     var b = ev.target.closest && ev.target.closest('#omDd .wfpB');
     if (b) { ev.preventDefault(); ev.stopPropagation(); var d = b.dataset.wb; OPEN[d] = !OPEN[d]; inject(); if (OPEN[d]) { refresh(false); tmList(d); } return; }
+    var wr = ev.target.closest && ev.target.closest('#omDd [data-wfr]');
+    if (wr) { ev.preventDefault(); ev.stopPropagation(); var dr = wr.dataset.wfr; LREF[dr] = 0; LWE[dr] = ''; tmList(dr); inject(); return; }
     var og = ev.target.closest && ev.target.closest('#omDd [data-olget]');
     if (og) { ev.preventDefault(); ev.stopPropagation(); if (/^\d{4}-\d\d-\d\d$/.test(og.dataset.olget)) olGet(og.dataset.olget, og); return; }
     var a = ev.target.closest && ev.target.closest('#omDd [data-wfa]');
@@ -466,6 +474,6 @@
   }, 60000);
   window.wfpProg = prog; window.wfpTrack = track;
   window.wfpTm = function () { return TM; };
-  window.WFP_VER = 'wfp-v17';
+  window.WFP_VER = 'wfp-v19';
   window.wfpLogin = function () { openLogin(); };
 })();
