@@ -6234,6 +6234,7 @@ html.thL #list #otRow .otPst{color:#6d28d9;border-color:#ddd6fe;background:#f5f3
     if(ch){ wr(v); card(); var P=$('otPop'); if(P&&P.classList.contains('on')&&!PST) draw(); }
     Object.keys(v.days).forEach(function(d){ if(PEND[d]||(srv[d]||0)<(+v.days[d].t||0)) push(d); }); if(AUP) pushAuto(); }
 
+  window.__otTick=function(){ try{ tick(); }catch(e){} };
   function start(){ ocLoad(); card(); setInterval(card,5000); setTimeout(tick,4000); setInterval(tick,20000); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
   window.addEventListener('storage',function(e){ if(!e.key||e.key===KEY){ var r=$('otRow'); if(r) r.removeAttribute('data-sig'); card(); } });
@@ -6319,11 +6320,42 @@ html.thL #list #otRow .otPst{color:#6d28d9;border-color:#ddd6fe;background:#f5f3
     Object.keys(v.mt).forEach(function(mo){ if(!INF[mo]&&(MP[mo]||(srv[mo]||0)<(+v.mt[mo]||0))) pushM(w,v,mo); });
     /* 옛 자료(달 시각 없음)도 한 번 올림 */
     if(!Object.keys(v.mt).length&&Object.keys(v.days).length){ var ms={}; Object.keys(v.days).forEach(function(d){ ms[d.slice(0,7)]=1; }); Object.keys(ms).forEach(function(mo){ if(!srv[mo]){ v.mt[mo]=+v.auto||Date.now(); } }); wrv(v); } }
-  setTimeout(tick,4500); setInterval(tick,20000);
+  /* 12-21 사용자 «근태표시가 안됨»: 예약 작업이 자료를 넣자마자 탭을 닫아 출고매칭 서버로 올리기 전에 끝나 다른 PC에서 안 보였음
+     → ① 출고매칭 칸이 준비될 때까지 1.5초마다 다시 보고 ② window.__hrShareDone() 으로 «다 올렸는지» 기다릴 수 있게 함 */
+  function srvT(w){ var srv={}; try{ w.eval('state.db.upload').forEach(function(u){ if(u&&u.kind==='hrcal'&&u.data&&/^\d{4}-\d\d$/.test(u.data.month||'')) srv[u.data.month]=+u.data.t||0; }); }catch(e){ return null; } return srv; }
+  function need(){ var w=cmf(); if(!w) return -1; var srv=srvT(w); if(!srv) return -1; var mt=(rd()||{}).mt||{};
+    return Object.keys(mt).filter(function(mo){ return (srv[mo]||0)<(+mt[mo]||0); }).length; }
+  window.__hrShareDone=function(ms){ ms=+ms||90000; var t0=Date.now();
+    return new Promise(function(res){ (function loop(){ try{ tick(); }catch(e){} var n=need();
+      if(n===0) return res({ok:true, waited:Date.now()-t0});
+      if(Date.now()-t0>ms) return res({ok:false, pending:n<0?'출고매칭 로그인 안 됨':n, waited:Date.now()-t0});
+      setTimeout(loop,2000); })(); }); };
+  (function boot(n){ if(cmf()) return tick(); if((n||0)<60) return setTimeout(function(){ boot((n||0)+1); },1500); })(0);
+  setInterval(tick,20000);
   window.addEventListener('focus',function(){ setTimeout(tick,1500); });
   window.__hrShareTick=tick;
 })();
 </script>
 
+<script id="home-cm-fresh">
+/* 12-22 사용자 «잔/특근 현황보고가 어느 PC 는 업데이트, 어느 PC 는 안 됨»:
+   홈의 PC 간 공유(잔/특근 otday·근태 hrcal·배차 dpday·바로가기 등)는 숨은 출고매칭 iframe 의 state.db 를 읽는데,
+   그 iframe 은 출고매칭 «자동 동기화» 설정이 꺼졌거나 화면이 가려져 있으면 처음 연 뒤로 서버를 다시 받지 않았음
+   → 홈이 보이는 동안 1분마다, 창·탭으로 돌아올 때 바로 받기(sync quiet) 후 각 공유 tick 을 곧바로 돌림 */
+(function(){
+  var LAST=0;
+  function cmf(){ var f=document.querySelector('#rpv iframe'); try{ var w=f&&f.contentWindow; return (w&&w.eval('typeof sync==="function"&&typeof state!=="undefined"&&!!state.db&&!!state.sync&&typeof auValid==="function"&&auValid()'))?w:null; }catch(e){ return null; } }
+  function after(){ ['__otTick','__hrShareTick'].forEach(function(k){ try{ if(typeof window[k]==='function') window[k](); }catch(e){} });
+    try{ window.dispatchEvent(new Event('focus')); }catch(e){} }
+  function go(force){ if(document.hidden) return; var w=cmf(); if(!w) return;
+    try{ var st=w.eval('state.sync'); if(st.busy) return; var l=st.last?+new Date(st.last):0, now=Date.now();
+      if(now-LAST<15000) return; if(!force&&now-Math.max(l,LAST)<55000) return; LAST=now;
+      Promise.resolve(w.eval('sync')({quiet:true})).then(function(){ setTimeout(after,300); }).catch(function(){}); }catch(e){} }
+  setInterval(function(){ go(false); },30000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) setTimeout(function(){ go(true); },500); });
+  window.addEventListener('focus',function(e){ if(e&&e.isTrusted) setTimeout(function(){ go(true); },500); });
+  window.__homeCmFresh=go;
+})();
+</script>
 </body>
 </html>
