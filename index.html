@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2366';
+<script>window.APP_BUILD='v2367';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -59044,6 +59044,48 @@ setInterval(btn,1500);
 setInterval(function(){ try{ if(MIG||typeof _gsBase==='undefined'||!_gsBase)return; Object.keys(_gsBase).forEach(function(k){ if(k.indexOf(PF)===0)delete _gsBase[k]; }); if(isO(_gsBase[MAN])&&(F in _gsBase[MAN]))delete _gsBase[MAN][F]; }catch(_e){} },5000);
 })();
 </script>
+<script id="v2367-fix-keep">
+/* v2367 [사용자 «확정을 했는데 갑자기 풀려서 없어짐 → 원인 확인 후 수정»]
+   서버 기록 확인 : 오늘(12-22 23:39~23:41) 누른 확정 15곳(A4 1·A12 7·D1 3·D2 4)은 서버에 모두 저장됨, 확정 지움 기록 없음.
+   화면의 TBC-K12 는 TBC-A12 와 다른 제품(K12=TB_K12_01) — K12 비고 줄 확정은 12-14 이후 서버에 한 번도 들어온 적 없음
+   → 조각 전송 시절(v2365 이전) 다른 창 저장이 규격화 값 전체를 덮으면서 지워진 것(v2365 에서 막은 원인), 이 PC 에도 남지 않아 되살리기 못 함.
+   앞으로 막기 : 이 PC 에서 본 확정(FIX│)을 90일 기억 → 누가 «확정 취소»(더 늦은 시각)를 하지 않았는데 사라지면 원래 값·시각으로 다시 얹어 서버로 보냄 */
+(function(){
+'use strict';
+var LK='fixKeepV2367', TTL=90*864e5, last={};
+var LOG=window.__fixKeepV2367={log:[]};
+function isO(x){ return !!x&&typeof x==='object'&&!Array.isArray(x); }
+function rd(){ try{ var v=JSON.parse(localStorage.getItem(LK)||'{}'); return isO(v)?v:{}; }catch(_e){ return {}; } }
+function wr(o){ try{ localStorage.setItem(LK,JSON.stringify(o)); }catch(_e){} }
+function base(){ try{ if(!window.__nsSrvSeenV2365)return null; return (typeof _gsBase!=='undefined'&&_gsBase&&isO(_gsBase.nsStdEdit))?_gsBase.nsStdEdit:null; }catch(_e){ return null; } }
+function run(){ try{
+  var m=window.state&&state.nsStdEdit; if(!isO(m))return; var B=base(); if(!B)return; if(window.__nsV2365&&window.__nsV2365.mig)return;
+  var K=rd(), ch=false, now=Date.now(), back=[];
+  Object.keys(m).forEach(function(k){ if(k.indexOf('FIX│')!==0||!m[k])return; var t=+m['T│'+k]||0, e=K[k];
+    if(!e||e.v!==m[k]||t>(+e.t||0)){ K[k]={v:m[k],t:t,w:String(m['W│'+k]||''),at:now}; ch=true; }
+    else if(now-(+e.at||0)>864e5){ e.at=now; ch=true; } });
+  Object.keys(K).forEach(function(k){ var e=K[k]; if(!e||now-(+e.at||0)>TTL){ delete K[k]; ch=true; return; } if(m[k])return;
+    var sT=+B['T│'+k]||0, mT=+m['T│'+k]||0, eT=+e.t||0;
+    if(eT?Math.max(sT,mT)>=eT:(sT||mT)){ delete K[k]; ch=true; LOG.log.push({t:now,k:k,a:'취소 인정'}); return; }   /* 더 나중에 누가 확정 취소함 */
+    if(last[k]&&now-last[k]<6e5)return; last[k]=now; back.push([k,e]); });
+  if(ch)wr(K);
+  if(!back.length)return;
+  var G=window.__nsLgV2364;
+  back.forEach(function(x){ var k=x[0], e=x[1], t=Math.max(+e.t||0,(+B['T│'+k]||0)+1,(+m['T│'+k]||0)+1); if(!(+e.t))t=Math.max(t,now);
+    var w=e.w||'v2367 확정 보호'; m[k]=e.v; m['T│'+k]=t; m['W│'+k]=w;
+    if(G&&G.adopt){ G.adopt(k,e.v,t,w); G.mark(k); G.mark('T│'+k); G.mark('W│'+k); }
+    LOG.log.push({t:now,k:k,a:'다시 얹음',T:t}); });
+  if(LOG.log.length>60)LOG.log.splice(0,LOG.log.length-60);
+  try{ if(typeof saveSettings==='function')saveSettings(); }catch(_s){}
+  try{ window.__nsInvalV2364&&window.__nsInvalV2364(); }catch(_i){}
+  setTimeout(function(){ try{ window.gsSave&&window.gsSave(true); }catch(_g){} },1200);
+  try{ if(typeof toast==='function')toast('🛡 사라진 확정 '+back.length+'곳 다시 살림 · '+back.slice(0,2).map(function(x){ return x[0].split('│').pop(); }).join(', ')); }catch(_t){}
+}catch(_e){ try{ console.warn('v2367 fix-keep',_e); }catch(_x){} } }
+window.__fixKeepV2367.run=run;
+setInterval(run,3000);
+})();
+</script>
+
 
 </body>
 <style id="v949-goal-title-and-receipt-date">
