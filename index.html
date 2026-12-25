@@ -13,7 +13,22 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2371';
+<script id="v2372-om-only">
+/* v2372 : ?om=1 — 발주 프로그램 페이지가 뒤에서 잠깐 여는 «보기 전용» 창. 규격화 확정을 계산해 발주 서버로 보내는 일만 함
+   이 PC 저장분(IDB·localStorage)과 매출분석 서버에는 아무것도 쓰지 않음(로그인 정보만 예외), 알림·확인 창도 안 띄움 */
+(function(){ var on=false; try{ on=/[?&]om=1(&|$)/.test(location.search)&&window.parent!==window; }catch(_e){} window.__OM_ONLY_V2372=on; if(!on)return;
+  window.alert=function(){}; window.confirm=function(){ return false; }; window.prompt=function(){ return null; };
+  try{ var SP=Storage.prototype, get=SP.getItem, set=SP.setItem, del=SP.removeItem, mem=new Map(), mine=function(o,k){ return o===window.localStorage&&!/^(dpt_auth|au_)/.test(k); };
+    SP.setItem=function(k,v){ k=String(k); if(mine(this,k)){ mem.set(k,String(v)); return; } return set.call(this,k,v); };
+    SP.getItem=function(k){ k=String(k); return mine(this,k)&&mem.has(k)?mem.get(k):get.call(this,k); };
+    SP.removeItem=function(k){ k=String(k); if(mine(this,k)){ mem.set(k,null); return; } return del.call(this,k); }; SP.clear=function(){}; }catch(_s){}
+  try{ var OP=IDBObjectStore.prototype, put=OP.put, rm=OP.delete; OP.put=function(v,k){ return /^auth_/.test(String(k))?put.call(this,v,k):this.count(); }; OP.delete=function(k){ return /^auth_/.test(String(k))?rm.call(this,k):this.count(); }; OP.clear=function(){ return this.count(); }; OP.add=function(){ return this.count(); }; }catch(_i){}
+  /* 매출분석 서버에는 읽기 요청만 */
+  var of=window.fetch; window.fetch=function(u,o){ try{ var b=o&&typeof o.body==='string'&&o.body.charAt(0)==='{'?JSON.parse(o.body):null; if(b&&b.action&&!/^(auMe|auLogin|auVer|dsVer|status|get|load|[a-z]+(Get|Manifest|Info))$/.test(b.action))return Promise.resolve(new Response('{"ok":false,"error":"보기 전용"}',{headers:{'Content-Type':'application/json'}})); }catch(_f){} return of.apply(this,arguments); };
+  try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
+})();
+</script>
+<script>window.APP_BUILD='v2372';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -58273,7 +58288,7 @@ window.__nsStaleV2114=stale;
    → 한 PC 에서는 «마지막으로 누르거나 입력한 창» 하나만 규격화 수정값(nsStdEdit)을 서버로 보냄. 나머지 창은 보기만(올릴 내용에서 nsStdEdit 뺌, 자동 변경 되돌림).
      새 버전 창이 열린 옛 창도 바로 보기 전용, 30초 안에 새로고침(입력 중이어도) */
 (function(){
-var TAB=Math.random().toString(36).slice(2,8), KEY='nsOwnerV2117', ro=false, roAt=0;
+var TAB=Math.random().toString(36).slice(2,8), KEY='nsOwnerV2117', ro=!!window.__OM_ONLY_V2372, roAt=0;
 function own(){ try{ return JSON.parse(localStorage.getItem(KEY)||'null'); }catch(_e){ return null; } }
 function claim(){ if(ro)return; try{ localStorage.setItem(KEY,JSON.stringify({tab:TAB,t:Date.now()})); }catch(_e){} }
 window.__nsOwnerV2117=function(){ if(ro)return false; var o=own(); return !o||o.tab===TAB; };
@@ -59107,7 +59122,10 @@ setInterval(run,3000);
    규격화 확정·이름·품번이 바뀌고 15초 동안 더 안 바뀌면 → 연동한 업체의 확정 줄(stdFixedRowsV2370)을 발주 서버(ordermail.gs, 매출분석 서버와 별개)로 보냄. 고객 발주 프로그램은 열 때·5분마다 받아 감.
    v2371 [사용자 «규격화 수정 확정을 하면 발주프로그램에 보이게»] : 업체를 여기서 따로 등록하지 않아도 됨. 발주 프로그램에 등록된 업체(발주 서버 cfgList)를 2분마다 받아 저절로 연동(멈춤 = v.off).
    서버 주소·관리키도 이 브라우저의 발주 프로그램 페이지 것(dbOrderSrv·dbOrderAdm)을 씀. 확정이 하나도 없는 업체는 알림 없이 넘어감
-   보호 : 서버 자료를 받은 뒤 + 이 PC 에서 마지막으로 누른 창만 보냄, 고친 시각(T│)이 서버 것보다 옛것이면 안 보냄, 출고자료가 덜 불러와졌으면 안 보냄, 한번에 30% 넘게 빠지면 보류하고 물어봄 */
+   v2372 [사용자 화면 «확정 품목 0개» — 확정은 118건 있는데 한 번도 안 보내짐] : «이 PC 에서 마지막으로 누른 창만» 조건을 뺌. 뒤에 있던 창이 새 버전으로 저절로 새로고침되면
+     창 번호가 바뀌어 다시 누를 때까지 아무 창도 보내지 않았음. 옛 값이 올라가는 것은 고친 시각(T│) 비교로 막으므로 어느 창이 보내도 됨.
+     오래 출고 없던(old) 확정도 같이 보냄(사용자 «확정된 것만 보여줘» = 확정했으면 보임). 발주 프로그램 페이지가 ?om=1 로 직접 불러 바로 보낼 수 있음
+   보호 : 서버 자료를 받은 뒤에만 보냄, 고친 시각(T│)이 서버 것보다 옛것이면 안 보냄, 출고자료가 덜 불러와졌으면 안 보냄, 한번에 30% 넘게 빠지면 보류하고 물어봄 */
 (function(){
 'use strict';
 var K='orderPubV2370', done='', pend='', pendAt=0, nextAt=0, fails=0, busy=false, ST={}, RE=/^(FIX|IR|IRC|PCM|TAB|UI)│/;
@@ -59128,12 +59146,12 @@ function call(c,b){ b.akey=c.akey; var ac=new AbortController(), t=setTimeout(fu
   return fetch(c.url,{method:'POST',body:JSON.stringify(b),headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ac.signal}).then(function(r){ return r.json(); }).then(function(j){ if(!j.ok&&!j.stale)throw new Error(j.error||'서버 응답 오류'); return j; }).finally(function(){ clearTimeout(t); }); }
 function sigOf(){ var M=state.nsStdEdit||{}, ks=Object.keys(M).filter(function(k){ return RE.test(k); }).sort(), h=5381, ver=0; ks.forEach(function(k){ var t=k+'='+M[k]; for(var i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0; var v=+M['T│'+k]||0; if(v>ver)ver=v; });
   /* 지운 키(확정 취소)는 T│ 만 남음 */ Object.keys(M).forEach(function(k){ if(k.indexOf('T│')===0&&RE.test(k.slice(2))&&+M[k]>ver)ver=+M[k]; }); return {h:h+'/'+ks.length+'/'+CUR.length+'/'+targets().join(),ver:ver}; }
-function ready(){ try{ return !!(typeof state!=="undefined"&&state&&window.__nsSrvSeenV2365&&typeof CUR!=='undefined'&&CUR&&CUR.length&&window.stdFixedRowsV2370&&(!window.__nsOwnerV2117||window.__nsOwnerV2117())); }catch(_e){ return false; } }
+function ready(){ try{ return !!(typeof state!=="undefined"&&state&&window.__nsSrvSeenV2365&&typeof CUR!=='undefined'&&CUR&&CUR.length&&window.stdFixedRowsV2370); }catch(_e){ return false; } }
 var nice=function(L){ return L.map(function(r){ var o={}; Object.keys(r).sort().forEach(function(k){ if(k!=='old')o[k]=r[k]; }); return o; }).sort(function(a,b){ return a.k<b.k?-1:a.k>b.k?1:0; }); };
 async function pub(cu,ver,force){ var c=cfg(), p=await call(c,{act:'pubGet',cust:cu}), old=p.rows||[], had={}; old.forEach(function(r){ had[r.k]=1; });
   if(+p.ver>ver)return {a:'skip',t:'다른 PC 의 더 새 내용이 이미 반영됨',n:old.length,at:p.at};
   if(+p.cnt&&CUR.length<p.cnt*.95)return {a:'wait',t:'출고자료를 다 불러온 뒤 보냄',n:old.length,at:p.at};
-  var L=nice(window.stdFixedRowsV2370(cu).filter(function(r){ return !r.old||had[r.k]; })), now={}; L.forEach(function(r){ now[r.k]=1; });
+  var L=nice(window.stdFixedRowsV2370(cu)), now={}; L.forEach(function(r){ now[r.k]=1; });
   var gone=old.filter(function(r){ return !now[r.k]; }), nw=L.filter(function(r){ return !had[r.k]; });
   if(!L.length&&!old.length)return {a:'none',t:CUR.some(function(r){ return nk(r.cust)===nk(cu); })?'확정된 규격 없음':'출고자료에 없는 업체명',n:0,at:0};
   if(!L.length)return {a:'hold',t:'확정이 모두 빠져 보류함 (고객 화면은 마지막 목록 그대로)',n:old.length,at:p.at,none:1};
@@ -59146,7 +59164,7 @@ async function run(force){ if(busy)return; var c=cfg(); if(!c.url||!c.akey||!rea
     try{ if(typeof toast==='function'){ if(r.a==='sent')toast('발주 프로그램 반영 : '+cu+' 확정 '+r.n+'줄'+(r.add?' · 추가 '+r.add:'')+(r.del?' · 빠짐 '+r.del:'')); else if(r.a==='hold')toast('발주 프로그램 보류 : '+cu+' · '+r.t+' («발주 프로그램 연동»에서 확인)'); } }catch(_t){} }
   fails=0; nextAt=wait?Date.now()+60000:0; if(!wait)done=s.h; }catch(e){ fails++; nextAt=Date.now()+Math.min(600000,30000*Math.pow(2,fails)); T.forEach(function(cu){ ST[cu]=Object.assign({},ST[cu],{a:'bad',t:'전송 실패 : '+(e&&e.name==='AbortError'?'서버 응답 없음':(e&&e.message)||e)+' (자동으로 다시 시도)'}); }); console.warn('v2370 pub',e); }
   busy=false; paint(); }
-setInterval(function(){ try{ var c=cfg(); if(busy||!c.url||!c.akey||!ready())return; if(Date.now()-regAt>(window.__omRegV2371||120000))regGet(); if(!targets(c).length||Date.now()<nextAt)return; var s=sigOf().h; if(s===done){ pend=''; return; } if(s!==pend){ pend=s; pendAt=Date.now(); paint(); return; } if(Date.now()-pendAt<(window.__omWaitV2370||15000))return; run(); }catch(_e){ console.warn('v2370',_e); } },3000);
+if(!window.__OM_ONLY_V2372)setInterval(function(){ try{ var c=cfg(); if(busy||!c.url||!c.akey||!ready())return; if(Date.now()-regAt>(window.__omRegV2371||120000))regGet(); if(!targets(c).length||Date.now()<nextAt)return; var s=sigOf().h; if(s===done){ pend=''; return; } if(s!==pend){ pend=s; pendAt=Date.now(); paint(); return; } if(Date.now()-pendAt<(window.__omWaitV2370||15000))return; run(); }catch(_e){ console.warn('v2370',_e); } },3000);
 function cls(){ var c=cfg(), T=targets(c); if(!c.url||!T.length)return ''; var A=T.map(function(x){ return (ST[x]||{}).a; }); return A.some(function(a){ return a==='bad'||a==='hold'; })?'bad':(pend&&pend!==done)||A.some(function(a){ return !a||a==='wait'; })?'wait':'ok'; }
 window.omBtnV2370=function(){ return '<button type="button" class="omBV2370 '+cls()+'" data-om2370 title="규격화 확정이 바뀌면 고객 발주 프로그램 품목에 자동 반영">발주 프로그램 연동</button>'; };
 function paint(){ document.querySelectorAll('.omBV2370').forEach(function(b){ var k='omBV2370 '+cls(); if(b.className!==k)b.className=k; }); var d=document.getElementById('omPopV2370'); if(d&&d.open)list(d); }
@@ -59168,6 +59186,12 @@ async function save(d,b){ var v=function(k){ return d.querySelector('[data-i='+k
   if(cu&&!CUR.some(function(r){ return String(r.cust||'').trim()===cu; })){ m.textContent='출고자료에 없는 업체명 : '+cu; return; }
   b.disabled=true; b.textContent='확인 중'; try{ await call({url:u,akey:a},{act:'pubGet',cust:cu||targets(c)[0]||'-'}); setCfg(Object.assign({},c,{url:u,akey:a,custs:c.custs.concat(cu&&c.custs.indexOf(cu)<0?[cu]:[]),off:c.off.filter(function(y){ return y!==cu; })})); await regGet(); d.querySelector('[data-i=cu]').value=''; done=''; nextAt=0; if(!ready())m.textContent='저장함. 서버 자료를 다 받은 뒤 자동으로 보냄'; await run(); }catch(e){ m.textContent='연결 안 됨 : '+((e&&e.message)||e); } b.disabled=false; b.textContent='저장하고 바로 반영'; list(d); paint(); }
 document.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('[data-om2370]'); if(!b)return; e.preventDefault(); e.stopPropagation(); open(); },true);
+/* v2372 : ?om=1 로 열린 창 — 자료를 다 받으면 한 번 보내고 업체별 결과를 발주 프로그램 페이지에 알림 */
+if(window.__OM_ONLY_V2372)(function(){ var T0=Date.now(), okAt=0, end=false, gateN=0, say=function(m){ try{ window.parent.postMessage(Object.assign({om2372:1},m),location.origin); }catch(_e){} };
+  var t=setInterval(async function(){ if(end)return; try{ var g=document.getElementById('auGate'); gateN=g?gateN+1:0; if(gateN>3){ end=true; clearInterval(t); say({a:'login'}); return; }
+      var c=cfg(), load=false; try{ load=!!_gsBusy; }catch(_b){} if(!ready()||!window.__readyGateV1129||load){ okAt=0; if(!ready()&&Date.now()-T0>140000){ end=true; clearInterval(t); say({a:'err',t:!window.__nsSrvSeenV2365?'매출분석 서버 응답 없음':'출고 자료를 받지 못함'}); } return; }
+      if(!c.url||!c.akey){ end=true; clearInterval(t); say({a:'err',t:'발주 서버 연결 정보 없음'}); return; }
+      if(!okAt)okAt=Date.now(); if(Date.now()-okAt<1500)return; end=true; clearInterval(t); await regGet(); await run(); var R={}; targets().forEach(function(x){ var s=ST[x]||{}; R[x]={a:s.a||'',t:s.t||'',n:s.n||0}; }); c.off.forEach(function(x){ R[x]={a:'off',t:'자동 반영 멈춤',n:0}; }); say({a:'done',st:R}); }catch(e){ end=true; clearInterval(t); say({a:'err',t:String(e&&e.message||e)}); } },500); })();
 window.__omV2370={targets:targets,reg:regGet,run:run,st:ST,cfg:cfg,setCfg:setCfg,sig:sigOf,ready:ready};
 })();
 </script>
