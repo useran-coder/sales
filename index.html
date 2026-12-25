@@ -13,7 +13,7 @@
 (function(){ try{ if(/[?&]embed=market(&|$)/.test(location.search)){ var m=/[?&#]act=(market-[a-z]+)/.exec(location.search+location.hash)||/^#(market-[a-z]+)$/.exec(location.hash);
   location.replace(location.pathname.replace(/\/sales\/.*$/,'/bookmark/market.html')+'#'+(m?m[1]:'market-fd')); document.write('<!--'); } }catch(_e){} })();
 </script>
-<script>window.APP_BUILD='v2370';
+<script>window.APP_BUILD='v2371';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -59060,7 +59060,7 @@ function rd(){ try{ var v=JSON.parse(localStorage.getItem(LK)||'{}'); return isO
 function wr(o){ try{ localStorage.setItem(LK,JSON.stringify(o)); }catch(_e){} }
 function base(){ try{ if(!window.__nsSrvSeenV2365)return null; return (typeof _gsBase!=='undefined'&&_gsBase&&isO(_gsBase.nsStdEdit))?_gsBase.nsStdEdit:null; }catch(_e){ return null; } }
 function run(){ try{
-  var m=window.state&&state.nsStdEdit; if(!isO(m))return; var B=base(); if(!B)return; if(window.__nsV2365&&window.__nsV2365.mig)return;
+  var m=typeof state!=='undefined'&&state&&state.nsStdEdit; if(!isO(m))return; var B=base();   /* v2371 : window.state 는 늘 비어 있어(let state) 보호가 한 번도 돌지 않던 것 고침 */ if(!B)return; if(window.__nsV2365&&window.__nsV2365.mig)return;
   var K=rd(), ch=false, now=Date.now(), back=[];
   Object.keys(m).forEach(function(k){ if(k.indexOf('FIX│')!==0||!m[k])return; var t=+m['T│'+k]||0, e=K[k];
     if(!e||e.v!==m[k]||t>(+e.t||0)){ K[k]={v:m[k],t:t,w:String(m['W│'+k]||''),at:now}; ch=true; }
@@ -59105,12 +59105,20 @@ setInterval(run,3000);
 <script id="v2370-order-pub">
 /* v2370 [사용자 «앞으로도 규격화 수정 내용이 수정이 되면 자동 업데이트 되게»] : 고객 발주 프로그램 품목 자동 전달
    규격화 확정·이름·품번이 바뀌고 15초 동안 더 안 바뀌면 → 연동한 업체의 확정 줄(stdFixedRowsV2370)을 발주 서버(ordermail.gs, 매출분석 서버와 별개)로 보냄. 고객 발주 프로그램은 열 때·5분마다 받아 감.
+   v2371 [사용자 «규격화 수정 확정을 하면 발주프로그램에 보이게»] : 업체를 여기서 따로 등록하지 않아도 됨. 발주 프로그램에 등록된 업체(발주 서버 cfgList)를 2분마다 받아 저절로 연동(멈춤 = v.off).
+   서버 주소·관리키도 이 브라우저의 발주 프로그램 페이지 것(dbOrderSrv·dbOrderAdm)을 씀. 확정이 하나도 없는 업체는 알림 없이 넘어감
    보호 : 서버 자료를 받은 뒤 + 이 PC 에서 마지막으로 누른 창만 보냄, 고친 시각(T│)이 서버 것보다 옛것이면 안 보냄, 출고자료가 덜 불러와졌으면 안 보냄, 한번에 30% 넘게 빠지면 보류하고 물어봄 */
 (function(){
 'use strict';
 var K='orderPubV2370', done='', pend='', pendAt=0, nextAt=0, fails=0, busy=false, ST={}, RE=/^(FIX|IR|IRC|PCM|TAB|UI)│/;
 function P(){ if(!state[K]||typeof state[K]!=='object'||Array.isArray(state[K]))state[K]={}; return state[K]; }
-function cfg(){ var c=P().cfg; return c&&c.v||{url:'',akey:'',custs:[]}; }
+function ls(k){ try{ return JSON.parse(localStorage.getItem(k)||'null')||''; }catch(_e){ return ''; } }
+function cfg(){ var c=P().cfg, v=Object.assign({url:'',akey:''},c&&c.v); v.custs=(v.custs||[]).slice(); v.off=(v.off||[]).slice(); if((!v.url||!v.akey)&&!ls('dbOrderOff')){ var u=ls('dbOrderSrv'), a=ls('dbOrderAdm'); if(u&&a){ v.url=u; v.akey=a; } } return v; }
+var REG=[], regAt=0, regBusy=null, nk=function(t){ return String(t||'').replace(/\s|\(주\)|㈜|주식회사/g,'').toLowerCase(); };
+/* 연동 업체 = 발주 프로그램에 등록된 업체 + 따로 추가한 업체 − 멈춘 업체 */
+function targets(c){ c=c||cfg(); var S={}, L=[]; c.off.forEach(function(x){ S[nk(x)]=1; }); REG.concat(c.custs).forEach(function(x){ var k=nk(x); if(k&&!S[k]){ S[k]=1; L.push(x); } }); return L; }
+function regGet(){ var c=cfg(), k=c.url+'|'+c.akey; if(!c.url||!c.akey)return Promise.resolve(); if(regBusy&&regBusy.k===k)return regBusy; var pr=regGo(c).then(function(){ if(regBusy===pr)regBusy=null; paint(); }); pr.k=k; regBusy=pr; return pr; }   /* 받는 중이면 같은 요청을 기다림 */
+async function regGo(c){ regAt=Date.now(); try{ var j=await call(c,{act:'cfgList'}); REG=(j.list||[]).filter(function(x){ return !x.del; }).map(function(x){ return x.name; }); }catch(e){ console.warn('v2371 업체 목록',e); } }
 try{ var nf=window.gsFields; if(typeof nf==='function'&&!nf.__omV2370){ var wf=function(){ var r=nf.apply(this,arguments); if(!r.some(function(x){ return x[0]===K; })){ P(); r.push([K,state,K]); } return r; }; Object.keys(nf).forEach(function(k){ wf[k]=nf[k]; }); wf.__omV2370=true; window.gsFields=wf; try{ gsFields=wf; }catch(_e){} } }catch(_e){}
 try{ var l0=JSON.parse(localStorage.getItem(K)||'null'); if(l0&&l0.cfg&&!(P().cfg&&+P().cfg.at>=+l0.cfg.at))P().cfg=l0.cfg; }catch(_e){}
 function setCfg(v){ var by=''; try{ by=(state.gsync&&state.gsync.user)||''; }catch(_e){} P().cfg={v:v,at:Date.now(),by:by}; try{ localStorage.setItem(K,JSON.stringify(P())); }catch(_e){} try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} try{ if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} setTimeout(function(){ try{ if(state.gsync&&state.gsync.url&&typeof gsSave==='function')gsSave(true); }catch(_g){} },1200); }
@@ -59119,7 +59127,7 @@ setInterval(function(){ try{ var c=P().cfg, l=JSON.parse(localStorage.getItem(K)
 function call(c,b){ b.akey=c.akey; var ac=new AbortController(), t=setTimeout(function(){ ac.abort(); },40000);
   return fetch(c.url,{method:'POST',body:JSON.stringify(b),headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ac.signal}).then(function(r){ return r.json(); }).then(function(j){ if(!j.ok&&!j.stale)throw new Error(j.error||'서버 응답 오류'); return j; }).finally(function(){ clearTimeout(t); }); }
 function sigOf(){ var M=state.nsStdEdit||{}, ks=Object.keys(M).filter(function(k){ return RE.test(k); }).sort(), h=5381, ver=0; ks.forEach(function(k){ var t=k+'='+M[k]; for(var i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0; var v=+M['T│'+k]||0; if(v>ver)ver=v; });
-  /* 지운 키(확정 취소)는 T│ 만 남음 */ Object.keys(M).forEach(function(k){ if(k.indexOf('T│')===0&&RE.test(k.slice(2))&&+M[k]>ver)ver=+M[k]; }); return {h:h+'/'+ks.length+'/'+CUR.length+'/'+cfg().custs.join(),ver:ver}; }
+  /* 지운 키(확정 취소)는 T│ 만 남음 */ Object.keys(M).forEach(function(k){ if(k.indexOf('T│')===0&&RE.test(k.slice(2))&&+M[k]>ver)ver=+M[k]; }); return {h:h+'/'+ks.length+'/'+CUR.length+'/'+targets().join(),ver:ver}; }
 function ready(){ try{ return !!(typeof state!=="undefined"&&state&&window.__nsSrvSeenV2365&&typeof CUR!=='undefined'&&CUR&&CUR.length&&window.stdFixedRowsV2370&&(!window.__nsOwnerV2117||window.__nsOwnerV2117())); }catch(_e){ return false; } }
 var nice=function(L){ return L.map(function(r){ var o={}; Object.keys(r).sort().forEach(function(k){ if(k!=='old')o[k]=r[k]; }); return o; }).sort(function(a,b){ return a.k<b.k?-1:a.k>b.k?1:0; }); };
 async function pub(cu,ver,force){ var c=cfg(), p=await call(c,{act:'pubGet',cust:cu}), old=p.rows||[], had={}; old.forEach(function(r){ had[r.k]=1; });
@@ -59127,38 +59135,40 @@ async function pub(cu,ver,force){ var c=cfg(), p=await call(c,{act:'pubGet',cust
   if(+p.cnt&&CUR.length<p.cnt*.95)return {a:'wait',t:'출고자료를 다 불러온 뒤 보냄',n:old.length,at:p.at};
   var L=nice(window.stdFixedRowsV2370(cu).filter(function(r){ return !r.old||had[r.k]; })), now={}; L.forEach(function(r){ now[r.k]=1; });
   var gone=old.filter(function(r){ return !now[r.k]; }), nw=L.filter(function(r){ return !had[r.k]; });
-  if(!L.length)return {a:'hold',t:'확정된 규격 없음 → 보내지 않음',n:old.length,at:p.at,none:1};
+  if(!L.length&&!old.length)return {a:'none',t:CUR.some(function(r){ return nk(r.cust)===nk(cu); })?'확정된 규격 없음':'출고자료에 없는 업체명',n:0,at:0};
+  if(!L.length)return {a:'hold',t:'확정이 모두 빠져 보류함 (고객 화면은 마지막 목록 그대로)',n:old.length,at:p.at,none:1};
   if(!force&&old.length>=6&&gone.length>old.length*.3)return {a:'hold',t:'확정 '+gone.length+'줄이 한번에 빠져 보류함',n:old.length,at:p.at,gone:gone.map(function(r){ return r.n+' '+r.s+' '+r.b; })};
   if(JSON.stringify(old)===JSON.stringify(L))return {a:'same',t:'반영됨',n:L.length,at:p.at};
   var by=''; try{ by=(state.gsync&&state.gsync.user)||''; }catch(_e){} var j=await call(c,{act:'pub',cust:cu,ver:ver,cnt:CUR.length,by:by,rows:L}); if(j.stale)return {a:'skip',t:'다른 PC 의 더 새 내용이 이미 반영됨',n:old.length,at:p.at};
   return {a:'sent',t:'반영됨',n:L.length,at:j.at,add:nw.length,del:gone.length}; }
-async function run(force){ if(busy)return; var c=cfg(); if(!c.url||!c.akey||!c.custs.length||!ready())return; busy=true; var s=sigOf(), wait=false; try{
-  for(var i=0;i<c.custs.length;i++){ var cu=c.custs[i], r=await pub(cu,s.ver,force===cu); ST[cu]=r; if(r.a==='wait')wait=true;
+async function run(force){ if(busy)return; var c=cfg(); if(!c.url||!c.akey||!ready())return; if(!regAt)await regGet(); var T=targets(c); if(busy||!T.length)return; busy=true; var s=sigOf(), wait=false; try{
+  for(var i=0;i<T.length;i++){ var cu=T[i], r=await pub(cu,s.ver,force===cu); ST[cu]=r; if(r.a==='wait')wait=true;
     try{ if(typeof toast==='function'){ if(r.a==='sent')toast('발주 프로그램 반영 : '+cu+' 확정 '+r.n+'줄'+(r.add?' · 추가 '+r.add:'')+(r.del?' · 빠짐 '+r.del:'')); else if(r.a==='hold')toast('발주 프로그램 보류 : '+cu+' · '+r.t+' («발주 프로그램 연동»에서 확인)'); } }catch(_t){} }
-  fails=0; nextAt=wait?Date.now()+60000:0; if(!wait)done=s.h; }catch(e){ fails++; nextAt=Date.now()+Math.min(600000,30000*Math.pow(2,fails)); c.custs.forEach(function(cu){ ST[cu]=Object.assign({},ST[cu],{a:'bad',t:'전송 실패 : '+(e&&e.name==='AbortError'?'서버 응답 없음':(e&&e.message)||e)+' (자동으로 다시 시도)'}); }); console.warn('v2370 pub',e); }
+  fails=0; nextAt=wait?Date.now()+60000:0; if(!wait)done=s.h; }catch(e){ fails++; nextAt=Date.now()+Math.min(600000,30000*Math.pow(2,fails)); T.forEach(function(cu){ ST[cu]=Object.assign({},ST[cu],{a:'bad',t:'전송 실패 : '+(e&&e.name==='AbortError'?'서버 응답 없음':(e&&e.message)||e)+' (자동으로 다시 시도)'}); }); console.warn('v2370 pub',e); }
   busy=false; paint(); }
-setInterval(function(){ try{ var c=cfg(); if(busy||!c.url||!c.akey||!c.custs.length||!ready()||Date.now()<nextAt)return; var s=sigOf().h; if(s===done){ pend=''; return; } if(s!==pend){ pend=s; pendAt=Date.now(); paint(); return; } if(Date.now()-pendAt<(window.__omWaitV2370||15000))return; run(); }catch(_e){ console.warn('v2370',_e); } },3000);
-function cls(){ var c=cfg(); if(!c.url||!c.custs.length)return ''; var A=c.custs.map(function(x){ return (ST[x]||{}).a; }); return A.some(function(a){ return a==='bad'||a==='hold'; })?'bad':(pend&&pend!==done)||A.some(function(a){ return !a||a==='wait'; })?'wait':'ok'; }
+setInterval(function(){ try{ var c=cfg(); if(busy||!c.url||!c.akey||!ready())return; if(Date.now()-regAt>(window.__omRegV2371||120000))regGet(); if(!targets(c).length||Date.now()<nextAt)return; var s=sigOf().h; if(s===done){ pend=''; return; } if(s!==pend){ pend=s; pendAt=Date.now(); paint(); return; } if(Date.now()-pendAt<(window.__omWaitV2370||15000))return; run(); }catch(_e){ console.warn('v2370',_e); } },3000);
+function cls(){ var c=cfg(), T=targets(c); if(!c.url||!T.length)return ''; var A=T.map(function(x){ return (ST[x]||{}).a; }); return A.some(function(a){ return a==='bad'||a==='hold'; })?'bad':(pend&&pend!==done)||A.some(function(a){ return !a||a==='wait'; })?'wait':'ok'; }
 window.omBtnV2370=function(){ return '<button type="button" class="omBV2370 '+cls()+'" data-om2370 title="규격화 확정이 바뀌면 고객 발주 프로그램 품목에 자동 반영">발주 프로그램 연동</button>'; };
 function paint(){ document.querySelectorAll('.omBV2370').forEach(function(b){ var k='omBV2370 '+cls(); if(b.className!==k)b.className=k; }); var d=document.getElementById('omPopV2370'); if(d&&d.open)list(d); }
 var E=function(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }, srt={k:'cu',d:1};
 function list(d){ var c=cfg(), T=function(t){ if(!t)return ''; var x=new Date(+t); return (x.getMonth()+1)+'/'+x.getDate()+' '+String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0'); };
-  var R=c.custs.map(function(cu){ var s=ST[cu]||{}; return {cu:cu,n:s.n||0,at:+s.at||0,t:s.t||(pend?'바뀐 내용 보내는 중':'확인 중'),s:s}; }).sort(function(a,b){ var x=a[srt.k], y=b[srt.k]; return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'ko'))*srt.d; });
-  d.querySelector('.l').innerHTML=R.length?'<table><thead><tr>'+[['cu','업체'],['n','확정 줄'],['at','마지막 반영'],['t','상태']].map(function(h){ return '<th data-s="'+h[0]+'">'+h[1]+(srt.k===h[0]?(srt.d>0?' ▲':' ▼'):'')+'</th>'; }).join('')+'<th></th></tr></thead><tbody>'+R.map(function(r){ return '<tr><td>'+E(r.cu)+'</td><td>'+(r.n||'')+'</td><td>'+T(r.at)+'</td><td>'+E(r.t)+(r.s.gone?'<br><span style="color:#64748b">'+r.s.gone.slice(0,8).map(E).join('<br>')+(r.s.gone.length>8?'<br>외 '+(r.s.gone.length-8)+'줄':'')+'</span><br><button data-f="'+E(r.cu)+'">확인함 · 그대로 보내기</button>':'')+'</td><td><button data-x="'+E(r.cu)+'">해제</button></td></tr>'; }).join('')+'</tbody></table>':'<p style="color:#64748b">연동한 업체 없음</p>'; }
+  var R=targets(c).concat(c.off).map(function(cu){ var s=c.off.indexOf(cu)>=0?{t:'자동 반영 멈춤',off:1}:ST[cu]||{}; return {cu:cu,n:s.n||0,at:+s.at||0,t:s.t||(pend?'바뀐 내용 보내는 중':'확인 중'),s:s}; }).sort(function(a,b){ var x=a[srt.k], y=b[srt.k]; return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'ko'))*srt.d; });
+  d.querySelector('.l').innerHTML=R.length?'<table><thead><tr>'+[['cu','업체'],['n','확정 줄'],['at','마지막 반영'],['t','상태']].map(function(h){ return '<th data-s="'+h[0]+'">'+h[1]+(srt.k===h[0]?(srt.d>0?' ▲':' ▼'):'')+'</th>'; }).join('')+'<th></th></tr></thead><tbody>'+R.map(function(r){ return '<tr><td>'+E(r.cu)+'</td><td>'+(r.n||'')+'</td><td>'+T(r.at)+'</td><td>'+E(r.t)+(r.s.gone?'<br><span style="color:#64748b">'+r.s.gone.slice(0,8).map(E).join('<br>')+(r.s.gone.length>8?'<br>외 '+(r.s.gone.length-8)+'줄':'')+'</span><br><button data-f="'+E(r.cu)+'">확인함 · 그대로 보내기</button>':'')+'</td><td>'+(r.s.off?'<button data-on="'+E(r.cu)+'">다시 반영</button>':'<button data-x="'+E(r.cu)+'">멈춤</button>')+'</td></tr>'; }).join('')+'</tbody></table>':'<p style="color:#64748b">발주 프로그램에 등록된 업체 없음. 발주 프로그램 페이지에서 업체를 추가하면 저절로 나옴</p>'; }
 function open(){ var d=document.getElementById('omPopV2370'); if(!d){ d=document.createElement('dialog'); d.id='omPopV2370'; document.body.appendChild(d);
     d.addEventListener('click',function(e){ e.stopPropagation(); var t=e.target, c=cfg(), h=t.closest&&t.closest('th[data-s]'); if(h){ srt.d=srt.k===h.dataset.s?-srt.d:1; srt.k=h.dataset.s; list(d); return; } if(t.tagName!=='BUTTON')return;
       if(t.dataset.a==='x')d.close(); else if(t.dataset.f){ if(confirm(t.dataset.f+' 고객 화면에서도 위 품목이 빠짐. 보낼까?'))run(t.dataset.f); }
-      else if(t.dataset.x){ if(confirm(t.dataset.x+' 자동 반영을 멈출까? (고객 화면은 마지막 목록 그대로 남음)')){ setCfg({url:c.url,akey:c.akey,custs:c.custs.filter(function(y){ return y!==t.dataset.x; })}); list(d); paint(); } }
+      else if(t.dataset.x){ if(confirm(t.dataset.x+' 자동 반영을 멈출까? (고객 화면은 마지막 목록 그대로 남음)')){ setCfg(Object.assign({},c,{custs:c.custs.filter(function(y){ return y!==t.dataset.x; }),off:c.off.concat(t.dataset.x)})); list(d); paint(); } }
+      else if(t.dataset.on){ setCfg(Object.assign({},c,{off:c.off.filter(function(y){ return y!==t.dataset.on; }),custs:c.custs.concat(REG.some(function(y){ return nk(y)===nk(t.dataset.on); })?[]:[t.dataset.on])})); done=''; nextAt=0; list(d); paint(); run(); }
       else if(t.dataset.a==='ok')save(d,t); });
     ['keydown','pointerdown','mousedown'].forEach(function(n){ d.addEventListener(n,function(e){ if(e.key!=='Escape')e.stopPropagation(); }); }); }
-  var c=cfg(), q=document.querySelector('#irEdV1596 [data-a=csq]'), cu=(q&&q.value||'').trim();
-  d.innerHTML='<div class="h"><b>발주 프로그램 연동</b><button data-a="x">닫기</button></div><div class="c"><div class="l"></div><label>발주 서버 주소 (…/exec)<input data-i="url" autocomplete="off" value="'+E(c.url)+'"></label><label>관리키<input data-i="akey" autocomplete="off" value="'+E(c.akey)+'"></label><label>추가할 업체 (규격화 수정 오른쪽에서 고른 업체)<input data-i="cu" autocomplete="off" value="'+E(c.custs.indexOf(cu)<0?cu:'')+'"></label><button class="p" data-a="ok">저장하고 바로 반영</button><div class="m"></div></div>'; list(d); if(!d.open)d.showModal(); }
+  var c=cfg(); regGet();
+  d.innerHTML='<div class="h"><b>발주 프로그램 연동</b><button data-a="x">닫기</button></div><div class="c"><p style="margin:0 0 8px;color:#64748b">확정을 누르면 약 15초 뒤 고객 발주 프로그램 품목에 저절로 들어감. 업체는 발주 프로그램에 등록된 곳이 자동으로 나옴</p><div class="l"></div><label>발주 서버 주소 (…/exec)<input data-i="url" autocomplete="off" value="'+E(c.url)+'"></label><label>관리키<input data-i="akey" type="password" autocomplete="off" value="'+E(c.akey)+'"></label><label>목록에 없는 업체 추가 (보통 필요 없음)<input data-i="cu" autocomplete="off" value=""></label><button class="p" data-a="ok">저장하고 바로 반영</button><div class="m"></div></div>'; list(d); if(!d.open)d.showModal(); }
 async function save(d,b){ var v=function(k){ return d.querySelector('[data-i='+k+']').value.trim(); }, m=d.querySelector('.m'), u=v('url'), a=v('akey'), cu=v('cu'), c=cfg(); m.textContent='';
   if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)){ m.textContent='서버 주소는 https://script.google.com/ 으로 시작하고 /exec 로 끝나야 함'; return; } if(!a){ m.textContent='관리키 입력 필요'; return; }
   if(cu&&!CUR.some(function(r){ return String(r.cust||'').trim()===cu; })){ m.textContent='출고자료에 없는 업체명 : '+cu; return; }
-  b.disabled=true; b.textContent='확인 중'; try{ await call({url:u,akey:a},{act:'pubGet',cust:cu||c.custs[0]||'-'}); setCfg({url:u,akey:a,custs:c.custs.concat(cu&&c.custs.indexOf(cu)<0?[cu]:[])}); d.querySelector('[data-i=cu]').value=''; done=''; nextAt=0; if(!ready())m.textContent='저장함. 서버 자료를 다 받은 뒤 자동으로 보냄'; await run(); }catch(e){ m.textContent='연결 안 됨 : '+((e&&e.message)||e); } b.disabled=false; b.textContent='저장하고 바로 반영'; list(d); paint(); }
+  b.disabled=true; b.textContent='확인 중'; try{ await call({url:u,akey:a},{act:'pubGet',cust:cu||targets(c)[0]||'-'}); setCfg(Object.assign({},c,{url:u,akey:a,custs:c.custs.concat(cu&&c.custs.indexOf(cu)<0?[cu]:[]),off:c.off.filter(function(y){ return y!==cu; })})); await regGet(); d.querySelector('[data-i=cu]').value=''; done=''; nextAt=0; if(!ready())m.textContent='저장함. 서버 자료를 다 받은 뒤 자동으로 보냄'; await run(); }catch(e){ m.textContent='연결 안 됨 : '+((e&&e.message)||e); } b.disabled=false; b.textContent='저장하고 바로 반영'; list(d); paint(); }
 document.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('[data-om2370]'); if(!b)return; e.preventDefault(); e.stopPropagation(); open(); },true);
-window.__omV2370={run:run,st:ST,cfg:cfg,setCfg:setCfg,sig:sigOf,ready:ready};
+window.__omV2370={targets:targets,reg:regGet,run:run,st:ST,cfg:cfg,setCfg:setCfg,sig:sigOf,ready:ready};
 })();
 </script>
 
@@ -67679,7 +67689,7 @@ window.stdFixedRowsV2370=function(cust){ var M=state.nsStdEdit||{}, cf=aliasOf(S
     var rw=(g.rows||[]).filter(function(r){ var c=String(r.cust||'').trim(); return (c===cf||aliasOf(c)===cf)&&!(+r.qty<0); }); if(!rw.length)return; seen[k]=1;
     var x={name:nm,std:g.std,pc:g.pcode||g.code||'',rw:rw}, og=origV2029(x), P=spBgPartsV2028(g.std), man=og.os&&String(g.std).indexOf('[')>0&&P.a&&String(P.a).replace(/\s+/g,'')!==String(og.os).replace(/\s+/g,'');
     var o={k:k,c:(window.stdCodeV2180?stdCodeV2180(x):'')||x.pc,n:nm,s:man?P.a:(og.os||P.a||''),b:((P.len&&g.scope!=='gn'?'['+P.len+']':'')+(P.b?' '+P.b:'')).trim()};
-    var Ls=new Map(), nL=0, nU=0, nD=0, nS=0, last=0; rw.forEach(function(r){ var t=String(r.bigo||''), m=/\[\s*(\d{3,4})(?:\.\d+)?\s*\]/.exec(t); if(m){ nL++; Ls.set(+m[1],(Ls.get(+m[1])||0)+1); } if(/상\s*\d{3,4}(?!\d*\s*끝)/.test(t))nU++; var d=/(^|[^가-힣])[좌우](상|하)?\s*\d*(?=$|[\s\/,()\d])/.exec(t); if(d){ nD++; if(d[2])nS++; } var y=+new Date(r.d); if(y>last)last=y; });
+    var Ls=new Map(), nL=0, nU=0, nD=0, nS=0, last=0; rw.forEach(function(r){ var t=String(r.bigo||''), m=/\[\s*(\d{3,4})(?:\.\d+)?\s*\]/.exec(t); if(m){ nL++; Ls.set(+m[1],(Ls.get(+m[1])||0)+1); } if(/[상하]\s*\d{3,4}(?!\d*\s*끝)|(^|[\/,\]\s])센터/.test(t.replace(/\(?(오토)?오타[^)]*\)?/g,'')))nU++;   /* v2371 : 하 기준·센터 업체도 키위치 칸 */ var d=/(^|[^가-힣])[좌우](상|하)?\s*\d*(?=$|[\s\/,()\d])/.exec(t); if(d){ nD++; if(d[2])nS++; } var y=+new Date(r.d); if(y>last)last=y; });
     var n=rw.length; if(nL*2>=n)o.L=1; if(g.scope==='if'&&nU*4>=n)o.up=1; if(nD*5>=n){ o.dir=1; if(nS*2>nD)o.ds=1; } if(last&&now-last>400*864e5)o.old=1;
     var pop=Array.from(Ls.entries()).filter(function(e){ return e[1]>1; }).sort(function(a,b){ return b[1]-a[1]||a[0]-b[0]; }).slice(0,8).map(function(e){ return e[0]; }).sort(function(a,b){ return a-b; }); if(pop.length)o.pop=pop;
     var pk=!o.L&&window.pkGetV1901?pkGetV1901(o.c):null; if(pk){ if(+pk.q>0)o.pk=+pk.q; if(pk.u)o.u=pk.u; } out.push(o); });
