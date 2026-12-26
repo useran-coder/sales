@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2406';
+<script>window.APP_BUILD='v2407';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -4341,7 +4341,8 @@ function renderDrill1(){
   const productQtyTrend='';
   /* v760 : 선택한 항목(거래처·품목군 등)의 월별 추이를 표 위에 표시합니다 */
   const _ttKey='drill1:'+String((state._parent&&state._parent.act)||'')+':'+String(parentRow.key||parentRow.label||'');
-  const _ttTop=trendTopV760(String(parentRow.label||''),src,_ttKey,{year:monOn?yr:0,hint:'',toolbarSuffix:(cfg0.by!=='cust'&&new Set((src||[]).map(r=>r.cust)).size>1?`<button type="button" class="btn${byCustV1154?'':' ghost'}" id="drillByCustV1154" title="${byCustV1154?'다시 '+esc(cfg0.byLabel)+'별로 봅니다':'이 항목을 산 거래처별 매출로 봅니다'}" style="font-size:12px;padding:4px 14px;font-weight:800;${byCustV1154?'background:#1e3a5f;color:#fff;border-color:#1e3a5f':'background:#fff;color:#1e3a5f;border-color:#cbd5e1'}">🏢 업체별${byCustV1154?' ✓':''}</button>`:'')});
+  const _ttRowsV2407=(cfg.monRowsFor?(cfg.monRowsFor(parentRow)||[]):[]).length?cfg.monRowsFor(parentRow):src; /* v2407 : 추이 그래프는 그 항목 전체 기간 → 2025년 버튼·전년 회색 선 */
+  const _ttTop=trendTopV760(String(parentRow.label||''),_ttRowsV2407,_ttKey,{year:monOn?yr:(src.reduce((a,r)=>Math.max(a,r.d?r.d.getFullYear():0),0)||0),hint:'',toolbarSuffix:(cfg0.by!=='cust'&&new Set((src||[]).map(r=>r.cust)).size>1?`<button type="button" class="btn${byCustV1154?'':' ghost'}" id="drillByCustV1154" title="${byCustV1154?'다시 '+esc(cfg0.byLabel)+'별로 봅니다':'이 항목을 산 거래처별 매출로 봅니다'}" style="font-size:12px;padding:4px 14px;font-weight:800;${byCustV1154?'background:#1e3a5f;color:#fff;border-color:#1e3a5f':'background:#fff;color:#1e3a5f;border-color:#cbd5e1'}">🏢 업체별${byCustV1154?' ✓':''}</button>`:'')});
   /* v835 : 거래처 매출순위뿐 아니라 «거래처 담당자 현황»에서 들어왔을 때도 거래내역 버튼을 보여 줍니다 */
   const _fromCmgrV835=!!(state._parent&&state._parent.act==='cmgr');
   const customerTradeBtn=(state._parent&&(state._parent.act==='rank-cust'||state._parent.act==='credit'||_fromCmgrV835))?`<button class="btn" id="rankCustTradeHistV855" type="button" style="font-size:13px;padding:5px 12px;background:#1d4ed8;color:#fff;border-color:#1d4ed8">📒 거래내역</button>`:'';
@@ -10736,7 +10737,12 @@ function custMonthChartV665(cust,yr,rows,yrsOpt,opt){
     _pbV1282=new Array(13).fill(0);
     opt.prodRowsV1282.forEach(function(r){ if(!r.d||r.d.getFullYear()!==+yr)return; _pbV1282[r.d.getMonth()+1]+=(MT==='qty')?(+r.qty||0):amtOf(r); });
   }
-  var top=Math.max(mx,avg,Math.max.apply(null,vals.concat(tvals||[]).concat(_pbV1282?_pbV1282.slice(1):[]).concat([0])))||1;
+  /* v2407 [stated] 고른 연도의 전년 월별 값 → 뒤쪽 회색 선 */
+  var _pvV2407=null;
+  if(MT!=='price'&&opt.prevYearV2407!==false){ var _pq=new Array(13).fill(0), _pAny=false;
+    (rows||[]).forEach(function(r){ if(!r.d||r.d.getFullYear()!==(+yr-1))return; var _v=(MT==='qty')?(+r.qty||0):amtOf(r); _pq[r.d.getMonth()+1]+=_v; if(_v)_pAny=true; });
+    if(_pAny)_pvV2407=_pq.slice(1); }
+  var top=Math.max(mx,avg,Math.max.apply(null,vals.concat(tvals||[]).concat(_pbV1282?_pbV1282.slice(1):[]).concat(_pvV2407||[]).concat([0])))||1;
   var W=1180,H=334,L=78,Rr=96,T=40,B=60,iw=W-L-Rr,ih=H-T-B;
   var BOT=0; if(MT==='price'){ var _nz=vals.filter(function(v){return v>0;}); if(_nz.length){ BOT=Math.max(0,Math.floor(Math.min.apply(null,_nz)*0.85/10)*10); } } var y=function(v){ return T+ih-((v-BOT)/((top-BOT)||1))*ih; };
   var x=function(i){ return L+(iw/11)*i; };
@@ -10776,6 +10782,11 @@ function custMonthChartV665(cust,yr,rows,yrsOpt,opt){
         +'<text x="'+x(i)+'" y="'+(ty-2)+'" text-anchor="middle" font-size="9.5" font-weight="400" fill="#b45309" stroke="#fff" stroke-width="2.4" paint-order="stroke">'+FV(tv)+'</text>';
     });
   }
+  if(_pvV2407){ var _pyY=+yr-1, _pp=_pvV2407.map(function(v,i){ return x(i)+','+y(v); }).join(' '), _pTot=_pvV2407.reduce(function(a,v){return a+v;},0);
+    g+='<g class="cmPrevV2407"><polyline points="'+_pp+'" fill="none" stroke="#b6bdc8" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="0"/>';
+    _pvV2407.forEach(function(v,i){ g+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="3.2" fill="#c3c9d2"><title>'+_pyY+'년 '+(i+1)+'월 '+FV(v)+(vals[i]?' · '+yr+'년 대비 '+(v>0?((vals[i]-v)/v*100>=0?'+':'')+((vals[i]-v)/v*100).toFixed(0)+'%':''):'')+'</title></circle>'; });
+    g+='<line x1="'+L+'" y1="'+(T-31)+'" x2="'+(L+22)+'" y2="'+(T-31)+'" stroke="#b6bdc8" stroke-width="2.4"/><text x="'+(L+28)+'" y="'+(T-27)+'" font-size="11" font-weight="700" fill="#8b94a3">'+_pyY+'년 (전년) 합계 '+FV(_pTot)+'</text>'
+      +'<line x1="'+(L+250)+'" y1="'+(T-31)+'" x2="'+(L+272)+'" y2="'+(T-31)+'" stroke="#2563eb" stroke-width="2.4"/><text x="'+(L+278)+'" y="'+(T-27)+'" font-size="11" font-weight="700" fill="#1d4ed8">'+yr+'년</text></g>'; }
   var pts=vals.map(function(v,i){ return (MT==='price'&&!(v>0))?'':(x(i)+','+y(v)); }).filter(Boolean).join(' ');
   g+='<polyline points="'+pts+'" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round"/>';
   vals.forEach(function(v,i){
