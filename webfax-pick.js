@@ -1,3 +1,4 @@
+/* wfp-v20 (12-26): 최근 7일 자동 발견·전체 페이지 조회·수동 최근 목록 갱신 */
 /* wfp-v19 (12-21 사용자 «오늘 일자 다운이 안 됨»: 의심 = 받기 오류 조용히 버림·받는 번호 다른 줄 못 읽음·서버 다시 받기가 목록 덮음 → 이 PC 목록 따로 보관·서버 받기 뒤 되돌림, 0건 이유(탬퍼몽키 없음·로그인 풀림·받은 팩스 0건·형식 못 읽음)·«↻ 다시 받기», 받는 번호(070-4850-9196) 아닌 줄도 날짜·시각으로 읽음) */
 /* wfp-v18 (12-21 사용자 «U+웹팩스에서 모든 것을 우선으로 불러오고 다운»: 팩스 파일은 U+웹팩스에서 먼저 받음 · 웹팩스에서 못 받은 것(로그인 풀림 포함)만 아웃룩 HUB PDF, 아웃룩도 안 되면 웹팩스 로그인 창 · 버튼 «U+웹팩스에서 받기») */
 /* wfp-v17 (12-17: 날짜별 불러오기 열면 오늘 웹팩스 목록 늘 받아옴 · 오늘 줄은 0건이어도 «팩스 목록» 보임) */
@@ -109,11 +110,15 @@
   var MUTE = false;
   function inject() {
     var dd = document.getElementById('omDd'); if (!dd || !dd.classList.contains('on')) return;
-    var TD = wfpToday(); if (!TM) { TM = (document.documentElement && document.documentElement.dataset.wfpTm) || ''; if (!TM && Date.now() - (window.__wfpPingAt || 0) > 5000) { window.__wfpPingAt = Date.now(); tm({ wfpTmReq: 'ping' }, 3000).then(function () { inject(); }).catch(function () {}); } } if (TM) tmList(TD); /* wfp-v19b: 열 때 탬퍼몽키 다시 찾음 */ /* wfp-v17: 날짜별 불러오기 열면 오늘 웹팩스 목록 늘 새로 (서버 기록 없어도) */
+    var TD = wfpToday(); if (!TM) { TM = (document.documentElement && document.documentElement.dataset.wfpTm) || ''; if (!TM && Date.now() - (window.__wfpPingAt || 0) > 5000) { window.__wfpPingAt = Date.now(); tm({ wfpTmReq: 'ping' }, 3000).then(function () { inject(); }).catch(function () {}); } } if (TM) tmRecent(); /* wfp-v19b: 열 때 탬퍼몽키 다시 찾음 */ /* wfp-v17: 날짜별 불러오기 열면 오늘 웹팩스 목록 늘 새로 (서버 기록 없어도) */
     MUTE = true;
     try {
       css();
       if (TM) dd.querySelectorAll('a[data-olget]').forEach(function (a) { if (a.dataset.tmL) return; a.dataset.tmL = 1; var O3 = false; /* wfp-v18: U+웹팩스 먼저 */ a.textContent = O3 ? '아웃룩에서 받기 ⚡' : 'U+웹팩스에서 받기 ⚡'; a.title = O3 ? '안 올린 팩스를 이 브라우저가 아웃룩 Fax 메일함(fax@dbang.co.kr) PDF로 바로 받아 주문서 함에 올림 (탬퍼몽키)' : '안 올린 팩스를 이 브라우저가 U+웹팩스에서 바로 받아 주문서 함에 올림 (탬퍼몽키)'; var s = a.nextElementSibling; if (s && s.tagName === 'SPAN') s.textContent = O3 ? '· 안 올린 팩스를 아웃룩 Fax 메일함에서 바로 받아 이 PC 주문서 함에 올림' : '· 안 올린 팩스를 U+웹팩스에서 바로 받아 이 PC 주문서 함에 올림'; }); /* wfp-v9 */
+      var recentBar = dd.querySelector('.wfpRecent');
+      if (!recentBar) { recentBar = document.createElement('div'); recentBar.className = 'wfpRecent'; recentBar.style.cssText = 'padding:7px 12px;background:#eff6ff;color:#1e3a5f;font-size:11.5px'; var header = dd.querySelector('.h'); if (header) header.after(recentBar); else dd.prepend(recentBar); }
+      var recentText = '<a href="#" data-wfrecent="1" style="color:#1d4ed8;font-weight:700">↻ 최근 7일 웹팩스 목록 다시 받기</a>' + (REC_MSG ? '<div>' + esc(REC_MSG) + '</div>' : '');
+      if (recentBar.innerHTML !== recentText) recentBar.innerHTML = recentText;
       dd.querySelectorAll('.wfpB,.wfpL').forEach(function (e) { e.remove(); });
       dd.querySelectorAll('label.r input[data-ds]').forEach(function (c) {
         var day = c.dataset.ds; if (!/^\d{4}-\d\d-\d\d$/.test(day)) return;
@@ -153,7 +158,7 @@
     if (day) { MSG[day] = '🔑 U+웹팩스 로그인 창을 열었음 → 로그인하면 ' + (tm2() ? '저절로 이어서 받음' : '여기서 «불러오기» 다시'); inject(); }
   }
   function onLogin() {
-    LREF = {}; Object.keys(OPEN).forEach(function (dy) { if (OPEN[dy]) tmList(dy); });
+    REC_AT = 0; LREF = {}; Object.keys(OPEN).forEach(function (dy) { if (OPEN[dy]) tmList(dy); });
     if (PEND) { var p = PEND; PEND = null; MSG[p.day] = '✓ 웹팩스 로그인 됨 · 이어서 받는 중…'; inject(); try { if (!LD) ldOpen(p.day); } catch (e) {} direct(p.day, p.items); }
     else inject();
   }
@@ -180,6 +185,54 @@
   }
   var LREF = {}, LW = {}, LWE = {}; /* wfp-v19: 이 PC 가 탬퍼몽키로 받은 그날 목록(서버 다시 받기에 지워지지 않게) · 목록 받기 오류 */
   function lwBack() { if (!S) return; Object.keys(LW).forEach(function (u) { var o = S[u], c = o && o.m && o.m.chk || 0; if (!o || !(o.m.list || []).length || c < LW[u].m.chk) S[u] = LW[u]; }); }
+
+  /* wfp-v20: today-only refresh hid missing weekdays; discover the last 7 days together. */
+  var REC_AT = 0, REC_BUSY = false, REC_MSG = '';
+  async function tmRecent(force) {
+    if (!TM || REC_BUSY || (!force && Date.now() - REC_AT < 60000)) return;
+    REC_BUSY = true; REC_AT = Date.now(); REC_MSG = '최근 7일 웹팩스 목록 확인 중…';
+    inject();
+    try {
+      var days = {}, keyDays = {}, dt = new Date(), end = wfpToday(), start;
+      for (var j = 0; j < 7; j++) {
+        var dy = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2);
+        days[dy] = []; keyDays[dy.slice(5).replace('-', '')] = dy; start = dy; dt.setDate(dt.getDate() - 1);
+      }
+      var seen = {}, total = 0, complete = false;
+      for (var cp = 1; cp <= 100; cp++) {
+        var r = await tm({ wfpTmReq: 'list', sd: start.replace(/-/g, ''), ed: end.replace(/-/g, ''), cp: cp, rpp: 100 });
+        var html = String(r.html || ''), count = (html.match(/downloadImageBtn-\d+/g) || []).length, list = parseList(html), added = 0;
+        if (count !== list.length) throw new Error('웹팩스 목록 형식 확인 필요 (' + count + '건 중 ' + list.length + '건 판독)');
+        list.forEach(function (f) {
+          var dy = keyDays[String(f.key || '').slice(0, 4)];
+          if (!dy) throw new Error('조회 기간 밖의 팩스 응답');
+          if (!seen[f.id]) { seen[f.id] = 1; days[dy].push(f); added++; total++; }
+        });
+        var maxPage = cp, pageRx = /Search\.goPage\(['"](\d+)['"]\)/g, pm;
+        while ((pm = pageRx.exec(html))) maxPage = Math.max(maxPage, +pm[1]);
+        if (count < 100 && maxPage <= cp) { complete = true; break; }
+        if (!added) throw new Error('웹팩스 다음 페이지가 반복됨');
+      }
+      if (!complete) throw new Error('웹팩스 목록 페이지 한도 초과');
+      if (typeof window.omPutWebfax !== 'function') throw new Error('목록 저장 기능 없음');
+      var saved = await window.omPutWebfax(days);
+      if (!saved || saved.ok !== true) throw new Error('웹팩스 목록 서버 저장 실패');
+      Object.keys(days).forEach(function (dy) {
+        var list = days[dy].sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
+        var u = '~w_' + dy.replace(/-/g, ''), now = Date.now();
+        LW[u] = { m: { wf: 1, day: dy, list: list, pg: list.reduce(function (a, f) { return a + f.pg; }, 0), chk: now }, rows: [], at: now };
+        if (!S) S = {}; S[u] = LW[u]; LREF[dy] = now;
+        LWE[dy] = list.length ? '' : '웹팩스 받은 팩스 0건 (' + dy.slice(5).replace('-', '/') + ' 확인)';
+      });
+      REC_MSG = '최근 7일 웹팩스 ' + total + '건 확인 · ' + new Date().toTimeString().slice(0, 5);
+      await load(true);
+    } catch (e) {
+      REC_MSG = '최근 7일 목록 확인 실패: ' + (e.message || e);
+      if (e.login) { WFL = false; REC_MSG = '웹팩스 로그인 필요 · 로그인 후 다시 받기'; }
+      console.warn('웹팩스 최근 목록', e);
+    } finally { REC_BUSY = false; inject(); }
+  }
+
   async function tmList(day) { /* 날짜 펼칠 때 그날 웹팩스 목록 바로 새로 (1분에 한 번) */
     if (!TM || Date.now() - (LREF[day] || 0) < 60000) return; LREF[day] = Date.now();
     try {
@@ -323,6 +376,7 @@
     var b = ev.target.closest && ev.target.closest('#omDd .wfpB');
     if (b) { ev.preventDefault(); ev.stopPropagation(); var d = b.dataset.wb; OPEN[d] = !OPEN[d]; inject(); if (OPEN[d]) { refresh(false); tmList(d); } return; }
     var wr = ev.target.closest && ev.target.closest('#omDd [data-wfr]');
+    var recent = ev.target.closest('[data-wfrecent]'); if (recent) { ev.preventDefault(); ev.stopPropagation(); tmRecent(true); return; }
     if (wr) { ev.preventDefault(); ev.stopPropagation(); var dr = wr.dataset.wfr; LREF[dr] = 0; LWE[dr] = ''; tmList(dr); inject(); return; }
     var og = ev.target.closest && ev.target.closest('#omDd [data-olget]');
     if (og) { ev.preventDefault(); ev.stopPropagation(); if (/^\d{4}-\d\d-\d\d$/.test(og.dataset.olget)) olGet(og.dataset.olget, og); return; }
@@ -474,6 +528,6 @@
   }, 60000);
   window.wfpProg = prog; window.wfpTrack = track;
   window.wfpTm = function () { return TM; };
-  window.WFP_VER = 'wfp-v19';
+  window.WFP_VER = 'wfp-v20';
   window.wfpLogin = function () { openLogin(); };
 })();
