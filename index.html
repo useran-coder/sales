@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2396';
+<script>window.APP_BUILD='v2397';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -71452,8 +71452,19 @@ function vDash(m){
   /* 일정 + 최근 활동 */
   var nx=L.filter(function(o){ return o.nx&&!o.nx.done; }).sort(function(a,b){ return a.nx.d<b.nx.d?-1:1; }).slice(0,10);
   var ra=[]; L.forEach(function(o){ o.acts.forEach(function(a){ ra.push(a); }); }); ra.sort(function(a,b){ return (b.d+b.at)>(a.d+a.at)?1:-1; }); ra=ra.slice(0,10);
-  h+='<div class="grid g2"><div class="card"><div class="hd"><h3>🗓 다가오는 일정</h3><span>다음 할 일 · 기한순</span></div><div class="bd ls">'
-   +(nx.map(function(o){ var dd=dDays(o.nx.d); return '<div class="it" data-c="'+esc(o.cust)+'"><span class="bg '+(dd<0?'s-이탈':dd===0?'s-감소':'')+'">'+(dd<0?(-dd+'일 지남'):dd===0?'오늘':('D-'+dd))+'</span><span class="n">'+esc(o.cust)+'</span><span class="m" style="max-width:45%;overflow:hidden;text-overflow:ellipsis">'+esc(o.nx.x)+'</span></div>'; }).join('')||'<div class="empty">등록된 일정 없음 · 거래처 상세에서 «다음 할 일» 등록</div>')+'</div></div>'
+  /* v2397 [stated «다가오는 일정에 입금예정·어음만기도»] 다음 할 일 + 미수관리 수금계획(collectionPlans dueDate·expectedAmount) + 어음 만기(receipts method 어음·dueDate) · 오늘부터 60일, 지난 7일 */
+  var evs=[], nd=function(x){ x=String(x||'').trim().replace(/[.\/]/g,'-'); var mm=x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); return mm?mm[1]+'-'+('0'+mm[2]).slice(-2)+'-'+('0'+mm[3]).slice(-2):''; };
+  var byNm={}; L.forEach(function(o){ byNm[String(o.cust).replace(/\s|\(주\)|㈜|주식회사/g,'')]=o.cust; }); var cnm=function(c){ return byNm[String(c||'').replace(/\s|\(주\)|㈜|주식회사/g,'')]||c; };
+  nx.forEach(function(o){ evs.push({d:o.nx.d,k:'todo',c:o.cust,x:o.nx.x}); });
+  try{ var AR=(typeof state!=='undefined'&&state.ar)||{}, CP=AR.collectionPlans||{};
+    Object.keys(CP).forEach(function(c){ var p=CP[c]||{}, d=nd(p.dueDate); if(!d||/완료|취소/.test(p.status||''))return; evs.push({d:d,k:'plan',c:cnm(c),x:(p.method?p.method+' · ':'')+(p.memo||p.action||p.purpose||''),amt:+p.expectedAmount||0}); });
+    (AR.receipts||[]).forEach(function(r){ if(!/어음/.test(r.method||''))return; var d=nd(r.dueDate); if(!d)return; var bs=AR.billStatus||{}; var st=bs[r.no]||bs[(r.no||'')+'|'+(r.cust||'')]||''; if(/추심완료|완료/.test(typeof st==='string'?st:(st&&st.status)||''))return; evs.push({d:d,k:'bill',c:cnm(r.cust),x:(r.bank||'')+(r.no?' '+r.no:''),amt:+r.amount||0}); });
+  }catch(_e){}
+  evs=evs.filter(function(e){ var dd=dDays(e.d); return e.k==='todo'||(dd>=-7&&dd<=60); }).sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:0; });
+  var EVK={todo:['할 일','#475569','#f1f5f9'],plan:['입금예정','#047857','#ecfdf5'],bill:['어음만기','#b45309','#fffbeb']};
+  var evN={todo:0,plan:0,bill:0}; evs.forEach(function(e){ evN[e.k]++; });
+  h+='<div class="grid g2"><div class="card"><div class="hd"><div class="hdT"><h3>🗓 다가오는 일정</h3><span class="hdS">다음 할 일 '+evN.todo+' · 입금예정 '+evN.plan+' · 어음만기 '+evN.bill+' · 날짜순 (지난 7일 ~ 60일)</span></div><span class="sp" style="flex:1"></span>'+more(evs,'evs')+'</div><div class="'+lsc('evs')+'">'
+   +(cut(evs,'evs').map(function(e){ var dd=dDays(e.d), K=EVK[e.k]; return '<div class="it" data-c="'+esc(e.c)+'"><span class="bg '+(dd<0?'s-이탈':dd===0?'s-감소':'')+'" style="min-width:58px;text-align:center">'+(dd<0?(-dd+'일 지남'):dd===0?'오늘':('D-'+dd))+'</span><span class="bg" style="color:'+K[1]+';background:'+K[2]+';margin-right:6px">'+K[0]+'</span><span class="n">'+esc(e.c)+'</span><span class="m" style="max-width:35%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.d.slice(5))+(e.x?' · '+esc(e.x):'')+'</span>'+(e.amt?'<span class="v num">'+kr(e.amt)+'</span>':'')+'</div>'; }).join('')||'<div class="empty">일정 없음 · 거래처 상세 «다음 할 일» 등록 · 미수관리 수금계획·어음 자료가 있으면 같이 보임</div>')+'</div></div>'
    +'<div class="card"><div class="hd"><h3>📝 최근 영업활동</h3><span>모든 담당자</span></div><div class="bd ls">'
    +(ra.map(function(a){ return '<div class="it" data-c="'+esc(a.cust)+'"><span class="bg">'+esc(a.t)+'</span><span class="n">'+esc(a.cust)+'</span><span class="m" style="max-width:40%;overflow:hidden;text-overflow:ellipsis">'+esc(a.x)+'</span><span class="m">'+esc(a.d.slice(5))+' · '+esc(a.by||'')+'</span></div>'; }).join('')||'<div class="empty">기록 없음 · 거래처 상세 «영업활동»에서 기록</div>')+'</div></div></div>';
   return h;
