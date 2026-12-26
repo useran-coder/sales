@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2403';
+<script>window.APP_BUILD='v2404';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -4317,6 +4317,22 @@ function renderDrill1(){
       for(let m=1;m<=12;m++){const ym=`${yr}-${String(m).padStart(2,'0')}`;const a=arr.reduce((s,o)=>s+(o.byMon[ym]||0),0);const q=arr.reduce((s,o)=>s+(o.byMonQty[ym]||0),0);monthlyTotalCells['mcol:'+ym]=monthlyAmountQtyCell(a,q,true,false);}
     }
   }else{if(cfg.monthlyAvgQty){const monthCount=Math.max(1,new Set(src.map(r=>r.ym).filter(Boolean)).size);arr.forEach(o=>o.monthAvgQty=(o.qty||0)/monthCount);}cols=drillCols(cfg.byLabel,arr,cfg.by,cfg);}
+  /* v2404 [stated] 거래처 ▸ 품목군별 매출 — 품목군 오른쪽에 1~12월 추이·최근3개월 증감·최근1개월 증감 */
+  let _drTrV2404=false;
+  if(!monOn&&cfg.by==='name'&&typeof rankTrendPartV2010==='function'){ try{
+    const _all=(cfg.monRowsFor?cfg.monRowsFor(parentRow):src)||[];
+    const _tY=_all.reduce((a,r)=>Math.max(a,r.d?r.d.getFullYear():0),0)||new Date().getFullYear();
+    const _M=new Map(), _BM=new Map();
+    _all.forEach(r=>{ if(!r.d)return; const k=r.name, v=amtOf(r), ai=r.d.getFullYear()*12+r.d.getMonth(), ym=r.d.getFullYear()+'-'+String(r.d.getMonth()+1).padStart(2,'0');
+      let x=_M.get(k); if(!x){x={};_M.set(k,x);} x[ai]=(x[ai]||0)+v; let b=_BM.get(k); if(!b){b={};_BM.set(k,b);} b[ym]=(b[ym]||0)+v; });
+    window.__drTrMapV2404=_M;
+    const _P=o=>({label:'\u0001D:'+o.key,custs:null,byMon:_BM.get(o.key)||{}});
+    const _li=cols.findIndex(c=>c.k==='label'); const _m1=(typeof rankM1ColV2006==='function')?rankM1ColV2006(_tY):null;
+    const _add=[{k:'_trend',t:`<span class="rtThV2010">${_tY}년 1~12월 추이</span>`,nosort:true,cell:o=>rankTrendPartV2010(_P(o),_tY,0)},
+      {k:'_m3V2010',t:`<span class="rt3hV2008" style="font-weight:800;color:#0f172a;text-align:center;line-height:1.3;display:inline-block">최근3개월<br>증감</span>`,cell:o=>rankTrendPartV2010(_P(o),_tY,1),sortVal:o=>rankTrendChgV1352(_P(o),_tY)}];
+    if(_m1)_add.push({..._m1,cell:o=>_m1.cell(_P(o)),sortVal:o=>_m1.sortVal(_P(o))});
+    if(_li>=0){ cols.splice(_li+1,0,..._add); _drTrV2404=true; }
+  }catch(_e2404){ console.warn('v2404',_e2404); } }
   const yrBtns=monOn?`<span class="seg" id="prodDrillYrSeg" style="margin-left:6px">${years.map(y=>`<button data-y="${y}" class="${y===yr?'on':''}">${y}</button>`).join('')}</span>`:'';
   const metricBtns=groupRankDrill&&monOn?`<span class="seg" id="rankGroupDrillMetric" style="margin-left:6px"><button data-metric="amt" class="${groupMetric==='amt'?'on':''}">금액</button><button data-metric="qty" class="${groupMetric==='qty'?'on':''}">수량</button></span>`:'';
   const trend=groupRankDrill&&monOn?rankGroupDrillTrendHtml(monSrc,yr,groupMetric,parentRow.label,'rank-group:'+parentRow.label):'';
@@ -4344,7 +4360,7 @@ function renderDrill1(){
   const viewUnit=groupRankDrill&&monOn&&groupMetric==='qty'?'개':'원';
   render(`${parentRow.label} ▸ ${cfg.byLabel}별 매출`,`${monOn?yr+'년 · ':''}${arr.length.toLocaleString()}건 · 합계 ${won(viewTot)}${viewUnit} · ${groupRankDrill&&monOn&&groupMetric==='qty'?'수량':'매출'} 내림차순`,arr,cols,monOn?'yrTot':'amt',
     `선택 항목의 ${cfg.byLabel}별 매출입니다.${drillable?' <b>품목군 행을 클릭</b>하면 품목·규격이 나옵니다.':''} '← 목록으로'로 돌아갑니다.`,
-    {tableClass:groupRankDrill&&monOn?'rank-group-drill-month-table':'',controlsHtml:controls,onMount,total:{label:'합 계',amt:viewTot,col:monOn?'yrTot':'amt',cells:monthlyTotalCells||{}},back:{label:_fromCmgrV835?'← 담당자 현황으로':'← 목록으로',fn:closeDrill}, drill: drillable?{custom:row=>openDrill2(row)}:null});
+    {tableClass:groupRankDrill&&monOn?'rank-group-drill-month-table':(_drTrV2404?'drTrendV2404':''),controlsHtml:controls,onMount,total:{label:'합 계',amt:viewTot,col:monOn?'yrTot':'amt',cells:monthlyTotalCells||{}},back:{label:_fromCmgrV835?'← 담당자 현황으로':'← 목록으로',fn:closeDrill}, drill: drillable?{custom:row=>openDrill2(row)}:null});
 }
 function openDrill2(row){
   state._search=''; state.sortKey=null;
@@ -74772,4 +74788,17 @@ document.addEventListener('click',function(e){ var t=e.target.closest&&e.target.
 })();
 </script>
 <style id="v2366-last-ship">.rlsTblV2366 tbody tr.first td{background:#eef2ff}.rlsTblV2366 td.l{text-align:left}.rlsBoxV2366{margin-top:6px}</style>
+<script id="v2404-drill-trend">
+/* v2404 : 이름 앞 \u0001D: = 거래처 ▸ 품목군 화면의 품목군별 월 매출(window.__drTrMapV2404) */
+(function(){ var base=window.rankCustMonthsV1354; if(typeof base!=='function'||base.__v2404)return;
+  var w=function(c){ if(typeof c==='string'&&c.charCodeAt(0)===1&&c.slice(1,3)==='D:'){ var m=window.__drTrMapV2404; return (m&&m.get(c.slice(3)))||{}; } return base.apply(this,arguments); };
+  w.__v2404=true; w.__v2011=true; window.rankCustMonthsV1354=w; })();
+</script>
+<style id="v2404-drill-trend-css">
+#tbl.drTrendV2404 td.l{white-space:nowrap}
+#tbl.drTrendV2404>tbody>tr>td .m3V2010,#tbl.drTrendV2404>tbody>tr>td:has(.m1V2006){text-align:center}
+#tbl.drTrendV2404>tbody>tr>td .m3V2010 .chg,#tbl.drTrendV2404>tbody>tr>td .m1V2006{font-size:12.5px!important;font-weight:700}
+#tbl.drTrendV2404>tbody>tr>td .m3V2010 .chg.tagV1354,#tbl.drTrendV2404>tbody>tr>td .m1V2006.tag{font-size:11px!important}
+#tbl.drTrendV2404>tbody>tr>td{padding-top:4px;padding-bottom:4px}
+</style>
 </html>
