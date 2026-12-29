@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2425';
+<script>window.APP_BUILD='v2426';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -63653,7 +63653,11 @@ document.addEventListener('click',function(e){ const b=e.target&&e.target.closes
   return (neg?'−':'')+s; }
  function wf(PY,CY){
   var D=trMixDataV1224(CY), P=trMixDataV1224(PY), M=0;
-  for(var m=12;m>=1;m--){ if(D.tot[m]>0){M=m;break;} } if(!M)M=12;
+  var lastD=0; for(var m=12;m>=1;m--){ if(D.tot[m]>0){lastD=m;break;} }
+  /* v2426 : 기본 비교 기간 = 실적확정월(다른 화면 증감과 같게), 확정월이 실적보다 뒤면 실적 마지막 달 */
+  var cut=0; try{ cut=+fcCutoffEffV1001()||0; }catch(_e){}
+  if(!lastD)return '<div class="trmix-note-v1224">📊 <b>'+CY+'년 실적이 아직 없음</b> — 폭포 차트는 올해 실적이 들어온 뒤 표시</div>';
+  M=(cut>=1&&cut<=12)?Math.min(cut,lastD):lastD;
   var sum=function(arr){ var t=0; for(var m=1;m<=M;m++)t+=(arr&&arr[m])||0; return t; };
   var cats=mixCats().slice(); Object.keys(D.a).concat(Object.keys(P.a)).forEach(function(c){ if(cats.indexOf(c)<0)cats.push(c); });
   var items=[]; cats.forEach(function(c){ var a=sum(P.a[c]), b=sum(D.a[c]); if(c==='기타'&&!a&&!b)return; items.push({c:c,p:a,n:b,d:b-a}); });
@@ -63669,16 +63673,16 @@ document.addEventListener('click',function(e){ const b=e.target&&e.target.closes
    g+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-pb+17)+'" class="w12" font-size="12.5" font-weight="700" text-anchor="middle" fill="'+nameCol+'">'+esc(name)+'</text>';
    if(sub)g+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-pb+32)+'" class="w11" font-size="11" text-anchor="middle" fill="'+subCol+'">'+sub+'</text>'; };
   var con=function(i,v){ if(i>=n-1)return; var y=Y(v); g+='<line x1="'+(X(i)+bw).toFixed(1)+'" x2="'+X(i+1).toFixed(1)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="#94a3b8" stroke-dasharray="3 3"/>'; };
-  var per=(M===12?'':' (1~'+M+'월)');
-  bar(0,0,T0,'#cbd5e1',KO(T0),'#1e293b',PY+'년','#475569',M===12?'':'1~'+M+'월','#94a3b8',PY+'년'+per+' '+Math.round(T0).toLocaleString('ko-KR')+'원'); con(0,T0);
+  var per=' (1~'+M+'월)';
+  bar(0,0,T0,'#cbd5e1',KO(T0),'#1e293b',PY+'년','#475569','1~'+M+'월','#94a3b8',PY+'년'+per+' '+Math.round(T0).toLocaleString('ko-KR')+'원'); con(0,T0);
   run=T0; items.forEach(function(it,j){ var a=run, b=run+it.d, up=it.d>=0, pc=it.p?(it.d/it.p*100):null;
    var z=Math.abs(it.d)<5e3; bar(j+1,a,b,z?'#94a3b8':(up?'#16a34a':'#dc2626'),z?'0':(up?'+':'')+KO(it.d),z?'#94a3b8':(up?'#15803d':'#b91c1c'),it.c,(window.MIX_TXT&&MIX_TXT[it.c])||'#334155',pc==null?(it.n?'신규':''):((pc>=0?'+':'')+pc.toFixed(1)+'%'),up?'#15803d':'#b91c1c',
      it.c+' '+PY+'년 '+Math.round(it.p).toLocaleString('ko-KR')+'원 → '+CY+'년 '+Math.round(it.n).toLocaleString('ko-KR')+'원 ('+(it.d>=0?'+':'')+Math.round(it.d).toLocaleString('ko-KR')+'원)');
    run=b; con(j+1,run); });
-  bar(n-1,0,T1,'#cbd5e1',KO(T1),'#1e293b',CY+'년','#475569',M===12?'':'1~'+M+'월','#94a3b8',CY+'년'+per+' '+Math.round(T1).toLocaleString('ko-KR')+'원');
+  bar(n-1,0,T1,'#cbd5e1',KO(T1),'#1e293b',CY+'년','#475569','1~'+M+'월','#94a3b8',CY+'년'+per+' '+Math.round(T1).toLocaleString('ko-KR')+'원');
   g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'" stroke="#cbd5e1"/>';
   var ok=Math.abs(dSum-(T1-T0))<1, tp=T0?((T1-T0)/T0*100):null;
-  var note='<div class="trmix-note-v1224">📊 <b>'+PY+'년 → '+CY+'년 제품구분별 매출 증감</b>'+(M===12?' (1~12월)':' (<b>1~'+M+'월</b> 같은 기간 비교)')+' · 합계 '+(T1-T0>=0?'<b style="color:#15803d">+':'<b style="color:#b91c1c">')+KO(T1-T0,'exact')+(tp==null?'':' ('+(tp>=0?'+':'')+tp.toFixed(1)+'%)')+'</b> · 초록 = 증가, 빨강 = 감소 · 막대 아래 % = 제품구분 전년 대비</div>';
+  var note='<div class="trmix-note-v1224">📊 <b>'+PY+'년 → '+CY+'년 제품구분별 매출 증감</b>'+' (<b>1~'+M+'월</b> 같은 기간 비교'+(M===cut?' · 실적확정월까지':'')+')'+' · 합계 '+(T1-T0>=0?'<b style="color:#15803d">+':'<b style="color:#b91c1c">')+KO(T1-T0,'exact')+(tp==null?'':' ('+(tp>=0?'+':'')+tp.toFixed(1)+'%)')+'</b> · 초록 = 증가, 빨강 = 감소 · 막대 아래 % = 제품구분 전년 대비</div>';
   var chk='<div style="font-size:11.5px;color:#64748b;margin:2px 0 0 4px">검산 '+(ok?'<b style="color:#15803d">○ 맞음</b>':'<b style="color:#b91c1c">✕ 차이</b>')+': '+items.map(function(i){return esc(i.c);}).join(' + ')+' = '+(dSum>=0?'+':'')+KO(dSum,'exact')+' · 올해 − 작년 = '+(T1-T0>=0?'+':'')+KO(T1-T0,'exact')+'</div>';
   return note+'<svg class="wfV2425" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+g+'</svg>'+chk;
  }
