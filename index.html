@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2420';
+<script>window.APP_BUILD='v2421';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -71431,6 +71431,20 @@ html.crmOnlyV1831 .dbfm-btn{display:flex!important;z-index:2147481500!important;
 /* v2420 마감일 선택 칸 */
 #crmV1831 select.acSel{width:64px!important;height:28px;padding:0 4px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:12px;font-family:"Malgun Gothic",sans-serif;cursor:pointer}
 #crmV1831 select.acSel:focus{position:static!important;width:64px!important;box-shadow:none}
+
+/* v2421 마감일 = 글자 버튼 + 고르기 창 */
+#crmV1831 .clB{border:0;background:transparent;padding:2px 6px;border-radius:5px;font-size:12.5px;font-weight:700;color:#0f172a;cursor:pointer;font-family:"Malgun Gothic",sans-serif;min-width:34px}
+#crmV1831 .clB.e{color:#cbd5e1;font-weight:400}
+#crmV1831 .clB:hover{background:#eef2ff;color:#1d4ed8}
+#crmV1831 .clB.sv{background:#dcfce7}
+#crmV1831 #clPopV{position:fixed;z-index:9600;width:232px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.18);padding:8px}
+#crmV1831 #clPopV .clH{font-size:12px;font-weight:800;color:#0f172a;margin:2px 4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#crmV1831 #clPopV .clH span{font-weight:400;color:#64748b;margin-left:4px}
+#crmV1831 #clPopV .clG{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+#crmV1831 #clPopV .clG button{height:26px;border:1px solid #e5e7eb;border-radius:5px;background:#fff;font-size:12px;cursor:pointer;font-family:"Malgun Gothic",sans-serif;padding:0}
+#crmV1831 #clPopV .clG button.w{grid-column:span 2;font-weight:700}
+#crmV1831 #clPopV .clG button:hover{background:#eef2ff;border-color:#93c5fd}
+#crmV1831 #clPopV .clG button.on{background:#1e3a5f;border-color:#1e3a5f;color:#fff}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -71825,6 +71839,18 @@ function pBar(all){ /* v2382 [stated «영업·고객관리·기술개발 담당
     return '<div class="pbG pbG-'+r[0]+'"><span class="pbL">'+esc(r[1])+'</span>'+ks.map(function(k){ return b(k,k,pp[k]); }).join('')+(nu?b('(미배정)','미배정',nu,'nu'):'')+'</div>'; });
   return '<div class="mgpbV"><button type="button" class="pbB all'+(!S.person&&!(S.pm&&S.pm.length)?' on':'')+'" data-pp="" data-pr="">전체<b>'+all.length+'</b></button>'+grp.join('')+'</div>';
 }
+function clPop(btn){ /* v2421 [stated «마감일 선택목록 작동이 잘 안됨, 글자만 보이게»] 원인: 표 칸 select 가 칸 이동 키(↑↓)·칸 펼침(focusin/out) 처리에 걸려 목록이 닫히고 순서도 뒤섞임 → 글자 버튼 + 작은 달력식 고르기 창 */
+  var old=D.getElementById('clPopV'); if(old){ old.parentNode.removeChild(old); if(old._b===btn)return; }
+  var tr=btn.closest('tr[data-c]'), c=tr&&tr.getAttribute('data-c'); if(!c)return;
+  var cur=btn.classList.contains('e')?'':btn.textContent;
+  var pp=D.createElement('div'); pp.id='clPopV'; pp._b=btn;
+  var opts=['','말일'].concat(Array.apply(null,Array(31)).map(function(_,i){ return (i+1)+'일'; }));
+  pp.innerHTML='<div class="clH">매출 마감일 <span>'+esc(c)+'</span></div><div class="clG">'+opts.map(function(x){ return '<button type="button" data-clv="'+x+'" class="'+(x===cur?'on':'')+(x===''||x==='말일'?' w':'')+'">'+(x===''?'비움':x==='말일'?'말일':x.replace('일',''))+'</button>'; }).join('')+'</div>';
+  D.getElementById('crmV1831').appendChild(pp);
+  var r=btn.getBoundingClientRect(), W=232, H=pp.offsetHeight||220, x=Math.min(r.left,innerWidth-W-8), y=r.bottom+4; if(y+H>innerHeight-8)y=Math.max(8,r.top-H-4);
+  pp.style.left=x+'px'; pp.style.top=y+'px';
+  pp.addEventListener('click',function(e){ var o=e.target.closest('[data-clv]'); if(!o)return; e.stopPropagation(); var v=o.getAttribute('data-clv'); var nv=(typeof addrSave==='function')?addrSave(c,'close',v):v; try{ ejAdd({c:c,k:'ad',f:'close',v:nv!=null?nv:v}); }catch(_e){} try{ if(typeof gsAutoPush==='function')gsAutoPush(); }catch(_e){} M=null; btn.textContent=v||'–'; btn.classList.toggle('e',!v); btn.classList.add('sv'); setTimeout(function(){ btn.classList.remove('sv'); },900); pp.parentNode.removeChild(pp); });
+}
 function vAcc(m){
   setTitle('거래처',m.CY+'년 매출 '+m.endS+'까지 · 전년 같은 기간 대비');
   var L=accRows(m), all=scoped(m);
@@ -71864,7 +71890,7 @@ function vAcc(m){
      +'<td class="r num fd '+(o.yoy==null?'mu':o.yoy>=0?'pos':'neg')+'">'+pct(o.yoy,0)+'</td>'
      +'<td class="r num fd '+(o.t3==null?'mu':o.t3>=0?'pos':'neg')+'" title="최근 3개월 '+cm(o.r3)+'원 · 전년 같은 3개월 '+cm(o.p3)+'원">'+pct(o.t3,0)+'</td>'
      +'<td class="r num dy" style="color:'+(o.days==null?'#94a3b8':o.days>=90?'#dc2626':o.days>=45?'#d97706':'#334155')+'">'+(o.days==null?'–':o.days+'일')+'</td>'
-     +AF_COLS.map(function(a){ var v=String(o.ad[a[0]]||''); if(a[0]==='close')return '<td class="crAf c"><select class="acf acSel" data-acf="close" title="매출 마감일">'+CLOSE_OPT.map(function(x){ return '<option value="'+x+'"'+(x===v?' selected':'')+'>'+(x||'–')+'</option>'; }).join('')+(v&&CLOSE_OPT.indexOf(v)<0?'<option selected value="'+esc(v)+'">'+esc(v)+'</option>':'')+'</select></td>'; return '<td class="crAf'+(a[0]==='bizno'?' fd':'')+'"><input class="acf'+(/bizno|tel|fax/.test(a[0])?' num':'')+'" data-acf="'+a[0]+'" value="'+esc(v)+'" title="'+esc(v)+'" placeholder="'+esc(a[3])+'" style="width:'+a[2]+'px" autocomplete="off" spellcheck="false"></td>'; }).join('')
+     +AF_COLS.map(function(a){ var v=String(o.ad[a[0]]||''); if(a[0]==='close')return '<td class="crAf c"><button type="button" class="clB'+(v?'':' e')+'" data-clc="1" title="매출 마감일 · 누르면 고르기">'+(v?esc(v):'–')+'</button></td>'; return '<td class="crAf'+(a[0]==='bizno'?' fd':'')+'"><input class="acf'+(/bizno|tel|fax/.test(a[0])?' num':'')+'" data-acf="'+a[0]+'" value="'+esc(v)+'" title="'+esc(v)+'" placeholder="'+esc(a[3])+'" style="width:'+a[2]+'px" autocomplete="off" spellcheck="false"></td>'; }).join('')
      +'<td class="kmc" title="고객 담당자 보기·수정">'+esc(o.km.n||'')+(o.km.pos?' <span class="muted">'+esc(o.km.pos)+'</span>':'')+(o.km2?' · '+esc(o.km2.n||'')+(o.km2.pos?' <span class="muted">'+esc(o.km2.pos)+'</span>':''):'')+'</td></tr>'; }).join('');
   h+='<div class="card accCard"><div class="tw accTw" id="crAccTw"><table class="t acct'+(S.fold?' folded':'')+'"><thead><tr>'+th+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(COLS.length+(S.mgf?1:3))+'" class="empty">조건에 맞는 거래처 없음</td></tr>')+'</tbody></table>'
    +(L.length>S.lim?'<div style="padding:12px;text-align:center"><button class="btn" id="crMore">'+(L.length-S.lim)+'곳 더 보기</button></div>':'')+'</div></div>';
@@ -72418,6 +72444,7 @@ function drawerClick(e){
 /* ── 이벤트 ── */
 function bind(r){
   r.addEventListener('click',function(e){
+    if(e.target&&e.target.closest){ var clb=e.target.closest('[data-clc]'); if(clb){ e.stopPropagation(); clPop(clb); return; } var clp=D.getElementById('clPopV'); if(clp&&!e.target.closest('#clPopV'))clp.parentNode.removeChild(clp); }
     if(e.target&&e.target.closest&&e.target.closest('.cr-brand')){ S.cust=null; go('dash'); return; }   /* v2418 [stated «CI 누르면 홈으로»] */
     if(e.target&&e.target.closest&&e.target.closest('[data-d50]')){ S.d50=S.d50==='out'?'':'out'; keepUi(); render._keep=true; render(); return; }   /* v2389 [stated «매출 감소 상위도 50위 안 먼저, 50위 이하 버튼»] */
     if(e.target&&e.target.closest&&e.target.closest('[data-q50]')){ S.q50=S.q50==='out'?'':'out'; keepUi(); render._keep=true; render(); return; }   /* v2388 [stated «매출 50위 이하 버튼, 누르면 50위 이하 목록»] */
