@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2424';
+<script>window.APP_BUILD='v2425';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -63609,7 +63609,7 @@ function trMixDataV1224(year){ const cats=mixCats(),a={}; cats.forEach(c=>a[c]=A
   return {cats:cats,a:a,tot:tot}; }
 function trMixBarV1224(CY){ try{ const md=(state.trend&&state.trend.mixV1224)||'', cats=mixCats().filter(c=>c!=='기타');
   /* v2424 [사용자 «제품구분 버튼에 비중% 표시»] 그해(CY) 실적 합계 중 비중 */ let pctV2424={}; try{ if(CY){ const D=trMixDataV1224(CY); const yr={}; let yT=0; Object.keys(D.a).forEach(c=>{ yr[c]=D.a[c].reduce((x,v)=>x+v,0); yT+=yr[c]; }); if(yT>0)Object.keys(yr).forEach(c=>pctV2424[c]=yr[c]/yT*100); } }catch(_e){}
-  return `<span class="trmix-bar-v1224"><button type="button" data-trmix="mix" class="${md==='mix'?'on':''}" style="${md==='mix'?'background:#7c3aed;border-color:#7c3aed':'color:#6d28d9;border-color:#c4b5fd'}" title="월별 실적 막대를 제품구분 비중으로 나눠 봅니다 · 다시 누르면 원래 그래프">🎨 제품구분 보기</button><span class="sep"></span>`
+  return `<span class="trmix-bar-v1224"><button type="button" data-trmix="wf" class="${md==='wf'?'on':''}" style="${md==='wf'?'background:#0f766e;border-color:#0f766e':'color:#0f766e;border-color:#99f6e4'}" title="전년 대비 제품구분별 매출 증감 폭포 차트 · 다시 누르면 원래 그래프">📊 폭포 차트</button><button type="button" data-trmix="mix" class="${md==='mix'?'on':''}" style="${md==='mix'?'background:#7c3aed;border-color:#7c3aed':'color:#6d28d9;border-color:#c4b5fd'}" title="월별 실적 막대를 제품구분 비중으로 나눠 봅니다 · 다시 누르면 원래 그래프">🎨 제품구분 보기</button><span class="sep"></span>`
    +cats.map(c=>{ const on=md==='cat:'+c; return `<button type="button" data-trmix="cat:${esc(c)}" class="${on?'on':''}" style="border-color:${MIX_COL[c]};${on?'background:'+MIX_COL[c]:'background:'+(MIX_BG[c]||'#fff')+';color:'+(MIX_TXT[c]||'#334155')}" title="${esc(c)} 월별 매출(전년·올해) 막대 · ${CY||''}년 실적 비중 ${pctV2424[c]!=null?pctV2424[c].toFixed(1)+'%':'-'} · 다시 누르면 원래 그래프">${esc(c)}${pctV2424[c]!=null?`<span class="trpctV2424">${pctV2424[c].toFixed(1)}%</span>`:''}</button>`; }).join('')+`</span>`; }catch(_e){ return ''; } }
 function trMixChartV1224(PY,CY,chart){ try{ const md=(state.trend&&state.trend.mixV1224)||''; if(!md)return chart;
   const W=940,h=330,padL=56,padR=14,padT=22,padB=46,innerW=W-padL-padR,innerH=h-padT-padB,gw=innerW/12; const M=v=>Math.round(v/1e6).toLocaleString('ko-KR'); let g='';
@@ -63640,6 +63640,50 @@ function trMixChartV1224(PY,CY,chart){ try{ const md=(state.trend&&state.trend.m
   return chart; }catch(_e){ return chart; } }
 document.addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-trmix]'):null; if(!b)return; state.trend=state.trend||{}; const k=b.getAttribute('data-trmix'); state.trend.mixV1224=(state.trend.mixV1224===k)?'':k;
   try{ (window.monthlyTrend||monthlyTrend)(); }catch(_e){} });
+</script>
+<style id="v2425-wf-css">html body svg.wfV2425 text.w13,html body #result svg.wfV2425 text.w13{font-size:13px!important}html body svg.wfV2425 text.w12,html body #result svg.wfV2425 text.w12{font-size:12.5px!important}html body svg.wfV2425 text.w11,html body #result svg.wfV2425 text.w11{font-size:11px!important}</style>
+<script id="v2425-trend-waterfall">
+/* v2425 [사용자 «제품구분보기 왼쪽에 폭포 차트, 전년 대비 제품구분 매출 증감»] 「○년 목표 및 실적」 data-trmix="wf" */
+(function(){
+ function KO(v,mode){ var neg=v<0, a=Math.abs(v), s='';
+  if(mode==='exact'){ var e=Math.floor(a/1e8), m=Math.round((a-e*1e8)/1e4); if(m>=10000){e++;m-=10000;} s=(e?e.toLocaleString('ko-KR')+'억'+(m?' ':''):'')+(m||!e?m.toLocaleString('ko-KR')+'만':''); }
+  else if(a>=1e9){ s=Math.round(a/1e8).toLocaleString('ko-KR')+'억'; }
+  else if(a>=1e8){ var e2=Math.floor(a/1e8), m2=Math.round((a-e2*1e8)/1e6)*100; if(m2>=10000){e2++;m2=0;} s=e2+'억'+(m2?' '+m2.toLocaleString('ko-KR')+'만':''); }
+  else { s=Math.round(a/1e4).toLocaleString('ko-KR')+'만'; }
+  return (neg?'−':'')+s; }
+ function wf(PY,CY){
+  var D=trMixDataV1224(CY), P=trMixDataV1224(PY), M=0;
+  for(var m=12;m>=1;m--){ if(D.tot[m]>0){M=m;break;} } if(!M)M=12;
+  var sum=function(arr){ var t=0; for(var m=1;m<=M;m++)t+=(arr&&arr[m])||0; return t; };
+  var cats=mixCats().slice(); Object.keys(D.a).concat(Object.keys(P.a)).forEach(function(c){ if(cats.indexOf(c)<0)cats.push(c); });
+  var items=[]; cats.forEach(function(c){ var a=sum(P.a[c]), b=sum(D.a[c]); if(c==='기타'&&!a&&!b)return; items.push({c:c,p:a,n:b,d:b-a}); });
+  var T0=sum(P.tot), T1=sum(D.tot), dSum=items.reduce(function(x,i){return x+i.d;},0);
+  var W=940,H=340,pl=56,pr=14,pt=30,pb=58, iw=W-pl-pr, ih=H-pt-pb, n=items.length+2, gw=iw/n, bw=Math.min(64,gw*.6);
+  var run=T0, hi=Math.max(T0,T1), lo=0; items.forEach(function(i){ run+=i.d; hi=Math.max(hi,run); });
+  var step=[1e8,2e8,5e8,1e9,2e9,5e9,1e10,2e10,5e10]; var st=step[step.length-1]; for(var k=0;k<step.length;k++){ if(hi/step[k]<=6){st=step[k];break;} }
+  var top=Math.ceil(hi*1.08/st)*st||st; var Y=function(v){ return pt+ih-(v-lo)/(top-lo)*ih; }, X=function(i){ return pl+gw*i+(gw-bw)/2; }, g='';
+  for(var v=0;v<=top+1;v+=st){ var y=Y(v); g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="#edf1f6"/><text x="'+(pl-6)+'" y="'+(y+3.5).toFixed(1)+'" class="w11" font-size="11" text-anchor="end" fill="#94a3b8">'+(v?KO(v):'0')+'</text>'; }
+  var bar=function(i,y0,y1,fill,lab,labCol,name,nameCol,sub,subCol,tip){ var x=X(i), ya=Math.min(Y(y0),Y(y1)), hh=Math.max(1.5,Math.abs(Y(y0)-Y(y1)));
+   g+='<rect x="'+x.toFixed(1)+'" y="'+ya.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+hh.toFixed(1)+'" fill="'+fill+'" rx="1.5"><title>'+tip+'</title></rect>';
+   g+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(ya-6).toFixed(1)+'" class="w13" font-size="13" font-weight="800" text-anchor="middle" fill="'+labCol+'">'+lab+'</text>';
+   g+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-pb+17)+'" class="w12" font-size="12.5" font-weight="700" text-anchor="middle" fill="'+nameCol+'">'+esc(name)+'</text>';
+   if(sub)g+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-pb+32)+'" class="w11" font-size="11" text-anchor="middle" fill="'+subCol+'">'+sub+'</text>'; };
+  var con=function(i,v){ if(i>=n-1)return; var y=Y(v); g+='<line x1="'+(X(i)+bw).toFixed(1)+'" x2="'+X(i+1).toFixed(1)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="#94a3b8" stroke-dasharray="3 3"/>'; };
+  var per=(M===12?'':' (1~'+M+'월)');
+  bar(0,0,T0,'#cbd5e1',KO(T0),'#1e293b',PY+'년','#475569',M===12?'':'1~'+M+'월','#94a3b8',PY+'년'+per+' '+Math.round(T0).toLocaleString('ko-KR')+'원'); con(0,T0);
+  run=T0; items.forEach(function(it,j){ var a=run, b=run+it.d, up=it.d>=0, pc=it.p?(it.d/it.p*100):null;
+   var z=Math.abs(it.d)<5e3; bar(j+1,a,b,z?'#94a3b8':(up?'#16a34a':'#dc2626'),z?'0':(up?'+':'')+KO(it.d),z?'#94a3b8':(up?'#15803d':'#b91c1c'),it.c,(window.MIX_TXT&&MIX_TXT[it.c])||'#334155',pc==null?(it.n?'신규':''):((pc>=0?'+':'')+pc.toFixed(1)+'%'),up?'#15803d':'#b91c1c',
+     it.c+' '+PY+'년 '+Math.round(it.p).toLocaleString('ko-KR')+'원 → '+CY+'년 '+Math.round(it.n).toLocaleString('ko-KR')+'원 ('+(it.d>=0?'+':'')+Math.round(it.d).toLocaleString('ko-KR')+'원)');
+   run=b; con(j+1,run); });
+  bar(n-1,0,T1,'#cbd5e1',KO(T1),'#1e293b',CY+'년','#475569',M===12?'':'1~'+M+'월','#94a3b8',CY+'년'+per+' '+Math.round(T1).toLocaleString('ko-KR')+'원');
+  g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'" stroke="#cbd5e1"/>';
+  var ok=Math.abs(dSum-(T1-T0))<1, tp=T0?((T1-T0)/T0*100):null;
+  var note='<div class="trmix-note-v1224">📊 <b>'+PY+'년 → '+CY+'년 제품구분별 매출 증감</b>'+(M===12?' (1~12월)':' (<b>1~'+M+'월</b> 같은 기간 비교)')+' · 합계 '+(T1-T0>=0?'<b style="color:#15803d">+':'<b style="color:#b91c1c">')+KO(T1-T0,'exact')+(tp==null?'':' ('+(tp>=0?'+':'')+tp.toFixed(1)+'%)')+'</b> · 초록 = 증가, 빨강 = 감소 · 막대 아래 % = 제품구분 전년 대비</div>';
+  var chk='<div style="font-size:11.5px;color:#64748b;margin:2px 0 0 4px">검산 '+(ok?'<b style="color:#15803d">○ 맞음</b>':'<b style="color:#b91c1c">✕ 차이</b>')+': '+items.map(function(i){return esc(i.c);}).join(' + ')+' = '+(dSum>=0?'+':'')+KO(dSum,'exact')+' · 올해 − 작년 = '+(T1-T0>=0?'+':'')+KO(T1-T0,'exact')+'</div>';
+  return note+'<svg class="wfV2425" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+g+'</svg>'+chk;
+ }
+ try{ var _o=trMixChartV1224; trMixChartV1224=function(PY,CY,chart){ try{ if(((state.trend&&state.trend.mixV1224)||'')==='wf')return wf(PY,CY); }catch(_e){} return _o.apply(this,arguments); }; window.__wfV2425=wf; }catch(_e){}
+})();
 </script>
 <style id="v1225-ar-od-label-css">
 /* v1225 : 결제일 기준 미수 추이선 금액은 평소 숨기고, 범례 «결제일 기준 미수»를 눌러 부각했을 때만 표시 */
