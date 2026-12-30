@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2429';
+<script>window.APP_BUILD='v2430';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -9499,6 +9499,7 @@ function trendChart(){
     const a=amtOf(r); o.series[bi]+=a; o.amt+=a; o.qty+=r.qty; GT+=a;
     const cl = t.dim==='cust'?((r.name||'(미상)')+(r.spec?' / '+r.spec:'')) : t.dim==='group'?(r.spec||'(규격없음)') : r.cust;
     o.contrib.set(cl,(o.contrib.get(cl)||0)+a);
+    /* v2430 : 표 검색용 — 거래처 행은 품번·품명·규격, 제품군·제품 행은 거래처명 */ try{ const _sx=o._sxV2430||(o._sxV2430=new Set()); _sx.add(t.dim==='cust'?((r.code||'')+' '+(r.name||'')+' '+(r.spec||'')):String(r.cust||'')); }catch(_e){}
     const mc=mixCat(r); o.mixAmt[mc]=(o.mixAmt[mc]||0)+a;
     /* v710 : 행별 규격·비규격 비중(금액·수량) */
     if(!o.spk)o.spk={std:{a:0,q:0},non:{a:0,q:0},other:{a:0,q:0}};
@@ -9519,6 +9520,8 @@ function trendChart(){
   if(catView){ const cm=new Map(); arr0.forEach(o=>{ catsForCust(o.key).forEach(cat=>{ let g=cm.get(cat); if(!g){g={key:cat,label:cat,series:new Array(buckets.length).fill(0),amt:0,qty:0,custN:0,isCat:true,custAmt:new Map(),mixAmt:mixZeroObj(),fullMix:mixZeroObj()};cm.set(cat,g);} o.series.forEach((v,i)=>g.series[i]+=v); g.amt+=o.amt; g.qty+=o.qty; g.custN++; g.custAmt.set(o.key,(g.custAmt.get(o.key)||0)+o.amt); for(const kk in o.mixAmt)g.mixAmt[kk]=(g.mixAmt[kk]||0)+o.mixAmt[kk]; { const _ofm=fullMixMap.get(o.key); if(_ofm)for(const kk in _ofm)g.fullMix[kk]=(g.fullMix[kk]||0)+_ofm[kk]; } g._ym=g._ym||{}; g._y=g._y||{}; const ma=fullAgg.get(o.key); if(ma){ for(const k2 in ma.ym)g._ym[k2]=(g._ym[k2]||0)+ma.ym[k2]; for(const k2 in ma.y)g._y[k2]=(g._y[k2]||0)+ma.y[k2]; } }); }); arr=[...cm.values()]; }
   else if(catDrill){ arr=arr0.filter(o=>catsForCust(o.key).includes(t.catSel)); }
   else { arr=arr0; }
+  /* v2430 [사용자 «업체 다중검색·선택한 업체만 보이게»] */
+  if(!catView&&!catDrill&&t.dim==='cust'&&Array.isArray(t.custPickV2430)&&t.custPickV2430.length){ const _ps=new Set(t.custPickV2430); arr=arr.filter(o=>_ps.has(o.key)); }
   const refIdx=Math.max(0,buckets.length-2); // 현재월(진행중,참조용) 제외 → 마지막 완료월(현재월 이전월) 기준
   const yoyOf=(ymMap,yMap)=>{ if(t.win==='year'){ const yy=+buckets[refIdx]; const c=yMap[yy]||0,pp=yMap[yy-1]||0; return pp>0?(c-pp)/pp*100:null; } const refYM=buckets[refIdx]; if(!refYM||String(refYM).indexOf('-')<0)return null; const [yy,mm]=String(refYM).split('-').map(Number); const pYM=(yy-1)+'-'+String(mm).padStart(2,'0'); const c=ymMap[refYM]||0,pp=ymMap[pYM]||0; return pp>0?(c-pp)/pp*100:null; };
   arr=arr.map(o=>{ const sum=o.series.reduce((a,b)=>a+b,0); const nb=o.series.length||1; const avg=sum/nb; const mx=Math.max(0,...o.series); const nz=o.series.filter(v=>v>0); const mn=nz.length?Math.min(...nz):0;
@@ -9597,8 +9600,10 @@ function trendChart(){
   const segS=`<b style="font-size:12px;margin-left:4px">정렬</b> <div class="seg" id="t2s">${[['amt','매출순'],['mixcat','제품구분별'],['mom',_momBase],['yoy',_yoyBase]].map(([v,l])=>`<button data-v="${v}" class="${t.sort===v?'on':''}" style="${t.sort===v?'background:#e5202a;color:#fff;border-color:#e5202a':'color:#e5202a'}">${l}</button>`).join('')}</div>`;
   const segDf=`<b style="font-size:12px;margin-left:4px">도어/문틀</b> <div class="seg" id="t2df">${T2DF.map(c=>{const on=_dfSel===c; const col=c==='전체'?'#1e3a5f':(DF_COL[c]||'#475569'); return `<button data-v="${c}" class="${on?'on':''}" style="${on?'background:'+col+';color:#fff;border-color:'+col:'color:'+col}">${c}</button>`;}).join('')}</div>`;
   const segMix=`${segDf} <b style="font-size:12px;margin-left:4px">제품구분</b> <div class="seg" id="t2mix">${T2MIX.map(c=>{const on=_mixSel===c; const col=c==='전체'?'#1e3a5f':MIX_TXT[c]; return `<button data-v="${c}" class="${on?'on':''}" style="${on?'background:'+col+';color:#fff;border-color:'+col:'color:'+col}">${c}</button>`;}).join('')}</div>`;
-  const controls=`<div class="ctrlbar" style="flex-wrap:wrap;gap:8px"><b style="font-size:12px">기간</b> ${segW} <b style="font-size:12px;margin-left:4px">기준</b> ${segD} ${segG} ${segS} ${segMix}<span class="sub2">${catView?'분류 합계 추이 · 분류 클릭 시 소속 거래처':'라인=월별 매출액(끝점 빨강=최근, 점선=연도 경계) · 행 클릭 시 상세'}</span></div>`;
+  const _pickV2430=(!catView&&!catDrill&&t.dim==='cust'&&typeof t2PickHtmlV2430==='function')?t2PickHtmlV2430(arr0,t):'';
+  const controls=_pickV2430+`<div class="ctrlbar" style="flex-wrap:wrap;gap:8px"><b style="font-size:12px">기간</b> ${segW} <b style="font-size:12px;margin-left:4px">기준</b> ${segD} ${segG} ${segS} ${segMix}<span class="sub2">${catView?'분류 합계 추이 · 분류 클릭 시 소속 거래처':'라인=월별 매출액(끝점 빨강=최근, 점선=연도 경계) · 행 클릭 시 상세'}</span></div>`;
   const onMount=()=>{
+    try{ if(_pickV2430&&typeof t2PickBindV2430==='function')t2PickBindV2430(arr0,t); }catch(_e){}
     /* v710 : 규격·비규격 비중 미니 카드의 금액/수량 버튼 */
     $('#result').querySelectorAll('[data-t2-spec-basis]').forEach(b=>b.addEventListener('click',e=>{
       e.preventDefault(); e.stopPropagation();
@@ -9631,7 +9636,7 @@ function trendChart(){
     ? `<b>${grpName} 분류 합계 추이</b>입니다. 같은 분류 거래처 매출을 합산해 월별 흐름을 보여줍니다. 왼쪽에 평균·최고·최저·증감·소속 상위거래처·제품구분 매출비중을, 분류를 클릭하면 소속 거래처 개별 추이를 표시합니다.${_refNote}`
     : `<b>${dimName} 매출 추이</b>입니다. 오른쪽 <b>라인차트</b>(월별 매출액, 끝점=최근, 점선=연도 경계), 왼쪽에 매출액(원)·평균·최고·최저·직전/전년 증감${t.dim==='cust'?'·업체분류·영업/기술 담당·주판매 TOP5·제품구분별 매출비중':'·상위 기여'}를 표시합니다. 제품구분 선택 시 원형그래프에서 해당 구분을 진하게(나머지는 흐리게) 표시하고 가운데에 그 구분 매출액을 보여줍니다. 목록은 30개씩 <b>더보기</b>로 이어서 봅니다. <b>행 클릭</b> 시 상세.${_refNote}`;
   render('📈 매출추이차트', `${dimName}${titleExtra} · ${winLabel}${_mixSel!=='전체'?' · 제품구분 '+_mixSel:''}${_dfSel!=='전체'?' · 도어/문틀 '+_dfSel:''} · ${won(arr.length)}건 · ${buckets[0]||''}~${buckets[buckets.length-1]||''}`, arr, cols, 'info', note,
-    {controlsHtml:controls,onMount,drill,back,pageLimit:30});
+    {controlsHtml:controls,onMount:(()=>{ try{ const _sxm=new Map(arr0.map(o=>[o.key,o._sxV2430?[...o._sxV2430].join(' '):''])); arr.forEach(o=>{ const x=_sxm.get(o.key); if(x&&String(o._search||'').indexOf(x)<0)o._search=(o._search?o._search+' ':'')+x; }); }catch(_e){} return onMount; })(),drill,back,pageLimit:30,searchOrV2430:true,searchPlaceholder:(t.dim==='cust'?'거래처 · 품번 · 품명 · 규격 (띄어쓰기로 여러 업체)':'품번 · 품명 · 규격 · 거래처 (띄어쓰기로 여러 개)')});
 }
 let _pkVendCache=null,_pkVendLen=-1;
 function pkVendorSet(){ if(_pkVendCache&&_pkVendLen===CUR.length)return _pkVendCache; const m=new Map(); CUR.forEach(r=>{ const k=(r.code||'(미상)')+'│'+(r.spec||''); let s=m.get(k); if(!s){s=new Set();m.set(k,s);} s.add(r.cust); }); _pkVendCache=m;_pkVendLen=CUR.length; return m; }
@@ -17505,7 +17510,7 @@ function drawTable(){
   if(opts.searchData && q){ data=opts.searchData; cols=opts.searchCols||cols; drill=opts.searchDrill||opts.drill; useTotal=null; searchMode=true; }
   let rows=data;
   if(!searchMode && opts.verdictChips && state.chipVal && state.chipVal!=='전체') rows=rows.filter(o=>(o.verdict.startsWith('단발성')?'단발성':o.verdict)===state.chipVal);
-  if(q){ const toks=q.split(/\s+/).filter(Boolean); rows=rows.filter(o=>srchMatch(String(o.label||'')+' '+String(o.key||'')+' '+String(o._search||''),toks)); }
+  if(q){ const toks=q.split(/\s+/).filter(Boolean); if(opts.searchOrV2430&&toks.length>1){ /* v2430 : 매출추이차트는 띄어쓰기 = 여러 업체(하나라도 맞으면) */ rows=rows.filter(o=>{ const tx=String(o.label||'')+' '+String(o.key||'')+' '+String(o._search||''); return toks.some(tk=>srchMatch(tx,[tk])); }); } else rows=rows.filter(o=>srchMatch(String(o.label||'')+' '+String(o.key||'')+' '+String(o._search||''),toks)); }
   if(state.sortKey){ const col=cols.find(c=>c.k===state.sortKey); const val=col&&col.sortVal?col.sortVal:(o=>o[state.sortKey]);
     rows=[...rows].sort((a,b)=>{ let x=val(a),y=val(b); if(x instanceof Date)x=+x; if(y instanceof Date)y=+y; if(typeof x==='string')return state.sortDir*x.localeCompare(y,'ko'); return state.sortDir*((x||0)-(y||0)); }); }
   const thead=`<thead><tr>${cols.map(c=>{const a=state.sortKey===c.k?(state.sortDir<0?' ▼':' ▲'):''; return `<th class="${c.cls||''}" data-k="${c.k}" style="${c.w?'width:'+c.w+';':''}${c.nosort?'cursor:default':''}">${c.t}<span class="arr">${a}</span></th>`;}).join('')}</tr></thead>`;
@@ -63737,6 +63742,57 @@ document.addEventListener('click',function(e){ const b=e.target&&e.target.closes
  }
  try{ var _o=trMixChartV1224; trMixChartV1224=function(PY,CY,chart){ try{ if(((state.trend&&state.trend.mixV1224)||'')==='wf')return wf(PY,CY); }catch(_e){} return _o.apply(this,arguments); }; window.__wfV2425=wf; }catch(_e){}
 })();
+</script>
+<style id="v2430-t2pick-css">
+#t2pickV2430{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc}
+#t2pickV2430 .pl{font-size:12px;font-weight:800;color:#1e3a5f}
+#t2pickV2430 .pw{position:relative}
+#t2pickV2430 input{width:220px;height:30px;border:1px solid #cbd5e1;border-radius:7px;padding:0 9px;font-size:12.5px;outline:none;background:#fff}
+#t2pickV2430 input:focus{border-color:#2563eb}
+#t2pickV2430 .dd{position:absolute;left:0;top:33px;z-index:60;min-width:300px;max-height:320px;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 8px 24px rgba(15,23,42,.14);display:none}
+#t2pickV2430 .dd.on{display:block}
+#t2pickV2430 .dd div{padding:6px 10px;font-size:12.5px;cursor:pointer;display:flex;justify-content:space-between;gap:12px}
+#t2pickV2430 .dd div:hover,#t2pickV2430 .dd div.act{background:#eff6ff}
+#t2pickV2430 .dd div.all{font-weight:800;color:#1d4ed8;border-bottom:1px solid #e2e8f0}
+#t2pickV2430 .dd div.sel{color:#94a3b8}
+#t2pickV2430 .dd span.a{color:#64748b;font-size:11.5px;font-family:'Malgun Gothic','맑은 고딕',sans-serif}
+#t2pickV2430 .ch{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 10px;border-radius:999px;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700}
+#t2pickV2430 .ch b{cursor:pointer;border:0;background:rgba(255,255,255,.18);border-radius:999px;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+#t2pickV2430 .clr{border:1px solid #cbd5e1;background:#fff;border-radius:7px;padding:3px 9px;font-size:12px;cursor:pointer;color:#475569}
+#t2pickV2430 .hn{font-size:11px;color:#94a3b8}
+</style>
+<script id="v2430-t2pick-js">
+/* v2430 [사용자 «업체 다중검색, 2·3·4·5개 이상 업체를 검색·선택해서 보이게»] 매출추이차트(거래처 기준) 업체 선택 */
+function t2PickHtmlV2430(arr0,t){ try{ var pk=Array.isArray(t.custPickV2430)?t.custPickV2430:[]; var lab={}; (arr0||[]).forEach(function(o){ lab[o.key]=o.label||o.key; });
+  var chips=pk.map(function(k){ return '<span class="ch">'+esc(lab[k]||k)+'<b data-t2un="'+esc(k)+'" title="빼기">✕</b></span>'; }).join('');
+  return '<div id="t2pickV2430"><span class="pl">🔎 업체 선택</span><span class="pw"><input type="search" id="t2pickQV2430" placeholder="업체명 입력 → 골라서 추가" autocomplete="off" spellcheck="false"><div class="dd" id="t2pickDDV2430"></div></span>'+
+   (pk.length?chips+'<span class="hn">'+pk.length+'곳만 보는 중</span><button type="button" class="clr" id="t2pickClrV2430">선택 해제 (전체 보기)</button>':'<span class="hn">여러 업체를 골라 그 업체만 비교 · 아래 표 검색칸에 «경동 성호»처럼 띄어쓰기로 쳐도 여러 업체가 함께 보임</span>')+'</div>';
+ }catch(_e){ return ''; } }
+function t2PickBindV2430(arr0,t){ var q=document.getElementById('t2pickQV2430'), dd=document.getElementById('t2pickDDV2430'); if(!q||!dd)return;
+ var all=(arr0||[]).slice().sort(function(a,b){ return (b.amt||0)-(a.amt||0); }), act=-1, hits=[];
+ var pk=function(){ return Array.isArray(t.custPickV2430)?t.custPickV2430:(t.custPickV2430=[]); };
+ var save=function(){ try{ saveSettings(); }catch(_e){} };
+ var add=function(keys){ var p=pk(); keys.forEach(function(k){ if(p.indexOf(k)<0)p.push(k); }); save(); trendChart(); setTimeout(function(){ var n=document.getElementById('t2pickQV2430'); if(n)n.focus(); },30); };
+ var draw=function(){ var v=q.value.trim(); var toks=v.split(/\s+/).filter(Boolean); if(!toks.length){ dd.classList.remove('on'); dd.innerHTML=''; hits=[]; return; }
+  hits=all.filter(function(o){ var tx=String(o.label||'')+' '+String(o.key||''); return toks.some(function(tk){ return srchMatch(tx,[tk]); }); }).slice(0,60);
+  var p=pk(), fresh=hits.filter(function(o){ return p.indexOf(o.key)<0; });
+  var h=(fresh.length>1?'<div class="all" data-t2all="1"><span>검색된 '+fresh.length+'곳 모두 추가</span></div>':'')+
+    (hits.length?hits.map(function(o,i){ var on=p.indexOf(o.key)>=0; return '<div data-t2k="'+esc(o.key)+'" class="'+(on?'sel':'')+(i===act?' act':'')+'"><span>'+(on?'✓ ':'')+esc(o.label||o.key)+'</span><span class="a">'+won(Math.round(o.amt||0))+'원</span></div>'; }).join(''):'<div class="sel"><span>맞는 업체 없음</span></div>');
+  dd.innerHTML=h; dd.classList.add('on'); };
+ var comp=false;
+ q.addEventListener('compositionstart',function(){comp=true;}); q.addEventListener('compositionend',function(){comp=false; act=-1; draw();});
+ q.addEventListener('input',function(){ act=-1; draw(); });
+ q.addEventListener('keydown',function(e){ if(e.isComposing||comp)return; var n=hits.length;
+  if(e.key==='ArrowDown'){ e.preventDefault(); act=Math.min(n-1,act+1); draw(); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); act=Math.max(0,act-1); draw(); }
+  else if(e.key==='Enter'){ e.preventDefault(); if(act>=0&&hits[act])add([hits[act].key]); else if(hits.length===1)add([hits[0].key]); }
+  else if(e.key==='Escape'){ q.value=''; draw(); } });
+ dd.addEventListener('mousedown',function(e){ e.preventDefault(); var a=e.target.closest('[data-t2all]'); if(a){ var p=pk(); add(hits.filter(function(o){return p.indexOf(o.key)<0;}).map(function(o){return o.key;})); return; } var it=e.target.closest('[data-t2k]'); if(it)add([it.getAttribute('data-t2k')]); });
+ q.addEventListener('blur',function(){ setTimeout(function(){ dd.classList.remove('on'); },150); });
+ var box=document.getElementById('t2pickV2430');
+ box.addEventListener('click',function(e){ var u=e.target.closest('[data-t2un]'); if(u){ var k=u.getAttribute('data-t2un'); t.custPickV2430=pk().filter(function(x){return x!==k;}); save(); trendChart(); return; }
+  if(e.target.closest('#t2pickClrV2430')){ t.custPickV2430=[]; save(); trendChart(); } });
+}
 </script>
 <style id="v1225-ar-od-label-css">
 /* v1225 : 결제일 기준 미수 추이선 금액은 평소 숨기고, 범례 «결제일 기준 미수»를 눌러 부각했을 때만 표시 */
