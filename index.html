@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2447';
+<script>window.APP_BUILD='v2448';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -72492,16 +72492,16 @@ function glKo(gl){ /* 지명 한글 우선 (OpenMapTiles name:ko → name) */
   (gl.getStyle().layers||[]).forEach(function(l){ if(l.type!=='symbol')return; var tf=gl.getLayoutProperty(l.id,'text-field'); if(!tf)return;
     try{ gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ko'],['get','name'],['get','name_int'],'']); }catch(_e){} });
   ['text-font'].forEach(function(){}); }
-function glSimple(gl){ /* v2447 [stated «지도 산만, 도로명·산 표시·지역명 등 안 보이게, 도 지역명은 보이게»] 간단히(기본) = 도로명·번호판·관심지점·산봉우리·물 이름·동네 이름·숲/공원 색·작은 도로 숨김, 도·시 이름·큰 도로는 남김 */
-  if(MPS.sp===0)return;
-  (gl.getStyle().layers||[]).forEach(function(l){ var sl=l['source-layer']||'', id=l.id, hide=false;
-    if(/^cr/.test(id)||id==='bld3dV')return;
-    if(l.type==='raster'||/^(transportation_name|poi|mountain_peak|water_name|aerodrome_label|housenumber|aeroway|park)$/.test(sl)||(sl==='waterway'&&l.type==='symbol'))hide=true;
-    else if(sl==='place'&&l.type==='symbol')hide=!/country|state|province|city|capital/.test(id)||/town|village|suburb|hamlet|neighbo|other|island|quarter/.test(id);
-    else if(sl==='landcover'||(sl==='landuse'&&!/residential/.test(id)))hide=true;
-    else if(sl==='transportation')hide=!/motorway|trunk|primary|major/.test(id)||/minor|service|track|path|rail|ferry|pier|cable/.test(id);
-    if(hide){ try{ gl.setLayoutProperty(id,'visibility','none'); }catch(_e){} return; }
-    if(sl==='place'&&/state|province/.test(id)){ try{ gl.setFilter(id,['in',['get','class'],['literal',['state','province']]]); gl.setLayerZoomRange(id,5,12); gl.setLayoutProperty(id,'text-size',13); }catch(_e){} } });
+function glSimple(gl){ /* v2448 [stated «간단히→자세히→간단히 하면 이전 상태로 안 됨», «간단히 = 도로·물·건물·경계선도 숨김»]
+   원인: 자세히/간단히·밝게/어둡게를 setStyle(같은 주소) 로 바꿨는데 MapLibre 는 같은 스타일이면 차이만 적용하고 style.load 를 안 내서 한글 지명·간단히·거래처 층이 다시 안 붙었음.
+   고침: 스타일을 다시 받지 않고 층 보이기만 켜고 끔(처음 상태 기억). 간단히 = 바탕색 + 도·시 이름 + 거래처만 */
+  var on=MPS.sp!==0, L=gl.getStyle().layers||[], V=gl.__vis||(gl.__vis={}), F=gl.__flt||(gl.__flt={});
+  L.forEach(function(l){ var id=l.id, sl=l['source-layer']||''; if(/^cr/.test(id))return;
+    if(!(id in V))V[id]=(l.layout&&l.layout.visibility)||'visible';
+    var keep=l.type==='background'||(sl==='place'&&l.type==='symbol'&&/state|province|city|capital|country/.test(id)&&!/town|village|suburb|hamlet|neighbo|other|island|quarter/.test(id));
+    try{ gl.setLayoutProperty(id,'visibility',on&&!keep?'none':V[id]); }catch(_e){}
+    if(sl==='place'&&/state|province/.test(id)){ if(!(id in F))F[id]={f:l.filter,z:[l.minzoom==null?0:l.minzoom,l.maxzoom==null?24:l.maxzoom]};
+      try{ if(on){ gl.setFilter(id,['in',['get','class'],['literal',['state','province']]]); gl.setLayerZoomRange(id,5,12); } else { gl.setFilter(id,F[id].f||null); gl.setLayerZoomRange(id,F[id].z[0],F[id].z[1]); } }catch(_e){} } });
 }
 function glLayers(gl){
   var dk=MPS.gs==='어둡게', src=Object.keys(gl.getStyle().sources||{}).filter(function(k){ return gl.getStyle().sources[k].type==='vector'; })[0];
@@ -72536,7 +72536,7 @@ function glMount(){
     gl.addControl(new W.maplibregl.NavigationControl({visualizePitch:true}),'top-right');
     gl.addControl(new W.maplibregl.ScaleControl({unit:'metric'}),'bottom-right');
     var first=true;
-    gl.on('style.load',function(){ gl.__ok=1; glSimple(gl); $$('#crMap3 .mpErr').forEach(function(e){ e.remove(); }); glKo(gl); glLayers(gl); if(first){ first=false; glFit(); } });
+    gl.on('style.load',function(){ gl.__ok=1; gl.__vis={}; gl.__flt={}; $$('#crMap3 .mpErr').forEach(function(e){ e.remove(); }); glKo(gl); glLayers(gl); glSimple(gl); if(first){ first=false; glFit(); } });
     gl.on('moveend',function(){ MPS.pt=Math.round(gl.getPitch()); MPS.br=Math.round(gl.getBearing()); mpSave(); });
     setTimeout(function(){ if(MAPS.gl===gl&&!gl.__ok&&$('#crMap3'))host.insertAdjacentHTML('beforeend','<div class="mpLoad mpErr">3D 지도 자료를 받지 못함 · 인터넷(tiles.openfreemap.org) 연결 확인</div>'); },12000);
     host.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('.rgpop [data-c]'); if(a){ e.preventDefault(); e.stopPropagation(); openCust(a.getAttribute('data-c'),'ov'); } });
@@ -72553,9 +72553,9 @@ function mpClick(e){ var t=e.target.closest&&e.target.closest('.mpBar button'); 
   var v;
   if((v=t.getAttribute('data-mpm'))){ MPS.m=v; mpSave(); mpBarUpd(); if(v==='3d')glMount(); else { var h=$('#crMap3'); if(h)h.style.display='none'; $('#crMap').style.visibility=''; if(MAPS.gl){ var c=MAPS.gl.getCenter(); try{ MAPS.map.setView([c.lat,c.lng],Math.max(6,MAPS.gl.getZoom()+1)); }catch(_e){} } glRemove(); setTimeout(function(){ try{ MAPS.map.invalidateSize(); }catch(_e){} },50); } return; }
   if((v=t.getAttribute('data-mpb'))){ if(MAPS.set2d)MAPS.set2d(v); return; }
-  if((v=t.getAttribute('data-mpg'))){ MPS.gs=v; mpSave(); mpBarUpd(); if(MAPS.gl){ if(MAPS.glPop)MAPS.glPop.remove(); MAPS.gl.setStyle(GL_STY[v]); } return; }
+  if((v=t.getAttribute('data-mpg'))){ MPS.gs=v; mpSave(); mpBarUpd(); if(MAPS.gl){ if(MAPS.glPop)MAPS.glPop.remove(); MAPS.gl.setStyle(GL_STY[v],{diff:false}); } return; }
   if((v=t.getAttribute('data-mpbar'))){ MPS.bar=+v; mpSave(); mpBarUpd(); var gl=MAPS.gl; if(gl){ try{ gl.setLayoutProperty('crCol','visibility',v==='1'?'visible':'none'); gl.setLayoutProperty('crPt','visibility',v==='1'?'none':'visible'); }catch(_e){} if(v==='1'&&gl.getPitch()<30)gl.easeTo({pitch:55,duration:600}); } return; }
-  if((v=t.getAttribute('data-mpsp'))){ MPS.sp=+v; mpSave(); mpBarUpd(); if(MAPS.gl){ if(MAPS.glPop)MAPS.glPop.remove(); MAPS.gl.setStyle(GL_STY[MPS.gs]||GL_STY['밝게']); } return; }
+  if((v=t.getAttribute('data-mpsp'))){ MPS.sp=+v; mpSave(); mpBarUpd(); if(MAPS.gl&&MAPS.gl.__ok)glSimple(MAPS.gl); return; }
   if((v=t.getAttribute('data-mpv'))&&MAPS.gl){ MAPS.gl.easeTo(v==='t'?{pitch:60,bearing:MAPS.gl.getBearing()||-15,duration:700}:{pitch:0,bearing:0,duration:700}); }
 }
 /* v1913 : 거래처 상세 창 지역(📍) 누르면 → 지역 분포 지도에서 그 거래처 주소 위치로 이동·말풍선(그 거래처 맨 위·강조) */
