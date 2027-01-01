@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2451';
+<script>window.APP_BUILD='v2452';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -71711,6 +71711,10 @@ html.crmOnlyV1831 .dbfm-btn{display:flex!important;z-index:2147481500!important;
 /* v2445 키 없는 OSM 지도에 색 필터 */
 #crmV1831 .tlGrayV2445{filter:grayscale(1) contrast(.9) brightness(1.06)}
 #crmV1831 .tlDarkV2445{filter:invert(1) hue-rotate(180deg) grayscale(.6) brightness(.9) contrast(.9)}
+
+/* v2452 지도 전체 화면 */
+#crmV1831.mpFullOn .cr-body{will-change:auto!important;transform:none!important}
+#crmV1831 .rgm-l.mpFull{position:fixed!important;inset:0!important;z-index:2147482000;min-height:0!important;border:0;background:#fff}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -71937,7 +71941,7 @@ function softRender(keepId){
   })(body,tmp);
   body.scrollTop=st; afterRender(S.tab,m); render._last={t:S.tab,h:null};   /* v1914 : 일부만 바꾼 화면 → 다음 그리기는 비교 없이(같은 메뉴라 나눠 그리지 않음) */
 }
-function go(tab,keep){ var ch=S.tab!==tab; S.tab=tab; if(ch){ S.lim=150; S.ctLim=150; } keepUi(); if(ch)hpush(); if(!keep){ var b=$('#crBody'); if(b)b.scrollTop=0; } render(); }
+function go(tab,keep){ var ch=S.tab!==tab; S.tab=tab; if(ch){ var rrF=D.getElementById('crmV1831'); if(rrF)rrF.classList.remove('mpFullOn'); } if(ch){ S.lim=150; S.ctLim=150; } keepUi(); if(ch)hpush(); if(!keep){ var b=$('#crBody'); if(b)b.scrollTop=0; } render(); }
 
 /* ── 대시보드 ── */
 function kpi(lb,v,ft,goAttr){ return '<div class="card kpi"'+(goAttr?(' data-go="'+goAttr+'"'):'')+'><div class="lb">'+lb+'</div><div class="v num">'+v+'</div><div class="ft">'+ft+'</div></div>'; }
@@ -72444,7 +72448,7 @@ function rgMount(m){
     if(S.rgQ&&R0.arr.length===1&&MAPS.mk[0])setTimeout(function(){ try{ MAPS.mk[0].openPopup(); }catch(_e){} },250);
     if(S.rgFocus){ var fc=S.rgFocus; S.rgFocus=null; setTimeout(function(){ rgFocusRun(fc); },250); }
     mp.on('moveend',function(){ MAPS.view={k:(S.rgK||'')+'|'+(S.rgQ||''),c:mp.getCenter(),z:mp.getZoom()}; });
-    el2.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('.rgpop [data-c]'); if(a){ e.preventDefault(); openCust(a.getAttribute('data-c'),'ov'); } });
+    el2.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('.rgpop [data-c]'); if(a){ e.preventDefault(); mpFull(false); openCust(a.getAttribute('data-c'),'ov'); } });
     setTimeout(function(){ try{ mp.invalidateSize(); }catch(_e){} },120);
     var bar=D.querySelector('.rgm-l'); if(bar&&!bar._mpc){ bar._mpc=1; bar.addEventListener('click',mpClick); }
     if(MPS.m==='3d')glMount();
@@ -72505,10 +72509,11 @@ function glSimple(gl){ /* v2448 [stated «간단히→자세히→간단히 하�
    원인: 자세히/간단히·밝게/어둡게를 setStyle(같은 주소) 로 바꿨는데 MapLibre 는 같은 스타일이면 차이만 적용하고 style.load 를 안 내서 한글 지명·간단히·거래처 층이 다시 안 붙었음.
    고침: 스타일을 다시 받지 않고 층 보이기만 켜고 끔(처음 상태 기억). 간단히 = 바탕색 + 도·시 이름 + 거래처만 */
   var on=MPS.sp!==0, L=gl.getStyle().layers||[], V=gl.__vis||(gl.__vis={}), F=gl.__flt||(gl.__flt={});
-  try{ if(gl.getLayer('crProv'))gl.setLayoutProperty('crProv','visibility',on?'visible':'none'); }catch(_e){}
+  ['crProv','crWater','crCoast'].forEach(function(k){ try{ if(gl.getLayer(k))gl.setLayoutProperty(k,'visibility',on?'visible':'none'); }catch(_e){} });
+  if(MPS.gs==='어둡게')L.forEach(function(l){ if(l.type==='symbol'&&l['source-layer']==='place'){ try{ gl.setPaintProperty(l.id,'text-color','#e8edf5'); gl.setPaintProperty(l.id,'text-halo-color','#0b1220'); gl.setPaintProperty(l.id,'text-halo-width',1.6); }catch(_e){} } }); /* v2452 [stated «어둡게 글자 잘 보이게»] */
   L.forEach(function(l){ var id=l.id, sl=l['source-layer']||''; if(/^cr/.test(id))return;
     if(!(id in V))V[id]=(l.layout&&l.layout.visibility)||'visible';
-    var keep=l.type==='background'||(sl==='water'&&l.type==='fill')/* v2449 [stated «바다와 육지 경계는 보이게»] */||(sl==='place'&&l.type==='symbol'&&/state|province|city|capital|country/.test(id)&&!/town|village|suburb|hamlet|neighbo|other|island|quarter/.test(id));
+    var keep=l.type==='background'||(sl==='place'&&l.type==='symbol'&&/state|province|city|capital|country/.test(id)&&!/town|village|suburb|hamlet|neighbo|other|island|quarter/.test(id));
     try{ gl.setLayoutProperty(id,'visibility',on&&!keep?'none':V[id]); }catch(_e){}
     if(sl==='place'&&/state|province/.test(id)){ if(!(id in F))F[id]={f:l.filter,z:[l.minzoom==null?0:l.minzoom,l.maxzoom==null?24:l.maxzoom]};
       try{ if(on){ gl.setFilter(id,['in',['get','class'],['literal',['state','province']]]); gl.setLayerZoomRange(id,5,12); } else { gl.setFilter(id,F[id].f||null); gl.setLayerZoomRange(id,F[id].z[0],F[id].z[1]); } }catch(_e){} } });
@@ -72517,6 +72522,9 @@ function glLayers(gl){
   var dk=MPS.gs==='어둡게', src=Object.keys(gl.getStyle().sources||{}).filter(function(k){ return gl.getStyle().sources[k].type==='vector'; })[0];
   var has3d=(gl.getStyle().layers||[]).some(function(l){ return l.type==='fill-extrusion'; });
   if(!has3d&&src){ try{ gl.addLayer({id:'bld3dV',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:13,paint:{'fill-extrusion-color':dk?'#2b3147':'#d6d9e0','fill-extrusion-height':['coalesce',['get','render_height'],12],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.85}}); }catch(_e){} }
+  if(src){ try{ var fs=(gl.getStyle().layers||[]).filter(function(l){ return l.type==='symbol'; })[0]; /* v2452 [stated «바다·육지 경계 잘 보이게»] 간단히용 물(crWater)·해안선(crCoast) */
+    gl.addLayer({id:'crWater',type:'fill',source:src,'source-layer':'water',layout:{visibility:'none'},paint:{'fill-color':dk?'#123a63':'#9ec5f0'}},fs&&fs.id);
+    gl.addLayer({id:'crCoast',type:'line',source:src,'source-layer':'water',layout:{visibility:'none','line-join':'round'},paint:{'line-color':dk?'#5fa8f5':'#3b74c4','line-width':['interpolate',['linear'],['zoom'],5,.8,9,1.4,13,2]}},fs&&fs.id); }catch(_e){} }
   if(src){ try{ gl.addLayer({id:'crProv',type:'line',source:src,'source-layer':'boundary',filter:['all',['==',['get','admin_level'],4],['!=',['get','maritime'],1]],layout:{visibility:'none','line-join':'round'},paint:{'line-color':dk?'#94a3b8':'#7c8799','line-width':['interpolate',['linear'],['zoom'],5,1,9,1.6,13,2.4],'line-opacity':.85}}); }catch(_e){} } /* v2451 [stated «도 구분선 표시»] 간단히에서 시·도 경계(admin_level 4) 실선 */
   var d=glData();
   gl.addSource('crPts',{type:'geojson',data:d.pts}); gl.addSource('crCols',{type:'geojson',data:d.cols});
@@ -72550,15 +72558,19 @@ function glMount(){
     gl.on('style.load',function(){ gl.__ok=1; gl.__vis={}; gl.__flt={}; $$('#crMap3 .mpErr').forEach(function(e){ e.remove(); }); glKo(gl); glLayers(gl); glSimple(gl); if(first){ first=false; glFit(); } });
     gl.on('moveend',function(){ MPS.pt=Math.round(gl.getPitch()); MPS.br=Math.round(gl.getBearing()); mpSave(); });
     setTimeout(function(){ if(MAPS.gl===gl&&!gl.__ok&&$('#crMap3'))host.insertAdjacentHTML('beforeend','<div class="mpLoad mpErr">3D 지도 자료를 받지 못함 · 인터넷(tiles.openfreemap.org) 연결 확인</div>'); },12000);
-    host.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('.rgpop [data-c]'); if(a){ e.preventDefault(); e.stopPropagation(); openCust(a.getAttribute('data-c'),'ov'); } });
+    host.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('.rgpop [data-c]'); if(a){ e.preventDefault(); e.stopPropagation(); mpFull(false); openCust(a.getAttribute('data-c'),'ov'); } });
   },function(){ host.innerHTML='<div class="mpLoad">3D 지도 프로그램을 불러오지 못함 · 인터넷 연결 확인</div>'; });
 }
 function mpBarHtml(){ var m=MPS.m==='3d'?'3d':'2d', b2=MPS.b2||'회색', gs=MPS.gs||'밝게';
   var seg=function(a,k,cur){ return a.map(function(v){ return '<button type="button" data-'+k+'="'+v[0]+'" class="'+(v[0]===cur?'on':'')+'" title="'+(v[2]||'')+'">'+v[1]+'</button>'; }).join(''); };
-  return '<div class="mpBar"><span class="mpSeg">'+seg([['2d','🗺 2D'],['3d','🏙 3D']],'mpm',m)+'</span>'
+  var fu=!!D.querySelector('.rgm-l.mpFull'); return '<div class="mpBar"><span class="mpSeg">'+seg([['2d','🗺 2D'],['3d','🏙 3D']],'mpm',m)+'</span><span class="mpSeg"><button type="button" data-mpfull="1" class="'+(fu?'on':'')+'" title="지도를 브라우저 전체 화면으로 (Esc 로 닫기)">'+(fu?'✕ 전체 화면 닫기':'⛶ 전체 화면')+'</button></span>'
    +(m==='2d'?'<span class="mpSeg">'+seg([['회색','회색'],['일반','일반'],['어둡게','어둡게'],['위성','위성']],'mpb',b2)+'</span>'
      :'<span class="mpSeg">'+seg([['밝게','밝게'],['어둡게','어둡게']],'mpg',gs)+'</span><span class="mpSeg">'+seg([['1','📊 매출 막대','매출만큼 높이'],['0','● 원','원 크기 = 매출']],'mpbar',MPS.bar===0?'0':'1')+'</span><span class="mpSeg">'+seg([['t','↗ 기울이기','3D 시점'],['f','⬜ 평면','위에서 보기']],'mpv','')+'</span><span class="mpSeg">'+seg([['1','🧹 간단히','도로명·산·동네 이름 숨김, 도·시 이름만'],['0','🔍 자세히','지도 내용 모두 보기']],'mpsp',MPS.sp===0?'0':'1')+'</span>')
    +'</div>'; }
+function mpFull(on){ var h=D.querySelector('.rgm-l'), r=D.getElementById('crmV1831'); if(!h)return; if(on==null)on=!h.classList.contains('mpFull'); /* v2452 [stated «지도 브라우저 전체보기»] */
+  h.classList.toggle('mpFull',on); if(r)r.classList.toggle('mpFullOn',on); mpBarUpd();
+  setTimeout(function(){ try{ MAPS.map&&MAPS.map.invalidateSize(); }catch(_e){} try{ MAPS.gl&&MAPS.gl.resize(); }catch(_e){} },60); }
+D.addEventListener('keydown',function(e){ if(e.key==='Escape'&&D.querySelector('.rgm-l.mpFull')){ e.stopPropagation(); mpFull(false); } },true);
 function mpBarUpd(){ var b=$('.rgm-l .mpBar'); if(b)b.outerHTML=mpBarHtml(); }
 function mpClick(e){ var t=e.target.closest&&e.target.closest('.mpBar button'); if(!t)return; e.stopPropagation();
   var v;
@@ -72566,6 +72578,7 @@ function mpClick(e){ var t=e.target.closest&&e.target.closest('.mpBar button'); 
   if((v=t.getAttribute('data-mpb'))){ if(MAPS.set2d)MAPS.set2d(v); return; }
   if((v=t.getAttribute('data-mpg'))){ MPS.gs=v; mpSave(); mpBarUpd(); if(MAPS.gl){ if(MAPS.glPop)MAPS.glPop.remove(); MAPS.gl.setStyle(GL_STY[v],{diff:false}); } return; }
   if((v=t.getAttribute('data-mpbar'))){ MPS.bar=+v; mpSave(); mpBarUpd(); var gl=MAPS.gl; if(gl){ try{ gl.setLayoutProperty('crCol','visibility',v==='1'?'visible':'none'); gl.setLayoutProperty('crPt','visibility',v==='1'?'none':'visible'); }catch(_e){} if(v==='1'&&gl.getPitch()<30)gl.easeTo({pitch:55,duration:600}); } return; }
+  if(t.getAttribute('data-mpfull')){ mpFull(); return; }
   if((v=t.getAttribute('data-mpsp'))){ MPS.sp=+v; mpSave(); mpBarUpd(); if(MAPS.gl&&MAPS.gl.__ok)glSimple(MAPS.gl); return; }
   if((v=t.getAttribute('data-mpv'))&&MAPS.gl){ MAPS.gl.easeTo(v==='t'?{pitch:60,bearing:MAPS.gl.getBearing()||-15,duration:700}:{pitch:0,bearing:0,duration:700}); }
 }
