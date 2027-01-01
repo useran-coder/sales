@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2444';
+<script>window.APP_BUILD='v2445';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -3141,7 +3141,9 @@ function fcInjectReportControls(root){ const ctl=root&&root.querySelector('.wr-c
 function headFor(ym){ const v=state.headMonthly[ym]; if(v!=null&&v!=='')return +v; const yd=state.headYearDefault[ym.slice(0,4)]; if(yd!=null&&yd!=='')return +yd; return state.headcount; }
 const KR_HOLIDAYS={
  '2025':['2025-01-01','2025-01-27','2025-01-28','2025-01-29','2025-01-30','2025-03-03','2025-05-01','2025-05-05','2025-05-06','2025-06-06','2025-08-15','2025-10-03','2025-10-06','2025-10-07','2025-10-08','2025-10-09','2025-12-25'],
- '2026':['2026-01-01','2026-02-16','2026-02-17','2026-02-18','2026-03-02','2026-05-01','2026-05-05','2026-05-25','2026-08-17','2026-09-24','2026-09-25','2026-09-28','2026-10-05','2026-10-09','2026-12-25']
+ '2026':['2026-01-01','2026-02-16','2026-02-17','2026-02-18','2026-03-02','2026-05-01','2026-05-05','2026-05-25','2026-08-17','2026-09-24','2026-09-25','2026-09-28','2026-10-05','2026-10-09','2026-12-25'],
+ /* v2445 : 2027 평일 공휴일 (우주항공청 2027 월력요항 · 노동절·제헌절 대체공휴일 5/3·7/19 포함) — 매년 말 다음 해를 추가할 것 */
+ '2027':['2027-01-01','2027-02-08','2027-02-09','2027-03-01','2027-05-03','2027-05-05','2027-05-13','2027-07-19','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-04','2027-10-11','2027-12-27']
 };
 function krWorkdays(y,m){ y=+y; const set=new Set(KR_HOLIDAYS[String(y)]||[]); const dim=new Date(y,m,0).getDate(); let n=0; for(let d=1;d<=dim;d++){ const wd=new Date(y,m-1,d).getDay(); if(wd===0||wd===6)continue; const key=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; if(set.has(key))continue; n++; } return n; }
 function workdaysFor(ym){ const o=state.workdays[ym]; if(o!=null&&o!=='')return +o; const a=ym.split('-'); return krWorkdays(+a[0],+a[1]); }
@@ -16992,7 +16994,7 @@ function refreshSalesMonthlySync(){
   const out={};
   if(CUR&&CUR.length){
     const years=new Set(CUR.map(r=>String(r.ym||'').slice(0,4)).filter(Boolean));
-    years.add('2026');
+    years.add('2026'); years.add(String(new Date().getFullYear()));
     years.forEach(y=>{
       const actual=(typeof wrCmgrMonthlyActuals==='function')?wrCmgrMonthlyActuals(+y):[];
       for(let m=1;m<=12;m++)out[`${y}-${String(m).padStart(2,'0')}`]=actual[m]||0;
@@ -17007,7 +17009,7 @@ function refreshLaserMonthlySync(){
   const out={};
   if(CUR&&CUR.length){
     const years=new Set(CUR.map(r=>String(r.ym||'').slice(0,4)).filter(Boolean));
-    years.add('2026');
+    years.add('2026'); years.add(String(new Date().getFullYear()));
     years.forEach(y=>{ for(let m=1;m<=12;m++)out[`${y}-${String(m).padStart(2,'0')}`]=0; });
     CUR.forEach(r=>{
       if(!r.ym||fcIsExcludedCust(r.cust)||!isLaserScope(r.name))return;
@@ -18446,7 +18448,7 @@ var APP_VERSION='v874';
   function avg(rows,mi){var a=(rows||[]).map(function(r){return numM(r.m&&r.m[mi])}).filter(function(v){return v>0});return a.length?a.reduce(function(x,v){return x+v},0)/a.length:null}
   function latest(k,y){var db=ensureState(),rows=((db.years||{})[String(y)]||{})[k]||[];for(var mi=11;mi>=0;mi--){var v=avg(rows,mi);if(v!=null)return{month:mi+1,value:v}}return null}
   function mins(rows){return Array.from({length:12},function(_,mi){var a=(rows||[]).map(function(r){return numM(r.m&&r.m[mi])}).filter(function(v){return v>0});return a.length>=2?Math.min.apply(Math,a):null})}
-  function market(k,y){var db=ensureState(),v=db.marketPrices[y]&&db.marketPrices[y][k];if(v!==undefined&&v!==''&&numM(v)>0)return Math.round(numM(v));var li=latest(k,y);return Math.round((li?li.value:basePrice(k))+100)}
+  function market(k,y){var db=ensureState(),v=db.marketPrices[y]&&db.marketPrices[y][k];if(v!==undefined&&v!==''&&numM(v)>0)return Math.round(numM(v));var li=latest(k,y);if(!li&&db.years&&db.years[String(+y-1)]&&(latest(k,+y-1)||numM((db.marketPrices[+y-1]||{})[k])>0))return market(k,String(+y-1));return Math.round((li?li.value:basePrice(k))+100)}
   function setMarket(k,y,v){var db=ensureState();if(!db.marketPrices[y])db.marketPrices[y]={};if(v===''||numM(v)<=0)delete db.marketPrices[y][k];else db.marketPrices[y][k]=Math.round(numM(v))}
   function isAutoScrapRow(r){return !!(r&&r.autoScrap===true)}
   function scrapSalesByVendor(y){var out={};try{(typeof CUR!=='undefined'?CUR:[]).forEach(function(r){if(!isScrapSale(r)||String(r.ym||'').slice(0,4)!==String(y))return;var vendor=String(r.cust||'').trim();if(!vendor)return;var mi=Number(String(r.ym).slice(5,7))-1;if(mi<0||mi>11)return;var ts=r.d instanceof Date?r.d.getTime():new Date(r.d).getTime(),old=out[vendor]||(out[vendor]={m:Array(12).fill(null)}),prev=old.m[mi];if(!prev||ts>=prev.ts)old.m[mi]={value:Math.max(0,unitPrice(r)||0),ts:ts}})}catch(_){}return out}
@@ -19324,7 +19326,9 @@ function latest(db,k,y){
 function marketPrice(db,k,y){
   var v=db.marketPrices[y]&&db.marketPrices[y][k];
   if(v!==undefined&&v!==''&&n0(v)>0)return Math.round(n0(v));
-  var li=latest(db,k,y);
+  var li=latest(db,k,y),py=String(+y-1);
+  /* 2027-01 : 새해에 올해 단가가 아직 없으면 지난해 시장단가를 이어 씀 (예전에는 기준단가+100 이 되어 적용할 때마다 100원씩 올라감) */
+  if(!li&&(latest(db,k,py)||n0((db.marketPrices[py]||{})[k])>0))return marketPrice(db,k,py);
   return Math.round((li?li.value:basePrice(k))+100);
 }
 
@@ -22056,13 +22060,13 @@ window.arHeaderSearchV1303=function(q){
 /* v598: 📁 파일·관리의 미수 업로드 영역을 연말잔액/수금내역으로 분리하고 연도·월별로 표시.
    이 코드는 arBindFileManager와 같은 IIFE 안에 있어 실제 호출되는 렌더 함수를 직접 교체합니다. */
 function arUploadYearsV598(){
- var set={2025:1,2026:1};
+ var set={2025:1,2026:1}; set[new Date().getFullYear()]=1;   /* v2445 : 올해는 자료가 없어도 보임 */
  (state.ar.receipts||[]).forEach(function(r){var y=+(String(r.date||'').slice(0,4));if(y)set[y]=1;});
  Object.keys(state.ar.actualYears||{}).forEach(function(y){if(state.ar.actualYears[y])set[+y]=1;});
  Object.keys(state.ar.balances||{}).forEach(function(k){var y=+String(k).split('|')[0];if(y)set[y]=1;});
  return Object.keys(set).map(Number).sort(function(a,b){return a-b;});
 }
-function arUploadYearV598(){var ys=arUploadYearsV598(),y=+state.ar.fileOverviewYear;if(ys.indexOf(y)<0)y=ys.indexOf(2026)>=0?2026:ys[ys.length-1];state.ar.fileOverviewYear=y;return y;}
+function arUploadYearV598(){var ys=arUploadYearsV598(),y=+state.ar.fileOverviewYear;if(ys.indexOf(y)<0){var cy=new Date().getFullYear();y=ys.indexOf(cy)>=0?cy:ys[ys.length-1];}state.ar.fileOverviewYear=y;return y;}
 /* v654 : 업로드 일시 표기 (공용) */
 function arUpAtV654(t){ t=+t||0; if(!t)return '';
   try{ var d=new Date(t); if(isNaN(d))return ''; var p=function(n){return String(n).padStart(2,'0');};
@@ -27563,7 +27567,7 @@ function dsRender(){
  var local=dsLocalMonths(), lk=Object.keys(local).sort();
  var rm=(mf&&mf.months)||{}, rk=Object.keys(rm).sort();
  var all=Array.from(new Set(lk.concat(rk))).sort();
- var yearSet={2025:1,2026:1};all.forEach(function(ym){var y=+String(ym||'').slice(0,4);if(y)yearSet[y]=1;});
+ var yearSet={2025:1,2026:1};yearSet[new Date().getFullYear()]=1;all.forEach(function(ym){var y=+String(ym||'').slice(0,4);if(y)yearSet[y]=1;});
  var fileYears=Object.keys(yearSet).map(Number).sort(function(a,b){return a-b;}),nowYear=new Date().getFullYear(),viewYear=+DS.fileListYear;
  if(fileYears.indexOf(viewYear)<0)viewYear=fileYears.indexOf(nowYear)>=0?nowYear:fileYears[fileYears.length-1];
  DS.fileListYear=viewYear;
@@ -44939,7 +44943,7 @@ async function restore(){
     var s=await idbGet('settings');if(s&&plain(s.fcUserExclYears))state.fcUserExclYears=cp(s.fcUserExclYears);
     var Y=year(),cut=Date.parse('2026-10-07T23:22:52+09:00'),logs=(state.editLog||[]).slice().sort(function(a,b){return(+a.t||0)-(+b.t||0);});
     logs.forEach(function(e){if(!e||(+e.t||0)<cut)return;var d=String(e.d||''),m;
-      if(e.c==='목표합산'&&(m=d.match(/^(.*?)\s+\d{4}\s*목표합산\s+(제외|복원)/)))mark(m[1],m[2]==='제외','target',Y,e.t);
+      if(e.c==='목표합산'&&(m=d.match(/^(.*?)\s+(\d{4})\s*목표합산\s+(제외|복원)/)))mark(m[1],m[3]==='제외','target',m[2],e.t);   /* v2445 : 기록에 적힌 연도에만 적용 (2026 제외가 2027 로 옮겨지지 않게) */
       else if(e.c==='목표제외'&&(m=d.match(/^(.*?)\s+거래처\s+(제외|복원)/)))mark(m[1],m[2]==='제외','trade',Y,e.t);
       else if(e.c==='거래처제외'&&(m=d.match(/^(.*?)\s+제외\s+(설정|해제)/)))mark(m[1],m[2]==='설정','trade',Y,e.t);
     });
@@ -62161,11 +62165,12 @@ window.fcLockOverlayV1128=function(CY,lastAct,fcMonths,CPM,PYCPM){
         if(Math.abs(cur-w)<=1e-6){ after+=cur; return; }   /* v1251 : 1원 이내도 확정본 금액 그대로 */
         changed++;
         if(cur>0){ var f=w/cur; pm.forEach(function(e){ e.amt=(+e.amt||0)*f; e.qty=(+e.qty||0)*f; }); }
-        else if(w>0){ var pk=null; pm.forEach(function(e,x){ if(pk==null)pk=x; }); if(pk==null)pk='확정본'; var e0=pm.get(pk)||{amt:0,qty:0}; e0.amt=w; pm.set(pk,e0); }
+        else if(cur<0&&w<=0&&!DM){ var fn=w/cur; pm.forEach(function(e){ e.amt=(+e.amt||0)*fn; e.qty=(+e.qty||0)*fn; }); }   /* v2445 : 반품이 더 많은 달(마이너스)도 확정본 금액 그대로 — 안 맞추면 월 합계가 고정 목표와 달라 되돌리기·저장이 끝없이 반복됨 */
+        else if(w>0||(w<0&&!DM)){ var pk=null; pm.forEach(function(e,x){ if(pk==null)pk=x; else if(!DM)e.amt=0; }); if(pk==null)pk='확정본'; var e0=pm.get(pk)||{amt:0,qty:0}; e0.amt=w; pm.set(pk,e0); }
         after+=w;
       });
       Object.keys(L.cust).forEach(function(c){
-        if(seen[c])return; var w=+((L.cust[c]||[])[m-1])||0; if(DM)w=Math.max(0,w-DM.b(c,m)); if(!(w>0))return;
+        if(seen[c])return; var w=+((L.cust[c]||[])[m-1])||0; if(DM)w=Math.max(0,w-DM.b(c,m)); if(DM?!(w>0):!w)return;
         /* 이 PC 기준자료에 없는 거래처 : 다른 달·전년의 제품 구성비로 나눠 넣습니다 */
         var mix=null;
         fcMonths.some(function(mm){ var x=CPM[mm]&&CPM[mm].get(c); if(x&&x.size){ mix=x; return true; } return false; });
@@ -73562,13 +73567,13 @@ var GCAT=['매출 확대','신규 개척','개발품','하드웨어','원가·�
 var DCAT=['방화문 부자재','방화문 하드웨어','건식 PD','레이저 가공품','금형·프레스','기타'];
 var ETYP=[['회의','#111827'],['고객 방문','#2563eb'],['시험·인증','#f59e0b'],['전시회','#8b5cf6'],['납기·출하','#059669'],['교육','#0ea5e9'],['기타','#64748b']];
 var HOL={'2026-01-01':'신정','2026-02-16':'설날','2026-02-17':'설날','2026-02-18':'설날','2026-03-01':'삼일절','2026-03-02':'대체휴일','2026-05-05':'어린이날','2026-05-24':'부처님오신날','2026-05-25':'대체휴일','2026-06-03':'지방선거','2026-06-06':'현충일','2026-08-15':'광복절','2026-08-17':'대체휴일','2026-09-24':'추석','2026-09-25':'추석','2026-09-26':'추석','2026-10-03':'개천절','2026-10-05':'대체휴일','2026-10-09':'한글날','2026-12-25':'성탄절',
-  '2027-01-01':'신정','2027-02-05':'설날','2027-02-06':'설날','2027-02-07':'설날','2027-02-08':'대체휴일','2027-03-01':'삼일절','2027-05-05':'어린이날','2027-05-13':'부처님오신날','2027-06-06':'현충일','2027-08-15':'광복절','2027-08-16':'대체휴일','2027-09-14':'추석','2027-09-15':'추석','2027-09-16':'추석','2027-10-03':'개천절','2027-10-04':'대체휴일','2027-10-09':'한글날','2027-10-11':'대체휴일','2027-12-25':'성탄절','2027-12-27':'대체휴일'};
+  '2027-01-01':'신정','2027-02-06':'설날','2027-02-07':'설날','2027-02-08':'설날','2027-02-09':'대체휴일','2027-03-01':'삼일절','2027-05-01':'노동절','2027-05-03':'대체휴일','2027-05-05':'어린이날','2027-05-13':'부처님오신날','2027-06-06':'현충일','2027-07-17':'제헌절','2027-07-19':'대체휴일','2027-08-15':'광복절','2027-08-16':'대체휴일','2027-09-14':'추석','2027-09-15':'추석','2027-09-16':'추석','2027-10-03':'개천절','2027-10-04':'대체휴일','2027-10-09':'한글날','2027-10-11':'대체휴일','2027-12-25':'성탄절','2027-12-27':'대체휴일'};
 
 var S={tab:'dash',y:new Date().getFullYear(),kb:'dev',gn:'all',gz:'m',calY:0,calM:0,dq:'',dst:'',dow:'',tq:'',tedit:false};
 try{ S.calNoSp=localStorage.getItem('dbfBizCalSpV1943')==='0'; }catch(_e){}
 try{ S.gltOff=localStorage.getItem('dbfBizGltV1951')==='0'; }catch(_e){}
-try{ var _u=JSON.parse(localStorage.getItem(UIK)||'{}'); ['tab','y','kb','gn','gz'].forEach(function(k){ if(_u[k]!=null)S[k]=_u[k]; }); }catch(_e){}
-function keepUi(){ try{ localStorage.setItem(UIK,JSON.stringify({tab:S.tab,y:S.y,kb:S.kb,gn:S.gn,gz:S.gz})); }catch(_e){} }
+try{ var _u=JSON.parse(localStorage.getItem(UIK)||'{}'); ['tab','y','kb','gn','gz'].forEach(function(k){ if(k==='y'&&+_u.yb!==new Date().getFullYear())return; if(_u[k]!=null)S[k]=_u[k]; }); }catch(_e){}   /* v2445 : 해가 바뀌면 지난해에 저장된 연도 대신 올해로 */
+function keepUi(){ try{ localStorage.setItem(UIK,JSON.stringify({tab:S.tab,y:S.y,yb:new Date().getFullYear(),kb:S.kb,gn:S.gn,gz:S.gz})); }catch(_e){} }
 /* v1998 : 화면 보기 설정(칸반 보기·간트 범위/표시·일정표 기간 막대·간트 내용 글자)을 PC 끼리 공유
    원인 : 이 설정들이 PC 마다 따로 기억돼, 같은 자료라도 개발품·칸반·간트·일정표가 PC 마다 다르게 보였음 */
 var VW_ID='cfg_view', vwAt=0;
