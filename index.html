@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2449';
+<script>window.APP_BUILD='v2450';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -52022,7 +52022,12 @@ function pkSortV1654(F){ var o=pkSortGetV1654(), d=o.d<0?-1:1, sc=function(a,b){
   else f=function(a,b){ return sc(a.std,b.std)*d; };
   return F.slice().sort(f); }
 /* v2028 [사용자 «규격, 비고 열을 구분해서 표시»] : 규격화 수정 양쪽 목록 품명규격 칸 = 규격(첫 «)» 까지, 폭 --spW) | 비고([길이] + 옵션) 두 칸 · 머리줄 «규격»·«비고» 정렬 */
-function spBgPartsV2028(sx){ var o=window.stdPartsV1920?stdPartsV1920(sx):{a:String(sx||''),len:'',b:''}; if(o.raw){ var t=String(o.a||''), i=t.indexOf('['); if(i>0){ var j=t.indexOf(']',i); return {a:t.slice(0,i).trim(),len:t.slice(i+1,j<0?t.length:j),b:j<0?'':t.slice(j+1).trim()}; } return {a:t,len:'',b:''}; } return o; } window.spBgPartsV2028=spBgPartsV2028;
+/* v2449 [사용자 «규격 수정이 안 되고 규격에 입력하면 비고에 덧붙여 표시»] : 추가 품명 탭 이름은 한 줄 글자라 규격·비고 경계를 늘 첫 «)» 로 나눴음 → 규격 칸에 «)» 뒤 글자를 넣으면 비고로 보이고, 비고를 안 고치면 그 뒤에 원래 비고가 또 붙었음.
+   이제 ✎ 저장 때 규격 칸 글자를 nsStdEdit 'SPA│이름' = 규격 으로 기억(서버 동기화) → 목록·✎ 상자는 그 경계로 나눔. 저장되는 이름(단가표·발주 프로그램에 가는 글자)은 그대로 «규격 비고» */
+function spaOptV2449(b){ b=String(b||'').replace(/\s+/g,' ').trim(); if(!b)return ''; var o='', d=0, sp=false; for(var k=0;k<b.length;k++){ var c=b.charAt(k); if(c==='('||c==='[')d++; else if((c===')'||c===']')&&d>0)d--; if(d===0&&c===' '){ sp=true; continue; } if(sp){ if(o&&o.slice(-1)!=='/'&&c!=='/')o+='/'; sp=false; } o+=c; } return o.replace(/\/{2,}/g,'/'); }
+function spaOfV2449(sx){ try{ var M=(typeof state!=='undefined'&&state&&state.nsStdEdit&&typeof state.nsStdEdit==='object')?state.nsStdEdit:null; if(!M)return null; var t=String(sx==null?'':sx).replace(/\s+/g,' ').trim(), A=M['SPA│'+t]; if(typeof A!=='string')return null; A=A.replace(/\s+/g,' ').trim(); if(!A||t.indexOf(A)!==0)return null; var rest=t.slice(A.length).trim(); if(rest&&t.charAt(A.length)!==' ')return null; return {a:A,len:'',b:spaOptV2449(rest),rest:rest}; }catch(e){ return null; } }
+window.spaOfV2449=spaOfV2449; window.spaOptV2449=spaOptV2449;
+function spBgPartsV2028(sx){ var q49=spaOfV2449(sx); if(q49)return {a:q49.a,len:'',b:q49.b}; var o=window.stdPartsV1920?stdPartsV1920(sx):{a:String(sx||''),len:'',b:''}; if(o.raw){ var t=String(o.a||''), i=t.indexOf('['); if(i>0){ var j=t.indexOf(']',i); return {a:t.slice(0,i).trim(),len:t.slice(i+1,j<0?t.length:j),b:j<0?'':t.slice(j+1).trim()}; } return {a:t,len:'',b:''}; } return o; } window.spBgPartsV2028=spBgPartsV2028;
 /* v2029 [사용자 «규격에 원래 있던 규격, 품번도 원래 품번(원본)으로»] : 목록 규격 칸 = 출고 원본 규격(가장 많은 것, 여러 개면 «외 N»), 품번 칸 = 출고 원본 품번. 규격화 표기·제안 품번은 title 로 */
 function origV2029(x){ if(x.__o2029)return x.__o2029; var rw=x.rw||x.rows||[], sp=new Map(), cd=new Map(); rw.forEach(function(r){ var a=String(r.spec||'').replace(/\s+/g,' ').trim(), c=String(r.code||'').trim(); if(a)sp.set(a,(sp.get(a)||0)+1); if(c)cd.set(c,(cd.get(c)||0)+1); });
   var srt=function(m){ return Array.from(m.entries()).sort(function(a,b){ return b[1]-a[1]; }); }, S=srt(sp), C=srt(cd), L=function(A){ return A.map(function(e){ return e[0]+' ('+e[1]+'건)'; }).join('\n'); };
@@ -52197,11 +52202,12 @@ function edOpenV1596(key,anchor,ext){ edCloseV1596(); var o=null; if(ext)o={g:ex
     var r=bb.getBoundingClientRect(), x0=null; L.concat(LC).forEach(function(y){ if(y.std===src&&!x0)x0=y; });
     /* v1976 [사용자 요청 «비고란도 수정 가능하게»] : 규격 · [길이] · 비고 두 칸으로 나눠 고침. 길이 표기(L1990·(길이 없음))는 그대로 둠 */
     var nz=function(t){ return String(t==null?'':t).replace(/\s+/g,' ').trim(); };
-    var P0=window.stdPartsV1920?stdPartsV1920(src):{raw:1}, two=!P0.raw&&!!P0.a, mid='', rawB='';
+    var P0=window.stdPartsV1920?stdPartsV1920(src):{raw:1}, two=!P0.raw&&!!P0.a, mid='', rawB='', q49=noLen57&&window.spaOfV2449?spaOfV2449(src):null;   /* v2449 : 규격 경계를 정해 둔 이름(SPA│) */
     if(two){ var s0=nz(src), lm=s0.match(/(^|\s)(L\d{2,5})(?=\s|$)/); if(lm){ mid=lm[2]; s0=nz(s0.slice(0,lm.index)+lm[1]+s0.slice(lm.index+lm[0].length)); }
       if(/\(길이 없음\)/.test(s0)){ mid=nz(mid+' (길이 없음)'); s0=nz(s0.replace(/\s*\(길이 없음\)\s*/,' ')); }
       var i0=s0.indexOf(')'); if(i0<0){ var j0=s0.indexOf(' '); i0=j0<0?s0.length-1:j0-1; } rawB=nz(s0.slice(i0+1)); }
-    else { var bm=nz(src).match(/^(.*?)\s*\[([^\]]*)\]\s*(.*)$/);   /* v1979 : 규격 글자 안에 [길이]·[2100] 이 그대로 저장된 것도 규격·비고로 나눔 */
+    if(q49){ P0={a:q49.a,len:'',b:q49.b}; two=true; mid=''; rawB=q49.rest; }
+    else if(!two){ var bm=nz(src).match(/^(.*?)\s*\[([^\]]*)\]\s*(.*)$/);   /* v1979 : 규격 글자 안에 [길이]·[2100] 이 그대로 저장된 것도 규격·비고로 나눔 */
       if(bm&&nz(bm[1])){ two=true; P0={a:nz(bm[1]),len:nz(bm[2]),b:nz(bm[3])}; mid='['+bm[2]+']'; rawB=P0.b; } }
     /* v2050 [사용자 «✎ 누르면 규격이 틀리게 나옴»] : 목록 규격 칸은 원래 규격(v2029, 예 «TBC-A1 (1.6x38.5) 도장홀2»)인데 상자는 규격화 표기 앞부분(«TBC-A1 (1.6x38.5)»)을 보여 줬음
        → 원래 규격이 표기 앞부분으로 시작하면 상자 규격 칸 = 원래 규격, 비고 칸 = 원래 규격에 이미 든 낱말을 뺀 비고. 저장은 «원래 규격 [길이] 비고» 로 */
@@ -52231,22 +52237,25 @@ function edOpenV1596(key,anchor,ext){ edCloseV1596(); var o=null; if(ext)o={g:ex
     w.style.left=Math.max(8,r.left-4)+'px'; w.style.top=(r.top-5)+'px'; w.style.width=Math.min(innerWidth-16,Math.max(two?900:580,Math.min(innerWidth-r.left-16,r.width+(two?470:360))))+'px'; document.body.appendChild(w); rnBox=w;
     if(r.left-4+w.offsetWidth>innerWidth-8)w.style.left=Math.max(8,innerWidth-8-w.offsetWidth)+'px';
     var ins=w.querySelectorAll('input:not(.pcV2053)'), inp=ins[0], pcIn=w.querySelector('input.pcV2053'); inp.focus(); inp.select();
+    var spaW49=function(nv49){ var a49=nz(ins[0]&&ins[0].value); if(!a49||!nv49)return null; var d49=window.stdPartsV1920?stdPartsV1920(nv49):null; if(d49&&!d49.raw&&nz(d49.a)===a49)return null; if(nv49.indexOf(a49)!==0)return null; if(nv49.length>a49.length&&nv49.charAt(a49.length)!==' ')return null; return a49; };   /* v2449 : 저장 이름 nv 를 규격 칸 글자(a)에서 나눠야 하면 a, 첫 «)» 로 나눠도 같으면 null */
     var go=function(){ var nv;
       if(two){ var a=nz(ins[0].value), b=nz(ins[1].value); if(!a){ rnClose(); return; }
         if(osM&&a===nz(dA)&&b===nz(dB))nv=src;   /* v2050 : 원래 규격 모드에서 안 고침 */
         else if(osM&&a!==nz(P0.a)&&!noLen57){ var ms50=rm50.filter(function(t){ return nsp(a).indexOf(nsp(t))<0&&nsp(b).indexOf(nsp(t))<0; }); if(ms50.length)b=ms50.concat(b?[b]:[]).join('/');   /* 규격 칸에서 빠진 낱말(도장홀2 등)은 비고로 되돌림 */
           nv=nz([a,(mid&&mid.charAt(0)==='['?mid:'['+(P0.len||'길이')+']'),b].join(' '));   /* v2050 : 원래 규격이 «)» 뒤에도 글자가 있으면 [길이] 로 비고와 나눠 저장 */ }
-        else { if(b===nz(P0.b))b=rawB;   /* 비고 안 고쳤으면 원래 글자(띄어쓰기 구분) 그대로 */
+        else { var mv49=false; if(noLen57&&a!==nz(P0.a)&&b===nz(P0.b)&&b){ var tl49=(nsp(a).indexOf(nsp(P0.a))===0&&nz(P0.a)?nz(a.slice(nz(P0.a).length)):nz(a.slice(a.indexOf(')')+1))).split(' ').map(nsp).filter(Boolean), bt49=nz(P0.b).split('/').map(nz).filter(Boolean), kp49=bt49.filter(function(t){ return tl49.indexOf(nsp(t))<0; }); if(kp49.length!==bt49.length){ b=kp49.join(' '); mv49=true; } }   /* v2449 : 비고 낱말을 규격 칸으로 옮겨 적으면(비고는 그대로) 비고에서 뺌 — 전엔 «91 고정문용 91 고정문용» 처럼 겹침 */
+        if(!mv49&&b===nz(P0.b))b=rawB;   /* 비고 안 고쳤으면 원래 글자(띄어쓰기 구분) 그대로 */
         var ex53=a.indexOf(')')>=0&&nz(a.slice(a.indexOf(')')+1))!==''; if(a!==P0.a&&ex53&&!(mid&&mid.charAt(0)==='[')&&!noLen57)mid='['+(P0.len||'길이')+']'; if(noLen57&&mid==='[길이]')mid='';   /* v2053 : 규격에 «)» 뒤 글자(도장홀2 등)가 있으면 «규격 [길이] 비고» 로 저장해 규격이 그대로 남게 */
         nv=(a===P0.a&&b===rawB)?src:nz([a,mid,b].join(' ')); } }
       else nv=nz(inp.value);
       var pcNew53=pcIn?nz(pcIn.value).replace(/\s+/g,''):'', pcCh53=!!pcNew53&&pcNew53!==pc053; if(pcCh53)pcSel=pcNew53;   /* v2053 : 품번 칸 */
       var pcCh=!!pcSel&&pcSel!==pc0;   /* v2044 */
+      if(two&&noLen57&&nv&&nz(nv)===nz(src)&&!pcCh){ var Mb49=state.nsStdEdit=(state.nsStdEdit&&typeof state.nsStdEdit==='object')?state.nsStdEdit:{}, kb49='SPA│'+nz(nv), wb49=spaW49(nz(nv)), cb49=typeof Mb49[kb49]==='string'?Mb49[kb49]:null; if(wb49!==cb49){ var pb49=Object.assign({},Mb49); if(wb49)Mb49[kb49]=wb49; else delete Mb49[kb49]; try{ if(typeof window.nsJournalNowV2097==='function')window.nsJournalNowV2097(pb49); }catch(_e){} try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} rnClose(); try{ drawL(); }catch(_e){} return; } }   /* v2449 : 이름은 그대로고 규격·비고 경계만 바뀐 경우(비고 낱말을 규격 칸으로 옮김) */
       if(!nv||(nv===src&&!pcCh)){ rnClose(); return; }
       var hit=null; L.concat(LC).forEach(function(y){ if(y.std===nv&&!hit)hit=y; });
       if(!hit&&window.stdFmtV1920&&String(nv).indexOf('[')>0){ var q53=window.spBgPartsV2028(nv); L.concat(LC).forEach(function(y){ if(hit||y.std===src)return; var r53=window.spBgPartsV2028(y.std); if(nz(r53.a)===nz(q53.a)&&nz(r53.b)===nz(q53.b)&&nz(r53.len)===nz(q53.len))hit=y; }); if(hit)nv=hit.std; }   /* v2053 : 정한 규격 이름은 규격·비고가 똑같을 때만 합침(보이는 표기만 같은 다른 규격에 흡수되지 않게) */
       else if(!hit&&window.stdFmtV1920){ var f=stdFmtV1920(nv); L.concat(LC).forEach(function(y){ if(!hit&&y.std!==src&&stdFmtV1920(y.std)===f)hit=y; }); if(hit)nv=hit.std; }   /* 보이는 표기가 같은 규격(띄어쓰기·«/» 차이)이면 그 규격으로 합침 */
-      rnClose(); SEL.clear(); SEL.add(src); si.value=nv; pcMan=true; pi.value=pcSel?pcSel:(hit?(hit.pc||''):((x0&&x0.pc)||'')); window.__pre97V2097=Object.assign({},state.nsStdEdit||{}); if(pcCh53){ var M53=state.nsStdEdit=(state.nsStdEdit&&typeof state.nsStdEdit==='object')?state.nsStdEdit:{}; M53['PCM│'+(g.name||'')+'│'+pcSel]=Date.now(); } d.__rnV1932=nv; save(false); };   /* v2115 [사용자 «비고 수정·저장 뒤 수정한 품목에 그대로»] : 전엔 기준(★) 줄이 아닌 줄을 고치면 저장 뒤 기준 줄로 돌아갔음 → 고친 줄을 선택 */
+      rnClose(); SEL.clear(); SEL.add(src); si.value=nv; pcMan=true; pi.value=pcSel?pcSel:(hit?(hit.pc||''):((x0&&x0.pc)||'')); window.__pre97V2097=Object.assign({},state.nsStdEdit||{}); if(pcCh53){ var M53=state.nsStdEdit=(state.nsStdEdit&&typeof state.nsStdEdit==='object')?state.nsStdEdit:{}; M53['PCM│'+(g.name||'')+'│'+pcSel]=Date.now(); } if(two&&noLen57){ var M49=state.nsStdEdit=(state.nsStdEdit&&typeof state.nsStdEdit==='object')?state.nsStdEdit:{}, nv49=nz(nv), w49=spaW49(nv49); if(w49){ if(M49['SPA│'+nv49]!==w49)M49['SPA│'+nv49]=w49; } else if(M49['SPA│'+nv49]!=null&&nz(ins[0].value))delete M49['SPA│'+nv49]; }   /* v2449 : 규격 칸 경계 기억(첫 «)» 로 나눈 것과 다를 때만) */ d.__rnV1932=nv; save(false); };   /* v2115 [사용자 «비고 수정·저장 뒤 수정한 품목에 그대로»] : 전엔 기준(★) 줄이 아닌 줄을 고치면 저장 뒤 기준 줄로 돌아갔음 → 고친 줄을 선택 */
     Array.prototype.forEach.call(pcIn?Array.prototype.concat.call([],Array.prototype.slice.call(ins),[pcIn]):ins,function(el){ el.addEventListener('keydown',function(e){ e.stopPropagation(); if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); go(); } else if(e.key==='Escape'){ e.preventDefault(); rnClose(); } }); });
     if(pcIn)pcIn.addEventListener('blur',function(){ setTimeout(function(){ if(rnBox===w&&!w.contains(document.activeElement))rnClose(); },150); });
     var exT55=function(a){ a=nz(a); var i=a.indexOf(')'); return i<0?[]:nz(a.slice(i+1)).split(' ').map(nz).filter(Boolean); };
