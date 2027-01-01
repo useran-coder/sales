@@ -659,7 +659,7 @@ body.selm #thumbs .oc .tx,body.selm #thumbs .oc .txe{display:none!important}
            datasets(출고 줄) · settings(priceSets 단가표, packUnitV1901 포장단위) · auth_v1(로그인)
    - 글자 읽기(OCR): 브라우저 안에서 Tesseract(한글+영문) — 파일이 밖으로 나가지 않음
    ═══════════════════════════════════════════════════════════════ */
-var VER='od-v91';
+var VER='od-v92';
 /* od-v70 [사용자 요청] 주문서 함 카드로 고른 주문서(쪽)의 줄 = 행 전체 표시(tr.curp) — 여러 쪽 파일(이 주문서)·전체 업체별 둘 다, 첫 줄로 스크롤 */
 function curpOn(){var P=PAGES[CUR];if(!P)return false;if(VIEW==='all')return true;return !!(P.file&&P.file.n>1);}
 function curpGo(){setTimeout(function(){var tw=$('#tblWrap'),t=tw&&tw.querySelector('tr.curp');if(!tw)return;if(!t){if(VIEW==='one')tw.scrollTop=0;return;}
@@ -2564,15 +2564,23 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
   }
   var n=0,iv=setInterval(function(){n++;if(typeof CAT!=='undefined'&&CAT.length){clearInterval(iv);setTimeout(function(){run().catch(function(e){console.warn('규격화',e);}).then(function(){try{odBoot('ir');}catch(e){}});},300);}else if(n>240)clearInterval(iv);},250);
 })();</script>
+<script id="dbf-upd-v1">
+/* 2027-01-01 [사용자 «업데이트가 있으면 바로 새로고침 하지 말고 팝업창에서 내가 선택, 수정 내용도 표시»] 공통 팝업 bookmark/upd.js
+   수정 내용 = 이 저장소 notes.json (새 버전 올릴 때 맨 앞에 추가, 없으면 커밋 제목). 저절로 새로고침하는 코드 넣지 말 것 */
+window.dbfUpdAsk=function(o,fb){ try{ if(window.top!==window)return; }catch(_e){ return; } if(window.dbfUpd){ window.dbfUpd(o); return; }
+  var s=document.createElement('script'); s.src='https://useran-coder.github.io/bookmark/upd.js?d='+new Date().toISOString().slice(0,10); s.onload=function(){ window.dbfUpd?window.dbfUpd(o):fb&&fb(); }; s.onerror=function(){ fb&&fb(); }; document.head.appendChild(s); };
+</script>
 <script id="od-new-version">
 /* 새 버전 알림 (매출분석 v1128·v1176 과 같은 카드): 20초 뒤·5분마다·창 돌아올 때 서버 order.html 의 VER 비교
-   열린 주문서가 없고 1분 넘게 손대지 않았으면 바로 새로고침, 아니면 가운데 카드(나중에 | 새로고침) — 새로고침하면 붙여넣은 주문서는 사라짐 */
+   od-v92: 저절로 새로고침 안 함 → 수정 내용 팝업(나중에 | 지금 업데이트) */
 (function(){
   var HERE=String(typeof VER!=='undefined'?VER:''),busy=false,shownFor='',lastInput=Date.now();
   ['pointerdown','keydown','input','wheel'].forEach(function(ev){document.addEventListener(ev,function(){lastInput=Date.now();},{capture:true,passive:true});});
   function bn(v){return +(String(v).match(/(\d+)\s*$/)||[0,0])[1];}
   function onPages(){try{return location.protocol==='https:'&&/\.github\.io$/i.test(location.hostname);}catch(e){return false;}}
-  function card(ver){var b=document.getElementById('odNewVer');
+  function goNow(){var go=function(){location.reload();};try{window.odSaveNow?window.odSaveNow().then(go,go):go();}catch(e){go();}}
+  function card(ver){var n=(typeof PAGES!=='undefined'&&PAGES.length)||0;if(window.dbfUpdAsk)window.dbfUpdAsk({ver:ver,from:HERE,repo:'sales',path:'order.html',notes:'notes-order.json',note:n?'열린 주문서 '+n+'장은 이 PC에 보관됨 · 업데이트 뒤 그대로 열림':'',go:goNow},function(){card0(ver);});else card0(ver);}
+  function card0(ver){var b=document.getElementById('odNewVer');
     if(!b){b=document.createElement('div');b.id='odNewVer';b.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.28);display:flex;align-items:center;justify-content:center;padding:16px';document.body.appendChild(b);}
     var n=(typeof PAGES!=='undefined'&&PAGES.length)||0;
     b.style.display='flex';
@@ -2593,10 +2601,6 @@ loadData().then(function(ok){if(ok){try{odBoot('ds');if(!CAT.length)odBoot('ir')
     fetch(location.origin+location.pathname+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){
       var m=t&&t.match(/var VER='([^']+)'/),there=m?m[1]:'';
       if(!there||bn(there)<=bn(HERE))return;
-      var open=(typeof PAGES!=='undefined'&&PAGES.length)||0,idle=Date.now()-lastInput>60000;
-      /* od-v81: 열린 주문서는 이 PC 저장(IndexedDB)·서버에 남으므로, 읽는 중·동기화 중이 아니고 1분 안 만지면 저장 후 바로 새로고침(전엔 주문서 열려 있으면 옛 버전 그대로 → PC마다 화면 달랐음) */
-      var reading=(typeof PAGES!=='undefined')&&PAGES.some(function(p){return !p.fin&&!p.remote;}),st=document.getElementById('omSt'),syncing=st&&/\brun\b/.test(st.className||''),popOpen=document.querySelector('#qe.on')||(document.getElementById('pop')||{style:{}}).style.display==='flex'||!!document.querySelector('input:focus,textarea:focus');
-      if(idle&&(!open||(window.odSaveNow&&!reading&&!syncing&&!popOpen))){var go=function(){location.reload();};if(!open)go();else window.odSaveNow().then(go,go);return;}
       if(shownFor!==there){shownFor=there;card(there);}
     }).catch(function(){}).then(function(){busy=false;});}
   if(onPages()){setTimeout(check,20000);setInterval(check,60*1000);
