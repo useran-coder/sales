@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2453';
+<script>window.APP_BUILD='v2454';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -71721,6 +71721,9 @@ html.crmOnlyV1831 .dbfm-btn{display:flex!important;z-index:2147481500!important;
 /* v2452 지도 전체 화면 */
 #crmV1831.mpFullOn .cr-body{will-change:auto!important;transform:none!important}
 #crmV1831 .rgm-l.mpFull{position:fixed!important;inset:0!important;z-index:2147482000;min-height:0!important;border:0;background:#fff}
+
+/* v2454 2D 간단히 — 위성일 때 흐리게 */
+#crmV1831 .mpSeg.mpOff{opacity:.45;pointer-events:none}
 </style>
 <script id="v1831-crm">
 /* v1831 : 고객관리 전용 화면 (https://useran-coder.github.io/sales/crm.html · 비상 주소 /sales/?crm=1)
@@ -72419,7 +72422,7 @@ function rgMapHtml(m){
   var tot=R0.arr.reduce(function(s,x){ return s+x.cy; },0)||1, nC=R0.arr.reduce(function(s,x){ return s+x.n; },0);
   var h='<div class="fbar"><input type="search" id="crRgQ" placeholder="🔍 업체 검색 (거래처명·대표자·주소)" autocomplete="off" value="'+esc(S.rgQ||'')+'"><div class="chips"><button class="chip'+(!S.rgK?' on':'')+'" data-rgk="">전체 <b>'+all.length+'</b></button>'
    +KW_ORDER.concat(kc['미입력']?['미입력']:[]).filter(function(k){ return kc[k]; }).map(function(k){ var on=S.rgK===k, c=KW_COL[k]; return '<button class="chip'+(on?' on':'')+'" data-rgk="'+k+'" style="'+(on?'background:'+c+';border-color:'+c+';color:#fff':'color:'+c+';border-color:'+c+'66')+'"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+(on?'#fff':c)+'"></i>'+k+' <b>'+kc[k]+'</b></button>'; }).join('')
-   +'</div><span class="sp"></span>'+(S.rgQ?'<span class="muted" style="font-size:12px">검색 결과 '+all.length+'곳 · 시·군·구 '+R0.arr.length+'</span>':'')+'<button class="btn" data-rgfit="1" title="권역·검색·선택 풀고 전국 지도">⤢ 전체 보기</button></div>';
+   +'</div><span class="sp"></span>'+(S.rgQ?'<span class="muted" style="font-size:12px">검색 결과 '+all.length+'곳 · 시·군·구 '+R0.arr.length+'</span>':'')+'<button class="btn" data-rgfull="1" title="지도를 브라우저 전체 화면으로 (Esc 로 닫기)">⛶ 지도 전체 화면</button></div>';
   h+='<div class="card mb rgmap"><div class="rgm-l"><div id="crMap"></div><div id="crMap3"></div>'+mpBarHtml()+'<div class="rgleg">원 크기 = 올해 매출 · 색 = 권역 · 점선 원 = 시·군 주소가 없어 도 중심에 표시</div></div>'
    +'<div class="rgm-r"><div class="rgm-hd"><b>'+(S.rgK||'전체')+' 시·군·구</b>'+(S.rgQ?'<span class="bg" style="background:#eef2ff;color:#3730a3">검색</span>':'')+'<span class="muted">'+R0.arr.length+'곳 · 거래처 '+nC+'</span></div>'
    
@@ -72479,15 +72482,28 @@ function mp2dBase(Lf,mp){ /* 2D 바탕: 회색(기본)·일반·어둡게·위�
     '어둡게':{t:[Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,className:'tlDarkV2445',attribution:'&copy; OpenStreetMap'})],dk:1},
     '위성':{t:[Lf.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Tiles &copy; Esri'})],ko:1,koAll:1,dk:1}
   };
-  var cur=null, el=mp.getContainer();
+  var cur=null, el=mp.getContainer(), vl=null, vk='';
+  /* v2454 [stated «2D 일 때도 3D처럼 간단히»] 2D 간단히 = OpenFreeMap 벡터 지도를 Leaflet 층으로(maplibre-gl-leaflet) 그려 3D 와 같은 간단히 적용. 위성(사진)은 안 됨 */
+  var vOn=function(){ return MPS.sp!==0&&cur!=='위성'; };
+  var vDel=function(){ if(vl){ try{ mp.removeLayer(vl); }catch(_e){} vl=null; vk=''; MAPS.gl2=null; } };
+  var vSet=function(){ var b=B[cur]; if(!b)return; var want=vOn()?cur:'';
+    if(!want){ vDel(); b.t.forEach(function(t){ if(!mp.hasLayer(t))t.addTo(mp); }); return; }
+    if(vl&&vk===want)return;
+    needGlL(function(){ if(!vOn()||cur!==want||MAPS.map!==mp)return; vDel();
+      var pal=want==='어둡게'?'dark':want==='회색'?'gray':'light';
+      vl=W.L.maplibreGL({style:GL_STY[pal==='dark'?'어둡게':'밝게'],attributionControl:false}); vk=want; vl.addTo(mp);
+      var g=vl.getMaplibreMap(); g.__pal=pal; MAPS.gl2=g;
+      g.on('style.load',function(){ g.__ok=1; g.__vis={}; g.__flt={}; glKo(g); glBase(g,false); glSimple(g); if(vl&&vl.getMaplibreMap()===g)B[vk].t.forEach(function(t){ if(mp.hasLayer(t))mp.removeLayer(t); }); });
+      setTimeout(function(){ if(vl&&vl.getMaplibreMap()===g&&!g.__ok){ vDel(); B[cur].t.forEach(function(t){ if(!mp.hasLayer(t))t.addTo(mp); }); toast('간단히 지도 자료를 받지 못함 · 일반 지도로 표시'); } },12000);
+    },function(){ toast('간단히 지도 프로그램을 불러오지 못함 · 일반 지도로 표시'); }); };
   var zf=function(){ var b=B[cur]; if(!b||!mp._loaded)return; var z=mp.getZoom(), useKo=b.ko&&(b.koAll||z<9);
     [ko1,ko2].forEach(function(g){ if(mp.hasLayer(g))mp.removeLayer(g); });
     if(useKo){ ko1.addTo(mp); if(z>=7.5)ko2.addTo(mp); }
     if(b.lb){ var on=b.lbAll||!useKo; if(on&&!mp.hasLayer(b.lb))b.lb.addTo(mp); if(!on&&mp.hasLayer(b.lb))mp.removeLayer(b.lb); } };
   var set=function(k){ if(!B[k])k='회색'; if(cur&&B[cur]){ B[cur].t.forEach(function(t){ mp.removeLayer(t); }); if(B[cur].lb&&mp.hasLayer(B[cur].lb))mp.removeLayer(B[cur].lb); }
-    cur=k; B[k].t.forEach(function(t){ t.addTo(mp); }); el.classList.toggle('mpDk',!!B[k].dk); MPS.b2=k; mpSave(); zf();
+    cur=k; if(!(vOn()&&vl&&vk===k))B[k].t.forEach(function(t){ t.addTo(mp); }); el.classList.toggle('mpDk',!!B[k].dk); MPS.b2=k; mpSave(); zf(); vSet(); mpBarUpd();
     $$('.mpBar [data-mpb]').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-mpb')===k); }); };
-  mp.on('zoomend',zf); mp.on('load',function(){ setTimeout(zf,0); }); MAPS.set2d=set; set(MPS.b2||'회색');
+  mp.on('zoomend',zf); mp.on('load',function(){ setTimeout(zf,0); }); MAPS.set2d=set; MAPS.sp2d=vSet; set(MPS.b2||'회색');
 }
 /* ── 3D 지도 (MapLibre GL) ── */
 function needGl(cb,fail){
@@ -72499,6 +72515,11 @@ function needGl(cb,fail){
   sc.onerror=function(){ var q=MAPS.glq||[]; MAPS.glq=null; sc.remove(); q.forEach(function(f){ try{ f[1]&&f[1](); }catch(_e){} }); };
   D.head.appendChild(sc);
 }
+function needGlL(cb,fail){ needGl(function(){ if(W.L&&W.L.maplibreGL)return cb(); if(MAPS.gllq){ MAPS.gllq.push([cb,fail]); return; } MAPS.gllq=[[cb,fail]];
+  var sc=D.createElement('script'); sc.src='https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js';
+  sc.onload=function(){ var q=MAPS.gllq||[]; MAPS.gllq=null; q.forEach(function(f){ try{ f[0](); }catch(e){ console.error('[crm map]',e); } }); };
+  sc.onerror=function(){ var q=MAPS.gllq||[]; MAPS.gllq=null; sc.remove(); q.forEach(function(f){ try{ f[1]&&f[1](); }catch(_e){} }); };
+  D.head.appendChild(sc); },fail); }
 var GL_STY={'밝게':'https://tiles.openfreemap.org/styles/liberty','어둡게':'https://tiles.openfreemap.org/styles/dark'};
 function glRemove(){ if(MAPS.gl){ try{ MAPS.gl.remove(); }catch(_e){} MAPS.gl=null; } MAPS.glPop=null; }
 function glHex(p,rm){ var lat=p[0], lng=p[1], dy=rm/111320, dx=rm/(111320*Math.cos(lat*Math.PI/180)), c=[]; for(var k=0;k<=6;k++){ var a=Math.PI/3*k+Math.PI/6; c.push([lng+dx*Math.cos(a),lat+dy*Math.sin(a)]); } return [c]; }
@@ -72514,9 +72535,9 @@ function glKo(gl){ /* 지명 한글 우선 (OpenMapTiles name:ko → name) */
 function glSimple(gl){ /* v2448 [stated «간단히→자세히→간단히 하면 이전 상태로 안 됨», «간단히 = 도로·물·건물·경계선도 숨김»]
    원인: 자세히/간단히·밝게/어둡게를 setStyle(같은 주소) 로 바꿨는데 MapLibre 는 같은 스타일이면 차이만 적용하고 style.load 를 안 내서 한글 지명·간단히·거래처 층이 다시 안 붙었음.
    고침: 스타일을 다시 받지 않고 층 보이기만 켜고 끔(처음 상태 기억). 간단히 = 바탕색 + 도·시 이름 + 거래처만 */
-  var on=MPS.sp!==0, L=gl.getStyle().layers||[], V=gl.__vis||(gl.__vis={}), F=gl.__flt||(gl.__flt={});
+  var on=gl.__pal?true:MPS.sp!==0, L=gl.getStyle().layers||[], V=gl.__vis||(gl.__vis={}), F=gl.__flt||(gl.__flt={});
   ['crProv','crWater','crCoast'].forEach(function(k){ try{ if(gl.getLayer(k))gl.setLayoutProperty(k,'visibility',on?'visible':'none'); }catch(_e){} });
-  if(MPS.gs==='어둡게')L.forEach(function(l){ if(l.type==='symbol'&&l['source-layer']==='place'){ try{ gl.setPaintProperty(l.id,'text-color','#e8edf5'); gl.setPaintProperty(l.id,'text-halo-color','#0b1220'); gl.setPaintProperty(l.id,'text-halo-width',1.6); }catch(_e){} } }); /* v2452 [stated «어둡게 글자 잘 보이게»] */
+  if(glPal(gl)==='dark')L.forEach(function(l){ if(l.type==='symbol'&&l['source-layer']==='place'){ try{ gl.setPaintProperty(l.id,'text-color','#e8edf5'); gl.setPaintProperty(l.id,'text-halo-color','#0b1220'); gl.setPaintProperty(l.id,'text-halo-width',1.6); }catch(_e){} } }); /* v2452 [stated «어둡게 글자 잘 보이게»] */
   L.forEach(function(l){ var id=l.id, sl=l['source-layer']||''; if(/^cr/.test(id))return;
     if(!(id in V))V[id]=(l.layout&&l.layout.visibility)||'visible';
     var keep=l.type==='background'||(sl==='place'&&l.type==='symbol'&&/state|province|city|capital|country/.test(id)&&!/town|village|suburb|hamlet|neighbo|other|island|quarter/.test(id));
@@ -72524,14 +72545,19 @@ function glSimple(gl){ /* v2448 [stated «간단히→자세히→간단히 하�
     if(sl==='place'&&/state|province/.test(id)){ if(!(id in F))F[id]={f:l.filter,z:[l.minzoom==null?0:l.minzoom,l.maxzoom==null?24:l.maxzoom]};
       try{ if(on){ gl.setFilter(id,['in',['get','class'],['literal',['state','province']]]); gl.setLayerZoomRange(id,5,12); } else { gl.setFilter(id,F[id].f||null); gl.setLayerZoomRange(id,F[id].z[0],F[id].z[1]); } }catch(_e){} } });
 }
-function glLayers(gl){
-  var dk=MPS.gs==='어둡게', src=Object.keys(gl.getStyle().sources||{}).filter(function(k){ return gl.getStyle().sources[k].type==='vector'; })[0];
+function glPal(gl){ return gl.__pal||(MPS.gs==='어둡게'?'dark':'light'); }
+function glBase(gl,b3){ /* 간단히용 물·해안선·시도 경계 (3D·2D 간단히 같이 씀) */
+  var pal=glPal(gl), dk=pal==='dark', gy=pal==='gray', src=Object.keys(gl.getStyle().sources||{}).filter(function(k){ return gl.getStyle().sources[k].type==='vector'; })[0];
   var has3d=(gl.getStyle().layers||[]).some(function(l){ return l.type==='fill-extrusion'; });
-  if(!has3d&&src){ try{ gl.addLayer({id:'bld3dV',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:13,paint:{'fill-extrusion-color':dk?'#2b3147':'#d6d9e0','fill-extrusion-height':['coalesce',['get','render_height'],12],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.85}}); }catch(_e){} }
+  if(b3&&!has3d&&src){ try{ gl.addLayer({id:'bld3dV',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:13,paint:{'fill-extrusion-color':dk?'#2b3147':'#d6d9e0','fill-extrusion-height':['coalesce',['get','render_height'],12],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.85}}); }catch(_e){} }
   if(src){ try{ var fs=(gl.getStyle().layers||[]).filter(function(l){ return l.type==='symbol'; })[0]; /* v2452 [stated «바다·육지 경계 잘 보이게»] 간단히용 물(crWater)·해안선(crCoast) */
-    gl.addLayer({id:'crWater',type:'fill',source:src,'source-layer':'water',layout:{visibility:'none'},paint:{'fill-color':dk?'#123a63':'#9ec5f0'}},fs&&fs.id);
-    gl.addLayer({id:'crCoast',type:'line',source:src,'source-layer':'water',layout:{visibility:'none','line-join':'round'},paint:{'line-color':dk?'#5fa8f5':'#3b74c4','line-width':['interpolate',['linear'],['zoom'],5,.8,9,1.4,13,2]}},fs&&fs.id); }catch(_e){} }
+    gl.addLayer({id:'crWater',type:'fill',source:src,'source-layer':'water',layout:{visibility:'none'},paint:{'fill-color':dk?'#123a63':gy?'#cdd9e6':'#9ec5f0'}},fs&&fs.id);
+    gl.addLayer({id:'crCoast',type:'line',source:src,'source-layer':'water',layout:{visibility:'none','line-join':'round'},paint:{'line-color':dk?'#5fa8f5':gy?'#5b7394':'#3b74c4','line-width':['interpolate',['linear'],['zoom'],5,.8,9,1.4,13,2]}},fs&&fs.id); }catch(_e){} }
   if(src){ try{ gl.addLayer({id:'crProv',type:'line',source:src,'source-layer':'boundary',filter:['all',['==',['get','admin_level'],4],['!=',['get','maritime'],1]],layout:{visibility:'none','line-join':'round'},paint:{'line-color':dk?'#94a3b8':'#7c8799','line-width':['interpolate',['linear'],['zoom'],5,1,9,1.6,13,2.4],'line-opacity':.85}}); }catch(_e){} } /* v2451 [stated «도 구분선 표시»] 간단히에서 시·도 경계(admin_level 4) 실선 */
+  if(gy)(gl.getStyle().layers||[]).forEach(function(l){ if(l.type==='background'){ try{ gl.setPaintProperty(l.id,'background-color','#f3f4f6'); }catch(_e){} } });
+}
+function glLayers(gl){
+  var dk=glPal(gl)==='dark'; glBase(gl,true);
   var d=glData();
   gl.addSource('crPts',{type:'geojson',data:d.pts}); gl.addSource('crCols',{type:'geojson',data:d.cols});
   gl.addLayer({id:'crCol',type:'fill-extrusion',source:'crCols',layout:{visibility:MPS.bar===0?'none':'visible'},paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.82}});
@@ -72569,8 +72595,8 @@ function glMount(){
 }
 function mpBarHtml(){ var m=MPS.m==='3d'?'3d':'2d', b2=MPS.b2||'회색', gs=MPS.gs||'밝게';
   var seg=function(a,k,cur){ return a.map(function(v){ return '<button type="button" data-'+k+'="'+v[0]+'" class="'+(v[0]===cur?'on':'')+'" title="'+(v[2]||'')+'">'+v[1]+'</button>'; }).join(''); };
-  var fu=!!D.querySelector('.rgm-l.mpFull'); return '<div class="mpBar"><span class="mpSeg">'+seg([['2d','🗺 2D'],['3d','🏙 3D']],'mpm',m)+'</span><span class="mpSeg"><button type="button" data-mpfull="1" class="'+(fu?'on':'')+'" title="지도를 브라우저 전체 화면으로 (Esc 로 닫기)">'+(fu?'✕ 전체 화면 닫기':'⛶ 전체 화면')+'</button></span>'
-   +(m==='2d'?'<span class="mpSeg">'+seg([['회색','회색'],['일반','일반'],['어둡게','어둡게'],['위성','위성']],'mpb',b2)+'</span>'
+  var fu=!!D.querySelector('.rgm-l.mpFull'); return '<div class="mpBar"><span class="mpSeg">'+seg([['2d','🗺 2D'],['3d','🏙 3D']],'mpm',m)+'</span><span class="mpSeg"><button type="button" data-mpfull="1" class="'+(fu?'on':'')+'" title="지도를 브라우저 전체 화면으로 (Esc 로 닫기)">'+(fu?'✕ 전체 화면 닫기':'⛶ 전체 화면')+'</button><button type="button" data-mpfit="1" title="권역·검색·선택 풀고 전국 지도">⤢ 전국</button></span>'
+   +(m==='2d'?'<span class="mpSeg">'+seg([['회색','회색'],['일반','일반'],['어둡게','어둡게'],['위성','위성']],'mpb',b2)+'</span><span class="mpSeg'+(b2==='위성'?' mpOff':'')+'">'+seg([['1','🧹 간단히',b2==='위성'?'위성(사진)은 간단히 안 됨':'도로명·산·동네 이름 숨김, 도·시 이름만'],['0','🔍 자세히','지도 내용 모두 보기']],'mpsp',MPS.sp===0?'0':'1')+'</span>'
      :'<span class="mpSeg">'+seg([['밝게','밝게'],['어둡게','어둡게']],'mpg',gs)+'</span><span class="mpSeg">'+seg([['1','📊 매출 막대','매출만큼 높이'],['0','● 원','원 크기 = 매출']],'mpbar',MPS.bar===0?'0':'1')+'</span><span class="mpSeg">'+seg([['t','↗ 기울이기','3D 시점'],['f','⬜ 평면','위에서 보기']],'mpv','')+'</span><span class="mpSeg">'+seg([['1','🧹 간단히','도로명·산·동네 이름 숨김, 도·시 이름만'],['0','🔍 자세히','지도 내용 모두 보기']],'mpsp',MPS.sp===0?'0':'1')+'</span>')
    +'</div>'; }
 function mpFull(on){ var h=D.querySelector('.rgm-l'), r=D.getElementById('crmV1831'); if(!h)return; if(on==null)on=!h.classList.contains('mpFull'); /* v2452 [stated «지도 브라우저 전체보기»] */
@@ -72585,7 +72611,8 @@ function mpClick(e){ var t=e.target.closest&&e.target.closest('.mpBar button'); 
   if((v=t.getAttribute('data-mpg'))){ MPS.gs=v; mpSave(); mpBarUpd(); if(MAPS.gl){ if(MAPS.glPop)MAPS.glPop.remove(); MAPS.gl.setStyle(GL_STY[v],{diff:false}); } return; }
   if((v=t.getAttribute('data-mpbar'))){ MPS.bar=+v; mpSave(); mpBarUpd(); var gl=MAPS.gl; if(gl){ try{ gl.setLayoutProperty('crCol','visibility',v==='1'?'visible':'none'); gl.setLayoutProperty('crPt','visibility',v==='1'?'none':'visible'); }catch(_e){} if(v==='1'&&gl.getPitch()<30)gl.easeTo({pitch:55,duration:600}); } return; }
   if(t.getAttribute('data-mpfull')){ mpFull(); return; }
-  if((v=t.getAttribute('data-mpsp'))){ MPS.sp=+v; mpSave(); mpBarUpd(); if(MAPS.gl&&MAPS.gl.__ok)glSimple(MAPS.gl); return; }
+  if((v=t.getAttribute('data-mpsp'))){ MPS.sp=+v; mpSave(); mpBarUpd(); if(MPS.m==='3d'){ if(MAPS.gl&&MAPS.gl.__ok)glSimple(MAPS.gl); } else if(MAPS.sp2d)MAPS.sp2d(); return; }
+  if(t.getAttribute('data-mpfit')){ if(MAPS.map)MAPS.map.closePopup(); if(MAPS.glPop)MAPS.glPop.remove(); if(S.rgK||S.rgQ||S.rgSel){ S.rgK=''; S.rgQ=''; S.rgSel=null; MAPS.view=null; render._keep=true; render(); } else rgFit(); return; }
   if((v=t.getAttribute('data-mpv'))&&MAPS.gl){ MAPS.gl.easeTo(v==='t'?{pitch:60,bearing:MAPS.gl.getBearing()||-15,duration:700}:{pitch:0,bearing:0,duration:700}); }
 }
 /* v1913 : 거래처 상세 창 지역(📍) 누르면 → 지역 분포 지도에서 그 거래처 주소 위치로 이동·말풍선(그 거래처 맨 위·강조) */
@@ -72903,6 +72930,7 @@ function bind(r){
       var rk=t.closest('[data-rgk]'); if(rk){ S.rgK=rk.getAttribute('data-rgk'); S.rgSel=null; MAPS.view=null; render._keep=true; render(); return; }
       if(t.closest('[data-rgclr]')){ S.rgSel=null; rgSelUpd(); if(MAPS.map)MAPS.map.closePopup(); return; }
       var rgo=t.closest('[data-rggo]'); if(rgo){ S.rg=rgo.getAttribute('data-rggo'); S.abc='';S.abcA='';S.gr='';S.st='';S.pm=null;S.person='';S.cls='';S.q=''; go('acc'); return; }
+      if(t.closest('[data-rgfull]')){ mpFull(true); return; } /* v2454 [stated «지도 밖 전체보기 버튼 안 됨»] 원인 = 전국 맞춤 기능이라 이미 전국이면 변화 없음 → 지도 전체 화면으로, 전국 맞춤은 지도 안 «⤢ 전국» */
       if(t.closest('[data-rgfit]')){ if(MAPS.map)MAPS.map.closePopup(); if(S.rgK||S.rgQ||S.rgSel){ S.rgK=''; S.rgQ=''; S.rgSel=null; MAPS.view=null; render._keep=true; render(); } else rgFit(); return; }
       var ri=t.closest('[data-rgi]'); if(ri){ rgAct(+ri.getAttribute('data-rgi'),true); return; }
       var rg=t.closest('tr[data-rg]'); if(rg){ var k6=rg.getAttribute('data-rg'); if(S.rgSel&&S.rgSel.t==='sd'&&S.rgSel.k===k6)S.rgSel=null; else { S.rgSel={t:'sd',k:k6}; rgSdFly(k6); } if(MAPS.map)MAPS.map.closePopup(); rgSelUpd(); return; } }
