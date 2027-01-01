@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2455';
+<script>window.APP_BUILD='v2456';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -59221,6 +59221,32 @@ document.addEventListener('click',function(e){try{var el=e.target;if(!el||el.nod
 var LK='nsLedgerV2364', TTL=7*864e5, mem={}, lsOk=true;
 var LG={snap:null,bRef:undefined,act:0,auto:{},push:0,log:[],q:0}, REC={};   /* v2440 : 이 창에서 방금(60초) 사용자가 저장한 칸 = 장부와 별개로 창 메모리에 */
 window.__nsRecV2440=REC; window.__nsRecLogV2440=[];
+/* v2456 [사용자 «비고를 수정했는데 다시 이전 상태로, 같은 요청만 100번 넘음, 이번에 진짜 해결»] 서버 기록 확인 : ✎ 저장(T 540708) 뒤 17초 만에 같은 창이 옛 이름(IR·MRG)과 지운 확정(FIX)을 «새로 고친 값»으로 다시 올림(T 557965, 값은 옛것).
+   지금까지는 «되돌린 범인»을 하나씩 찾아 막았음(v2435 지움·v2440 60초·v2413 다른 창) → 범인이 바뀔 때마다 재발.
+   새 규칙(범인과 상관없이) : 사용자가 ✎·확정·숨김·합치기·빼기로 직접 저장하면 그 칸의 «바꾸기 전 값»을 nsIntV2456 에 14일 기억(같은 PC 창 공유).
+   ① 어느 코드든 그 칸을 «사용자가 버린 옛 값»으로 되돌리면 명시 저장 말고는 즉시 사용자 값으로 되살리고 절대 서버로 안 보냄
+   ② 서버에 그 옛 값이 더 늦은 시각으로 올라가 있으면(옛 버전 창 등) 사용자 값을 더 늦은 시각으로 다시 올림
+   ③ 다른 PC 새 버전에서 직접 고친 값(옛 값 목록에 없는 값 또는 새 버전의 명시 저장)은 그대로 받음 */
+var IK='nsIntV2456', ITTL=14*864e5, imem={}, iOk=true;
+function ird(){ if(!iOk)return imem; try{ var v=JSON.parse(localStorage.getItem(IK)||'{}'); imem=(v&&typeof v==='object')?v:{}; }catch(_e){} return imem; }
+function iwr(I){ imem=I; if(!iOk)return; try{ localStorage.setItem(IK,JSON.stringify(I)); }catch(_e){ iOk=false; } }
+function jk(v){ return (v===undefined||v===null)?'U':JSON.stringify(v); }
+function ilog(o){ try{ o.t=Date.now(); var A=window.__nsIntLogV2456=window.__nsIntLogV2456||[]; A.push(o); if(A.length>80)A.shift(); }catch(_e){} }
+function setLocal(m,k,v){ if(v==null)delete m[k]; else m[k]=v; if(LG.snap){ if(v==null)delete LG.snap[k]; else LG.snap[k]=v; } }
+function intGuard(m,B){ var I=ird(), now=Date.now(), ch=0, ich=false, L=null, my=String(wid()).split('·')[0];
+  Object.keys(I).forEach(function(k){ var e=I[k]; if(!e||now-(+e.at||0)>ITTL){ delete I[k]; ich=true; return; }
+    var want=jk(e.v), old=e.old||[], cur=jk(m[k]);
+    if(B){ var sT=+B['T│'+k]||0, sv=jk(B[k]);
+      if(sv!==want&&sT>(+e.t||0)){ var by=String(B['W│'+k]||''), bm=/·v(\d+)·/.exec(by), bb=bm?+bm[1]:0;
+        if(old.indexOf(sv)<0||(bb>=2456&&by.split('·')[0]!==my)){ delete I[k]; ich=true; ilog({k:k,why:'다른 곳에서 새로 고친 값 받음',v:B[k],by:by}); return; }
+        setLocal(m,k,e.v); put(m,k,B); e.t=+m['T│'+k]; e.w=m['W│'+k]; ich=true; ch++; ilog({k:k,why:'서버에 사용자가 버린 옛 값 → 사용자 값 다시 올림',bad:B[k],by:by}); return; } }
+    if(cur!==want&&old.indexOf(cur)>=0){ var bad=m[k]; setLocal(m,k,e.v); var sT2=B?(+B['T│'+k]||0):0;
+      if(B&&jk(B[k])===want&&sT2>=(+e.t||0)){ m['T│'+k]=B['T│'+k]; if(B['W│'+k]!==undefined)m['W│'+k]=B['W│'+k]; }
+      else { m['T│'+k]=+e.t; m['W│'+k]=e.w; L=L||rd(); if(!L[k]||!eq(L[k].v,e.v)){ L[k]={v:e.v,t:+e.t,w:e.w,at:now}; wr(L); } }
+      if(LG.snap){ LG.snap['T│'+k]=m['T│'+k]; LG.snap['W│'+k]=m['W│'+k]; } ch++; ilog({k:k,why:'화면에서 사용자가 버린 옛 값으로 바뀜 → 되살림',bad:bad===undefined?'(없음)':bad}); } });
+  if(ich)iwr(I); return ch; }
+function intRec(pre,m,ks){ try{ var I=ird(), now=Date.now(); ks.forEach(function(k){ var e=I[k]||{old:[]}, ov=jk(pre[k]), nv=jk(m[k]), old=(e.old||[]).filter(function(x){ return x!==nv; }); if(ov!==nv&&old.indexOf(ov)<0)old.push(ov); if(old.length>8)old=old.slice(-8); I[k]={v:m[k]===undefined?null:m[k],t:+m['T│'+k]||now,w:m['W│'+k]||wid(),old:old,at:now}; }); iwr(I); }catch(_e){} }
+window.__nsIntV2456={ list:ird, guard:function(){ var m=MM(); return intGuard(m,base()); } };
 function recLog(o){ try{ var A=window.__nsRecLogV2440; A.push(o); if(A.length>60)A.shift(); }catch(_e){} }
 window.__nsLgLogV2364=LG.log;
 function rd(){ if(!lsOk)return mem; try{ var v=JSON.parse(localStorage.getItem(LK)||'{}'); mem=(v&&typeof v==='object')?v:{}; }catch(_e){} return mem; }
@@ -59258,19 +59284,20 @@ function reconcile(m,B){ var L=rd(), ch=0, lch=false, now=Date.now();
   if(lch)wr(L); return ch; }
 function note(k,by){ try{ var p=String(by||'').split('·'); var s='다른 '+(p[1]==='price'?'단가표 창':'창·PC')+'('+(p[0]||'?')+(p[3]?' · '+p[3]:'')+')에서 더 나중에 고친 값으로 맞춤 : '+String(k).replace(/^(IR|IRC|MRG|FIX)│/,'').slice(0,40); if(typeof toast==='function')toast(s); }catch(_e){} }
 function tick(){ try{ var m=state&&state.nsStdEdit; if(!m||typeof m!=='object')return; var gb=gbase(), B=base();
-    if(gb!==LG.bRef){ LG.bRef=gb; if(B){ var c=reconcile(m,B); if(c)inval(); } LG.snap=Object.assign({},m); LG.auto={}; if(Object.keys(rd()).length)schedPush(); return; }
+    if(gb!==LG.bRef){ LG.bRef=gb; if(B){ var c=reconcile(m,B); if(c)inval(); } if(intGuard(m,B))inval(); LG.snap=Object.assign({},m); LG.auto={}; if(Object.keys(rd()).length)schedPush(); return; }
     if(!LG.snap){ LG.snap=Object.assign({},m); return; }
+    if(intGuard(m,B)){ try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} inval(); schedPush(); }   /* v2456 */
     var S=LG.snap, ks={}, k; for(k in m)ks[k]=1; for(k in S)ks[k]=1; var n=0, n35=0, act=active();
     var L35=rd(); for(k in ks){ if(meta(k)||eq(S[k],m[k]))continue; var R40=REC[k]; if(R40&&Date.now()-R40.at<6e4&&R40.v!=null&&!eq(m[k],R40.v)&&(B?(+B['T│'+k]||0):0)<R40.t&&(m[k]===undefined||(B&&eq(m[k],B[k])))){ var bad40=m[k]; m[k]=R40.v; m['T│'+k]=R40.t; m['W│'+k]=R40.w; if(!L35[k]){ L35[k]={v:R40.v,t:R40.t,w:R40.w,at:Date.now()}; wr(L35); } recLog({k:k,v:R40.v,bad:bad40===undefined?'(지움)':bad40,why:'저장 직후 서버 옛 값으로 바뀜→되살림',t:Date.now()}); n35=1; continue; }   /* v2440 [사용자 «선택한 제품을 수정해도 이전 상태로»] 서버 확인: «겸용»으로 고친 이름이 서버에 안 가고, 몇 초 뒤 옛 이름(오타)이 새 고친 시각으로 올라감 = 저장 직후 무언가 서버 옛 값으로 되돌린 것을 «사용자 수정»으로 기록. 방금(60초) 저장한 칸이 서버 옛 값·지움으로 바뀌면 명시 저장(✎·확정·숨김·빼기) 말고는 되살림 */ var e35=L35[k]; if(m[k]===undefined&&e35&&e35.v!=null&&!LG.rec35){ m[k]=e35.v; m['T│'+k]=e35.t; m['W│'+k]=e35.w; (window.__nsDelBlockV2435=window.__nsDelBlockV2435||[]).push({k:k,v:e35.v,t:Date.now()}); if(window.__nsDelBlockV2435.length>60)window.__nsDelBlockV2435.shift(); n35=1; continue; }   /* v2435 [사용자 «가스홀1(센터)/옆타공 → 가스홀1/옆타공 고치면 다시 이전으로»] : 서버 확인: 고친 값 대신 «지움»+고친 시각이 올라감 = 저장 직후 5초 안 자동 처리가 지운 것을 사용자 수정으로 기록. 아직 서버에 안 간 사용자 수정(장부)은 명시 저장(record) 말고는 지울 수 없게 되살림 */ if(LG.auto[k]||!act){ LG.log.push({k:k,auto:1,v:m[k],t:Date.now()}); if(LG.log.length>50)LG.log.shift(); continue; } put(m,k,B); n++; }
     LG.auto={}; LG.snap=Object.assign({},m); if(n||n35){ try{ if(typeof saveSettings==='function')saveSettings(); }catch(_e){} } if(n35)inval();
     if(Object.keys(rd()).length&&settled())schedPush(); }catch(_e){ try{ console.warn('v2364 tick',_e); }catch(_x){} } }
 /* ✎ 저장 등 명시적 저장 : 저장 직전 값(pre)과 비교해 바뀐 칸 모두 사용자 수정 */
-function record(pre){ try{ var m=MM(), B=base(), n=0, ks={}, k; pre=pre||{}; LG.snap=LG.snap||Object.assign({},pre); for(k in m)ks[k]=1; for(k in pre)ks[k]=1; for(k in ks){ if(meta(k)||eq(pre[k],m[k]))continue; put(m,k,B); n++; } if(n){ try{ saveSettings(); }catch(_e){} schedPush(); } return n; }catch(_e){ try{ console.warn('v2364 record',_e); }catch(_x){} return 0; } }
+function record(pre){ try{ var m=MM(), B=base(), n=0, ks={}, k; pre=pre||{}; LG.snap=LG.snap||Object.assign({},pre); for(k in m)ks[k]=1; for(k in pre)ks[k]=1; var ch56=[]; for(k in ks){ if(meta(k)||eq(pre[k],m[k]))continue; put(m,k,B); n++; ch56.push(k); } if(n){ intRec(pre,m,ch56); try{ saveSettings(); }catch(_e){} schedPush(); } return n; }catch(_e){ try{ console.warn('v2364 record',_e); }catch(_x){} return 0; } }
 window.__nsLgV2364={ tick:tick, record:record, mark:function(k){ LG.auto[k]=1; }, adopt:function(k,v,t,w){ var L=rd(); L[k]={v:v,t:t,w:w,at:Date.now()}; wr(L); LG.auto[k]=1; }, ledger:function(){ return rd(); }, log:LG.log };
 /* 서버로 보낼 규격화 값 = 장부 값 + 아직 아무도 정하지 않은 칸 채우기 */
 function filt(d){ if(!d||typeof d!=='object')return d; var L=rd(), m=MM(), B=base()||{}, sub=(d.nsStdEdit&&typeof d.nsStdEdit==='object')?d.nsStdEdit:{}, out={}, drop=0;
   Object.keys(sub).forEach(function(k){ if(meta(k)||L[k])return; if((+B['T│'+k]||0)>0||(+m['T│'+k]||0)>0){ drop++; return; } out[k]=sub[k]; });
-  Object.keys(L).forEach(function(k){ var e=L[k]; if(!e||(+B['T│'+k]||0)>=e.t)return; out[k]=e.v; out['T│'+k]=e.t; out['W│'+k]=e.w; });
+  var I56=ird(); Object.keys(L).forEach(function(k){ var e=L[k]; if(!e||(+B['T│'+k]||0)>=e.t)return; var i56=I56[k]; if(i56&&jk(e.v)!==jk(i56.v)&&(i56.old||[]).indexOf(jk(e.v))>=0){ ilog({k:k,why:'보내려던 옛 값 막음',bad:e.v}); return; } out[k]=e.v; out['T│'+k]=e.t; out['W│'+k]=e.w; });
   if(Object.keys(out).length)d.nsStdEdit=out; else delete d.nsStdEdit; LG.drop=(LG.drop||0)+drop; return d; }
 function wrapDelta(){ try{ var o=window.gsDelta; if(typeof o!=='function')return false; if(o.__v2364)return true;
   var w=function(){ try{ tick(); }catch(_t){} var d=o.apply(this,arguments); try{ filt(d); }catch(_e){ console.warn('v2364 filt',_e); } return d; };
