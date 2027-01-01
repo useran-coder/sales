@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2459';
+<script>window.APP_BUILD='v2460';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -10563,7 +10563,7 @@ async function cplToSetV1315(cust,items){
   if(cur&&cur.items&&cur.items.some(x=>x&&x.name)){
     const ok=(typeof uiConfirm==='function')?await uiConfirm('단가표만들기에 입력 중인 내용이 있습니다.\n지우고 «'+cust+'» 단가표로 바꿀까요?'):confirm('단가표만들기에 입력 중인 내용을 지우고 바꿀까요?');
     if(!ok)return; }
-  state.setSortV1318=null; state.setDraft={title:cust+' 단가표',cust:cust,rcvName:'',rcvMob:'',rcvTel:(setRcvContactsV1320(cust).coTel||''),items:items.map(o=>({name:o.name||'',spec:o.spec||'',code:o.code||'',bigo:'',qty:1,price:Math.round(+o.lastPrice||0),cost:''}))};
+  state.setSortV1318=null; state.setDraft={_freshV2460:Date.now(),title:cust+' 단가표',cust:cust,rcvName:'',rcvMob:'',rcvTel:(setRcvContactsV1320(cust).coTel||''),items:items.map(o=>({name:o.name||'',spec:o.spec||'',code:o.code||'',bigo:'',qty:1,price:Math.round(+o.lastPrice||0),cost:''}))};
   state.price=state.price||{}; state.price.mode='set';
   const mi=document.querySelector('#topMenu .tm-item[data-act="pricemake"]');
   if(mi)mi.click(); else { state.act='pricemake'; runAct(); }
@@ -52506,9 +52506,11 @@ function setsOf(c){ var cs=custSet(c); return (state.priceSets||[]).filter(funct
 function isEmpty(d){ return !d||(!((d.items||[]).some(function(x){return x&&x.name;}))&&!((d.excluded||[]).length)); }
 function loadSet(s){ if(window.setLoadSetV1717){ window.setLoadSetV1717(s); return; } var b=document.querySelector('.setload[data-id="'+(window.CSS&&CSS.escape?CSS.escape(s.id):s.id)+'"]'); if(b){ b.click(); return; }
   state.setSortV1318=null; state.setDraft={title:s.title,cust:s.cust||'',rcvName:s.rcvName||'',rcvTel:s.rcvTel||'',rcvMob:s.rcvMob||'',items:JSON.parse(JSON.stringify(s.items||[])),excluded:JSON.parse(JSON.stringify(s.excluded||[]))}; try{ priceTable(); }catch(_e){} }
-function fromSales(c){ var its=custItems(c); var tel=''; try{ tel=(setRcvContactsV1320(c).coTel||''); }catch(_e){}
+function fromSales(c){ /* v2460 [사용자 «처음 업체를 불러올 때 로딩 시간 → 로딩 화면»] : 로딩 화면을 먼저 그린 뒤 채움 */
+  if(window.__pmCoverV2166&&!fromSales.__inV2460){ window.__pmCoverV2166('«'+c+'» 단가 불러오는 중'); fromSales.__inV2460=1; requestAnimationFrame(function(){ setTimeout(function(){ try{ fromSales(c); }catch(e){ console.warn(e); } fromSales.__inV2460=0; },30); }); return; }
+  var its=custItems(c); var tel=''; try{ tel=(setRcvContactsV1320(c).coTel||''); }catch(_e){}
   var d=state.setDraft||{}; state.setSortV1318=null;
-  state.setDraft={title:c+' 단가표',cust:c,rcvName:d.cust===c?(d.rcvName||''):'',rcvMob:d.cust===c?(d.rcvMob||''):'',rcvTel:tel,items:its.length?its.map(function(o){ return {name:o.name,spec:o.spec,code:o.code,bigo:'',qty:1,price:String(Math.round(o.p)),cost:''}; }):[{name:'',spec:'',code:'',bigo:'',qty:1,price:'',cost:''}]};
+  state.setDraft={_freshV2460:Date.now(),title:c+' 단가표',cust:c,rcvName:d.cust===c?(d.rcvName||''):'',rcvMob:d.cust===c?(d.rcvMob||''):'',rcvTel:tel,items:its.length?its.map(function(o){ return {name:o.name,spec:o.spec,code:o.code,bigo:'',qty:1,price:String(Math.round(o.p)),cost:''}; }):[{name:'',spec:'',code:'',bigo:'',qty:1,price:'',cost:''}]};
   try{ priceTable(); }catch(_e){} try{ if(typeof toast==='function')toast('«'+c+'» 출고 품목 '+its.length+'개를 채웠습니다 (단가 = 마지막 출고 단가)'); }catch(_e){} }
 async function guard(){ try{ if(window.setUnsavedV1336&&window.setUnsavedV1336())return await uiConfirm('지금 표에 저장하지 않은 내용이 있습니다.\n지우고 바꿀까요?'); }catch(_e){} return true; }
 function close(){ var w=document.getElementById('custLoadV1337'); if(w)w.remove(); }
@@ -53193,8 +53195,11 @@ window.dsLaterPullV1343=function(n){ n=n||0; try{
 <script id="v1343-save-btn">
 /* v1343 : 단가표 «💾 저장» — 초록색, 저장할 변경이 없으면 비활성 / 고친 내용이 있으면 활성 */
 (function(){
-function upd(){ try{ var b=document.getElementById('setSave'); if(!b)return; var u=!!(window.setUnsavedV1336&&window.setUnsavedV1336());
-  if(b.disabled===u){ b.disabled=!u; b.title=u?'고친 내용을 저장합니다':'저장할 변경 내용이 없습니다'; } }catch(_e){} }
+/* v2460 [사용자 «처음 업체 단가를 불러왔을 때는 수정 안 해도 저장 가능, 저장된 업체 것을 불러왔을 때는 지금처럼 수정 안 하면 저장 안 됨»]
+   처음 불러온 표(출고 품목으로 새로 만들기·거래단가에서 단가표로) = setDraft._freshV2460, 저장하면 _srcIdV1717 이 생겨 보통 규칙으로 돌아감 */
+window.setFreshV2460=function(){ try{ var d=state.setDraft; return !!(d&&d._freshV2460&&!d._srcIdV1717&&(d.items||[]).some(function(x){ return x&&x.name; })); }catch(_e){ return false; } };
+function upd(){ try{ var b=document.getElementById('setSave'); if(!b)return; var fr=window.setFreshV2460(), u=fr||!!(window.setUnsavedV1336&&window.setUnsavedV1336());
+  if(b.disabled===u||(u&&b.__frV2460!==fr)){ b.disabled=!u; b.__frV2460=fr; b.title=u?(fr?'처음 불러온 단가표 · 저장하면 저장된 단가표에 추가':'고친 내용을 저장합니다'):'저장할 변경 내용이 없습니다'; } }catch(_e){} }
 window.setSaveSyncV1343=upd;
 setInterval(upd,400);
 ['input','change','click'].forEach(function(t){ document.addEventListener(t,function(){ setTimeout(upd,0); setTimeout(upd,120); },true); });
