@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2483';
+<script>window.APP_BUILD='v2484';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468');
@@ -59588,7 +59588,7 @@ setInterval(run,3000);
    보호 : 서버 자료를 받은 뒤에만 보냄, 고친 시각(T│)이 서버 것보다 옛것이면 안 보냄, 출고자료가 덜 불러와졌으면 안 보냄, 한번에 30% 넘게 빠지면 보류하고 물어봄 */
 (function(){
 'use strict';
-var K='orderPubV2370', done='', pend='', pendAt=0, nextAt=0, fails=0, busy=false, ST={}, FMT=2 /* v2457 : 보내는 줄의 규격·비고 계산이 바뀌면 1 올림 — 차례(ver)를 조금 늦은 것으로 만들어 아직 새로고침하지 않은 옛 창이 옛 모양으로 덮지 못하게 함 */, RE=/^(FIX|IR|IRC|PCM|TAB|UI|HID|NRP|SPA)│/;   /* v2457 SPA 규격·비고 경계만 고쳐도 보냄 */   /* v2439 HID 업체에서 숨긴 규격·NRP 도 바뀌면 다시 보냄 */
+var K='orderPubV2370', done='', pend='', pendAt=0, nextAt=0, fails=0, busy=false, ST={}, FMT=3 /* v2457 : 보내는 줄의 규격·비고 계산이 바뀌면 1 올림 — 차례(ver)를 조금 늦은 것으로 만들어 아직 새로고침하지 않은 옛 창이 옛 모양으로 덮지 못하게 함 */, RE=/^(FIX|IR|IRC|PCM|TAB|UI|HID|NRP|SPA)│/;   /* v2457 SPA 규격·비고 경계만 고쳐도 보냄 */   /* v2439 HID 업체에서 숨긴 규격·NRP 도 바뀌면 다시 보냄 */
 /* v2439 [사용자 «규격화 수정이 아직 반영이 안 되고 있는데 문제점을 확인 후 바로 반영»] : 매출분석을 다시 열었을 때 서버에 바뀐 것이 없으면 «변경 없음»만 와서 규격화 값을 받은 표시(__nsSrvSeenV2365)가 안 서고,
    ready() 가 끝까지 거짓이라 업체 목록도 안 받고 아무것도 안 보냈음(버튼 점도 회색). 이제 6초 뒤에도 표시가 없으면 서버의 규격화 값만 따로 받아(읽기만, XHR 라 v2365 의 fetch 처리를 안 거침) 이 창 값이 더 옛것이 아니면 준비된 것으로 봄. 옛것이면 전체를 다시 받음 */
 var srvOk=0, srvAt=0, srvN=0, srvBad='', regErr='';
@@ -59616,8 +59616,25 @@ function setCfg(v){ var by=''; try{ by=(state.gsync&&state.gsync.user)||''; }cat
 setInterval(function(){ try{ var c=P().cfg, l=JSON.parse(localStorage.getItem(K)||'null'), lc=l&&l.cfg; if(c&&(!lc||+c.at>+lc.at))localStorage.setItem(K,JSON.stringify(P())); else if(lc&&(!c||+lc.at>+c.at))P().cfg=lc; }catch(_e){} },5000);
 function call(c,b){ b.akey=c.akey; var ac=new AbortController(), t=setTimeout(function(){ ac.abort(); },40000);
   return fetch(c.url,{method:'POST',body:JSON.stringify(b),headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ac.signal}).then(function(r){ return r.json(); }).then(function(j){ if(!j.ok&&!j.stale)throw new Error(j.error||'서버 응답 오류'); return j; }).finally(function(){ clearTimeout(t); }); }
+/* v2484 [사용자 «저장된 단가표에 있는 품목을 보이게, 등록·제외하면 바로 반영»] : 단가표 품목을 확정 줄 뒤에 같이 보냄(단가 없음). k = │PS저장시각(36진)│X제외한 품목 지문,… (발주 서버는 그대로, 제외한 품목 이름은 안 나감)
+   저장 시각 = 그 업체 단가표들을 저장한 시각과 단가표를 지운 시각 중 가장 늦은 것. 서버에 더 늦은 것이 있으면(다른 PC 가 방금 저장) 그것을 그대로 둠 */
+/* 규격 글자 t 가 규격화 묶음 v 의 지금 이름이거나(뒤에 옵션이 더 붙은 것 포함) 이름을 고치기 전 것인지 */ window.omSameV2484=function(t,v){ var z=function(x){ return String(x||'').replace(/\s+/g,'').replace(/[×*]/g,'x').toLowerCase(); }, a=z(t); return !!a&&(z(v.std).indexOf(a)===0||(v.org||[]).some(function(x){ return z(x)===a; })); };
+window.omHashV2484=function(n,t){ var z=function(v){ return String(v||'').replace(/\[길이\]/g,'').replace(/\s+/g,'').replace(/[×*]/g,'x').toLowerCase(); }, v=z(n)+'\u2502'+z(t), h=5381; for(var i=0;i<v.length;i++)h=(Math.imul(h,33)^v.charCodeAt(i))>>>0; return h.toString(36); };
+var isPS=function(r){ return /^\u2502PS/.test(r&&r.k||''); };
+function prSets(cu){ var k=nk(cu); return (state.priceSets||[]).filter(function(s){ return s&&Array.isArray(s.items)&&nk(s.cust||String(s.title||'').replace(/\s*단가표.*$/,''))===k; }).sort(function(a,b){ var x=prB(a), y=prB(b); return x<y?1:x>y?-1:prT(b)-prT(a); }); }
+function psAt(cu){ var D=state.priceSetDelV1323||{}, t=0; prSets(cu).forEach(function(s){ t=Math.max(t,prT(s)); }); Object.keys(D).forEach(function(i){ t=Math.max(t,+D[i]||0); }); return t; }
+function psSig(){ return targets().map(function(cu){ return psAt(cu)+':'+prSets(cu).map(function(s){ return [s.id,s.baseDate,s.savedAt,s.items.length,(s.excluded||[]).length].join(); }).join('/'); }).join('|'); }
+/* 확정 줄 L 에서 단가표에서 제외한 것을 빼고, 단가표 줄을 돌려줌 → {L,P,cut} */
+function psMake(cu,L,oldP){ var H=window.omHashV2484, s=prSets(cu)[0], at=psAt(cu), P=[], X={}, om=oldP.length?/^\u2502PS([0-9a-z]+)/.exec(oldP[0].k):null;
+  if(om&&parseInt(om[1],36)>at){ P=oldP; oldP.forEach(function(r){ var m=/\u2502X([0-9a-z,]+)/.exec(r.k); if(m)m[1].split(',').forEach(function(h){ X[h]=1; }); }); }
+  else if(s){ (s.excluded||[]).forEach(function(i){ if(i&&(i.name||i.spec))X[H(i.name,String(i.spec||'')+(i.bigo||''))]=1; }); s.items.forEach(function(i){ if(i)delete X[H(i.name,String(i.spec||'')+(i.bigo||''))]; }); }
+  var n0=L.length; if(Object.keys(X).length)L=L.filter(function(r){ return !X[H(r.n,r.s+r.b)]&&!X[H(r.n,r.k.slice(r.k.indexOf('\u2502')+1))]; });
+  if(P!==oldP&&(s||oldP.length)){ P=(s?window.stdPriceRowsV2484(cu,s,L):[]).slice(0,Math.max(1,600-L.length)); var K=Object.keys(X).sort();
+    /* 단가표 줄이 없어도 저장 시각·제외를 실을 줄 하나는 필요 */ if(!P.length&&(K.length||!L.length||oldP.length))P=[{k:'',c:'-',n:'-',s:'-',b:''}];
+    P.forEach(function(r){ var k='\u2502PS'+at.toString(36), f=1; while(K.length&&k.length+K[0].length+2<=158){ k+=(f?'\u2502X':',')+K.shift(); f=0; } r.k=k; }); if(K.length)console.warn('v2484 제외 품목이 많아 '+K.length+'개를 못 실음'); P=P.map(function(r){ return nice([r])[0]; }); }
+  return {L:L,P:P,cut:n0-L.length}; }
 function sigOf(){ var M=state.nsStdEdit||{}, ks=Object.keys(M).filter(function(k){ return RE.test(k); }).sort(), h=5381, ver=0; ks.forEach(function(k){ var t=k+'='+M[k]; for(var i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0; var v=+M['T│'+k]||0; if(v>ver)ver=v; });
-  /* 지운 키(확정 취소)는 T│ 만 남음 */ Object.keys(M).forEach(function(k){ if(k.indexOf('T│')===0&&RE.test(k.slice(2))&&+M[k]>ver)ver=+M[k]; }); /* v2436 가스홀 기준이 바뀌어도 다시 보냄 */ try{ var gt=JSON.stringify(state.gasHoleV1524||{}); for(var q=0;q<gt.length;q++)h=((h*33)^gt.charCodeAt(q))>>>0; }catch(_g){} return {h:h+'/'+ks.length+'/'+CUR.length+'/'+targets().join(),ver:ver+FMT}; }
+  /* 지운 키(확정 취소)는 T│ 만 남음 */ Object.keys(M).forEach(function(k){ if(k.indexOf('T│')===0&&RE.test(k.slice(2))&&+M[k]>ver)ver=+M[k]; }); /* v2436 가스홀 기준이 바뀌어도 다시 보냄 */ try{ var gt=JSON.stringify(state.gasHoleV1524||{}); for(var q=0;q<gt.length;q++)h=((h*33)^gt.charCodeAt(q))>>>0; }catch(_g){} /* v2484 단가표를 저장·삭제해도 다시 보냄 */ var ps=psSig(); for(var w=0;w<ps.length;w++)h=((h*33)^ps.charCodeAt(w))>>>0; targets().forEach(function(cu){ ver=Math.max(ver,psAt(cu)); }); return {h:h+'/'+ks.length+'/'+CUR.length+'/'+targets().join(),ver:ver+FMT}; }
 function ready(){ try{ return !!(typeof state!=="undefined"&&state&&(window.__nsSrvSeenV2365||srvOk)&&typeof CUR!=='undefined'&&CUR&&CUR.length&&window.stdFixedRowsV2370); }catch(_e){ return false; } }
 /* v2436 [사용자 «업체의 가스홀 기준에 따라 자재 발주서에 길이를 입력하면 가스홀 버튼이 붉은색으로», «가스홀이 없으면 0»] : 상하보강 확정 줄의 k 뒤에 그 업체 가스홀 기준을 붙여 보냄(발주 서버는 그대로).
    │GH간격,도장홀,도장홀개수@고친시각 · │GH0 = 가스홀 없음 · │GHC = 센터 1개 · │GH- = 공식 끔. 값 고르는 순서는 단가계산 ghFormV2207 과 같게(간격 : 업체 → 기본 → 170/120, 도장홀 : 업체 → 120 × 2개). 더 늦게 고친 기준이 서버에 있으면 그것을 둠 */
@@ -59630,23 +59647,23 @@ function ghRule(cu,T){ var G=state.gasHoleV1524||{}, ks=Object.keys(G).filter(fu
   var i=String(r['i'+T]||'').trim()||String(b['i'+T]||'').trim(), v=n(i); if(/센터/.test(i))return {v:'C',at:at}; if(v===0)return {v:'0',at:at}; return {v:[v>0?v:T==='45'?170:120,n(r['d'+T])||120,r['dn'+T]==='0'?0:r['dn'+T]==='1'?1:2].join(),at:at}; }   /* v2438 도장홀 0개('0')·TBC-D1/D2 는 늘 0개 = 단가계산 ghDnV2437 과 같게 */
 function ghAdd(cu,L,old){ var H={}; old.forEach(function(r){ var g=ghOf(r.k); if(g)H[kb(r.k)]=g; }); L.forEach(function(r){ var w=r.n==='상하보강'&&/[x×*]\s*(38\.5|43\.5)(?!\d)/.exec(r.s); if(!w)return; var g=ghRule(cu,w[1]==='43.5'?'45':'40'), h=H[kb(r.k)]; if(h&&h.at>g.at)g=h; if(/TBC-D[12](?![0-9])|TB_D[12]_/i.test(r.s+' '+r.c))g={v:g.v.replace(/^([\d.]+,[\d.]+),\d$/,'$1,0'),at:g.at}; r.k+='\u2502GH'+g.v+'@'+g.at; }); return L; }
 var nice=function(L){ return L.map(function(r){ var o={}; Object.keys(r).sort().forEach(function(k){ if(k!=='old')o[k]=r[k]; }); return o; }).sort(function(a,b){ return a.k<b.k?-1:a.k>b.k?1:0; }); };
-async function pub(cu,ver,force){ var c=cfg(), p=await call(c,{act:'pubGet',cust:cu}), old=p.rows||[], had={}; old.forEach(function(r){ had[kb(r.k)]=1; });
+async function pub(cu,ver,force){ var c=cfg(), p=await call(c,{act:'pubGet',cust:cu}), raw=p.rows||[], old=raw.filter(function(r){ return !isPS(r); }), oldP=raw.filter(isPS), had={}; old.forEach(function(r){ had[kb(r.k)]=1; });
   if(+p.ver>ver)return {a:'skip',t:'다른 PC 의 더 새 내용이 이미 반영됨',n:old.length,at:p.at};
   if(+p.cnt&&CUR.length<p.cnt*.95)return {a:'wait',t:'출고자료를 다 불러온 뒤 보냄',n:old.length,at:p.at};
-  var L=nice(window.stdFixedRowsV2370(cu)), now={}; L.forEach(function(r){ now[r.k]=1; });
+  var want={}; want.__it=((prSets(cu)[0]||{}).items||[]).filter(function(i){ return i&&i.name&&i.spec; }); want.__it.forEach(function(i){ if(i&&i.name&&i.spec){ var t=String(i.spec)+(i.bigo||''); want[omHashV2484(i.name,t)]=1; want[omHashV2484(i.name,t.replace(/\s*\bL\s*\d{2,5}\b\/?/i,' '))]=1; /* 예전 표기로 저장된 단가표 */ var v=/^(상하보강|이너프레임)$/.test(i.name)&&window.stdAppliedV1989?stdAppliedV1989(i):null; if(v&&v.fx&&omSameV2484(i.spec,v))want[omHashV2484(v.name,v.std)]=1; } }); var pm=psMake(cu,nice(window.stdFixedRowsV2370(cu,want)),oldP), L=pm.L, now={}; L.forEach(function(r){ now[r.k]=1; });
   var gone=old.filter(function(r){ return !now[kb(r.k)]; }), nw=L.filter(function(r){ return !had[r.k]; }); lnAdd(L,old); ghAdd(cu,L,old);
-  if(!L.length&&!old.length)return {a:'none',t:CUR.some(function(r){ return nk(r.cust)===nk(cu); })?'확정된 규격 없음':'출고자료에 없는 업체명',n:0,at:0};
-  if(!L.length)return {a:'hold',t:'확정이 모두 빠져 보류함 (고객 화면은 마지막 목록 그대로)',n:old.length,at:p.at,none:1};
+  if(!L.length&&!old.length&&!pm.P.length)return {a:'none',t:CUR.some(function(r){ return nk(r.cust)===nk(cu); })?'확정된 규격 없음':'출고자료에 없는 업체명',n:0,at:0};
+  if(!L.length&&old.length&&!pm.cut)return {a:'hold',t:'확정이 모두 빠져 보류함 (고객 화면은 마지막 목록 그대로)',n:old.length,at:p.at,none:1};
   /* v2439 : 마지막 반영 뒤 사람이 고친 규격화 값이 빠지는 줄 수보다 많으면(합치기·이름 고치기·확정 취소·숨김) 보류하지 않음. 고친 기록 없이 빠지거나 전체가 절반 밑으로 줄 때만 물어봄 */
-  var ed=0; if(gone.length){ var Mt=state.nsStdEdit||{}; Object.keys(Mt).forEach(function(k){ if(k.indexOf('T\u2502')===0&&/^(FIX|IR|IRC|PCM|HID|SPA)\u2502/.test(k.slice(2))&&+Mt[k]>+p.at)ed++; }); }
+  var ed=0; if(gone.length){ var Mt=state.nsStdEdit||{}; Object.keys(Mt).forEach(function(k){ if(k.indexOf('T\u2502')===0&&/^(FIX|IR|IRC|PCM|HID|SPA)\u2502/.test(k.slice(2))&&+Mt[k]>+p.at)ed++; }); ed+=pm.cut; }
   if(!force&&old.length>=6&&gone.length>old.length*.3&&(ed<gone.length||L.length<old.length*.5))return {a:'hold',t:'확정 '+gone.length+'줄이 한번에 빠져 보류함',n:old.length,at:p.at,gone:gone.map(function(r){ return r.n+' '+r.s+' '+r.b; })};
-  if(JSON.stringify(old)===JSON.stringify(L))return {a:'same',t:'반영됨',n:L.length,at:p.at};
-  var by=''; try{ by=(state.gsync&&state.gsync.user)||''; }catch(_e){} var j=await call(c,{act:'pub',cust:cu,ver:ver,cnt:CUR.length,by:by,rows:L}); if(j.stale)return {a:'skip',t:'다른 PC 의 더 새 내용이 이미 반영됨',n:old.length,at:p.at};
+  var A=L.concat(pm.P), pn=pm.P.filter(function(r){ return r.n!=='-'; }).length, rt='반영됨'+(pn?' · 단가표 품목 '+pn:''); if(JSON.stringify(raw)===JSON.stringify(A))return {a:'same',t:rt,n:L.length,pn:pn,at:p.at};
+  var by=''; try{ by=(state.gsync&&state.gsync.user)||''; }catch(_e){} var j=await call(c,{act:'pub',cust:cu,ver:ver,cnt:CUR.length,by:by,rows:A}); if(j.stale)return {a:'skip',t:'다른 PC 의 더 새 내용이 이미 반영됨',n:old.length,at:p.at};
   /* v2400 : 같은 PC 에 열린 발주 프로그램이 바로 받게 알림 */ try{ var bc=new BroadcastChannel('dbOrderFix'); bc.postMessage({cu:cu}); setTimeout(function(){ bc.close(); },1000); }catch(_b){}
-  return {a:'sent',t:'반영됨',n:L.length,at:j.at,add:nw.length,del:gone.length}; }
+  return {a:'sent',t:rt,n:L.length,pn:pn,at:j.at,add:nw.length,del:gone.length}; }
 async function run(force){ if(busy)return; var c=cfg(); if(!c.url||!c.akey||!ready())return; if(!regAt)await regGet(); var T=targets(c); if(busy||!T.length)return; busy=true; var s=sigOf(), wait=false; try{
   for(var i=0;i<T.length;i++){ var cu=T[i], r=await pub(cu,s.ver,force===cu); ST[cu]=r; if(r.a==='wait')wait=true;
-    try{ if(typeof toast==='function'){ if(r.a==='sent')toast('발주 프로그램 반영 : '+cu+' 확정 '+r.n+'줄'+(r.add?' · 추가 '+r.add:'')+(r.del?' · 빠짐 '+r.del:'')); else if(r.a==='hold')toast('발주 프로그램 보류 : '+cu+' · '+r.t+' («발주 프로그램 연동»에서 확인)'); } }catch(_t){} }
+    try{ if(typeof toast==='function'){ if(r.a==='sent')toast('발주 프로그램 반영 : '+cu+' 확정 '+r.n+'줄'+(r.pn?' · 단가표 품목 '+r.pn:'')+(r.add?' · 추가 '+r.add:'')+(r.del?' · 빠짐 '+r.del:'')); else if(r.a==='hold')toast('발주 프로그램 보류 : '+cu+' · '+r.t+' («발주 프로그램 연동»에서 확인)'); } }catch(_t){} }
   fails=0; nextAt=wait?Date.now()+60000:0; if(!wait)done=s.h; }catch(e){ fails++; nextAt=Date.now()+Math.min(600000,30000*Math.pow(2,fails)); T.forEach(function(cu){ ST[cu]=Object.assign({},ST[cu],{a:'bad',t:'전송 실패 : '+(e&&e.name==='AbortError'?'서버 응답 없음':(e&&e.message)||e)+' (자동으로 다시 시도)'}); }); console.warn('v2370 pub',e); }
   busy=false; paint(); }
 if(!window.__OM_ONLY_V2372)setInterval(function(){ try{ var c=cfg(); if(busy||!c.url||!c.akey)return; if(!ready()){ srvChk(); return; } if(Date.now()-regAt>(window.__omRegV2371||120000))regGet(); if(!targets(c).length||Date.now()<nextAt)return; var s=sigOf().h; if(s===done){ pend=''; return; } if(s!==pend){ pend=s; pendAt=Date.now(); paint(); return; } if(Date.now()-pendAt<(window.__omWaitV2370||4000))return; run(); }catch(_e){ console.warn('v2370',_e); } },3000);
@@ -59676,7 +59693,7 @@ document.addEventListener('click',function(e){ var b=e.target&&e.target.closest&
 /* v2461 [사용자 «단가는 단가표 만들기에 저장된 업체 것만 표시, 제외된 제품은 표시하지 마»] : 발주 프로그램에 등록된 업체의 가장 최근 단가표(기준일 → 저장 시각)를 이 브라우저(localStorage dbOrderPr)에만 둠.
    발주 서버로는 보내지 않음 → 고객이 받는 자료에는 단가가 없음. 우리 화면(업체 목록의 «열기»)만 읽음. 줄 = [품번,품명,규격,비고,길이,단가], x = 제외 제품. 원가·재료비는 넣지 않음 */
 var prS='', prT=function(s){ return +s.ts||Date.parse(String(s.savedAt||'').replace(' ','T'))||0; }, prB=function(s){ return /^\d{4}-\d{2}-\d{2}$/.test(String(s.baseDate||''))?s.baseDate:String(s.savedAt||'').slice(0,10); };
-function prMap(){ var m={}; targets().forEach(function(cu){ var k=nk(cu), L=(state.priceSets||[]).filter(function(s){ return s&&Array.isArray(s.items)&&nk(s.cust||String(s.title||'').replace(/\s*단가표.*$/,''))===k; }).sort(function(a,b){ var x=prB(a), y=prB(b); return x<y?1:x>y?-1:prT(b)-prT(a); }), s=L[0]; if(!s)return;
+function prMap(){ var m={}; targets().forEach(function(cu){ var k=nk(cu), s=prSets(cu)[0]; if(!s)return;
     var T=function(v){ return String(v==null?'':v).trim(); }; m[k]={id:s.id,t:T(s.title),d:prB(s),ts:prT(s),
       r:s.items.map(function(i){ return i&&[T(i.code),T(i.name),T(i.spec),T(i.bigo),(window.setItemLenV1623&&window.setItemLenV1623(i))||0,parseFloat(String(i.price==null?'':i.price).replace(/,/g,''))||0]; }).filter(function(i){ return i&&i[5]>0&&(i[1]||i[2]); }),
       x:(s.excluded||[]).map(function(i){ return i&&[T(i.code),T(i.name),T(i.spec),T(i.bigo)]; }).filter(Boolean)}; }); return m; }
@@ -59695,7 +59712,7 @@ if(window.__OM_ONLY_V2372)(function(){ var T0=Date.now(), okAt=0, rdAt=0, end=fa
       var c=cfg(), load=false; try{ load=!!_gsBusy; }catch(_b){} /* v2400 [사용자 화면 «매출분석 응답 없음»] : 화면 준비 신호나 저장 표시가 안 끝나도(뒤에 있는 창·보기 전용이라 저장이 막힘) 확정과 출고 자료를 받았으면 12초 뒤 보냄 */ if(!ready())rdAt=0; else if(!rdAt)rdAt=Date.now(); if(!ready()||(!window.__readyGateV1129||load)&&Date.now()-rdAt<12000){ okAt=0; if(!ready()&&Date.now()-T0>140000){ end=true; clearInterval(t); say({a:'err',t:!window.__nsSrvSeenV2365?'매출분석 서버 응답 없음':'출고 자료를 받지 못함'}); } return; }
       if(!c.url||!c.akey){ end=true; clearInterval(t); say({a:'err',t:'발주 서버 연결 정보 없음'}); return; }
       if(!okAt)okAt=Date.now(); if(Date.now()-okAt<1500)return; end=true; clearInterval(t); await regGet(); await run(); var R={}; targets().forEach(function(x){ var s=ST[x]||{}; R[x]={a:s.a||'',t:s.t||'',n:s.n||0}; }); c.off.forEach(function(x){ R[x]={a:'off',t:'자동 반영 멈춤',n:0}; }); say({a:'done',st:R,pr:regErr?null:prMap(),pc:regErr?null:pcMap()}); }catch(e){ end=true; clearInterval(t); say({a:'err',t:String(e&&e.message||e)}); } },500); })();
-window.__omV2370={targets:targets,reg:regGet,run:run,st:ST,cfg:cfg,setCfg:setCfg,sig:sigOf,ready:ready,gh:ghRule,ghAdd:ghAdd,pr:prMap,pc:pcMap};
+window.__omV2370={targets:targets,reg:regGet,run:run,st:ST,cfg:cfg,setCfg:setCfg,sig:sigOf,ready:ready,gh:ghRule,ghAdd:ghAdd,pr:prMap,pc:pcMap,ps:psMake,psAt:psAt};
 })();
 </script>
 
@@ -68567,20 +68584,38 @@ window.stdRowsV2190=function(name,spec){ try{ if(!stdSpecsV2153(name,''))return 
   E.L.forEach(function(g){ if(key(g.std)===ks)out=out.concat(g.rows||[]); });
   if(!out.length){ var m=E.o.get(saNz(spec))||E.o.get(ks); if(m)E.L.forEach(function(g){ if(g.std===m)out=out.concat(g.rows||[]); }); }
   RW.set(rk,out); return out; }catch(_e){ return []; } };
+/* v2484 : 그 업체 출고 줄 → 길이·키위치·방향·자주 쓰는 길이·포장 (확정 줄과 단가표 줄이 같이 씀) */
+function omStV2484(o,rw,isIf,now){
+    var Ls=new Map(), nL=0, nU=0, nD=0, nS=0, last=0; rw.forEach(function(r){ var t=String(r.bigo||''), m=/\[\s*(\d{3,4})(?:\.\d+)?\s*\]/.exec(t); if(m){ nL++; Ls.set(+m[1],(Ls.get(+m[1])||0)+1); } if(/[상하]\s*\d{3,4}(?!\d*\s*끝)|(^|[\/,\]\s])센터/.test(t.replace(/\(?(오토)?오타[^)]*\)?/g,'')))nU++;   /* v2371 : 하 기준·센터 업체도 키위치 칸 */ var d=/(^|[^가-힣])[좌우](상|하)?\s*\d*(?=$|[\s\/,()\d])/.exec(t); if(d){ nD++; if(d[2])nS++; } var y=+new Date(r.d); if(y>last)last=y; });
+    var n=rw.length; if(nL*2>=n)o.L=1; if(isIf&&nU*4>=n)o.up=1; if(nD*5>=n){ o.dir=1; if(nS*2>nD)o.ds=1; } if(last&&now-last>400*864e5)o.old=1;
+    var pop=Array.from(Ls.entries()).filter(function(e){ return e[1]>1; }).sort(function(a,b){ return b[1]-a[1]||a[0]-b[0]; }).slice(0,8).map(function(e){ return e[0]; }).sort(function(a,b){ return a-b; }); if(pop.length)o.pop=pop; if(Ls.size)o.ln=Array.from(Ls.entries()).sort(function(a,b){ return b[1]-a[1]||a[0]-b[0]; });   /* v2467 길이별 건수(pub 이 k 에 넣고 지움) */
+    var pk=!o.L&&window.pkGetV1901?pkGetV1901(o.c):null; if(pk){ if(+pk.q>0)o.pk=+pk.q; if(pk.u)o.u=pk.u; } return o; }
 /* v2370 [사용자 «규격화 수정 내용이 수정되면 고객 발주 프로그램에 자동 업데이트»] : 업체 하나의 확정(FIX│품명│규격) 줄 목록 — 규격화 수정 오른쪽 업체 목록의 품번·규격·비고와 같은 값.
    표시 기간(PC마다 다름)과 상관없이 전체 출고로 묶고, 400일 넘게 출고 없는 줄은 old 표시. 단가·금액·다른 업체 이름은 넣지 않음 */
-window.stdFixedRowsV2370=function(cust){ var M=state.nsStdEdit||{}, cf=aliasOf(String(cust||'').trim()), L=[], g0=S.ui.g, out=[], seen={}, now=Date.now();
+window.stdFixedRowsV2370=function(cust,want){ /* v2484 want = 저장된 단가표의 품명·규격 지문 : 이 업체 출고가 아직 없어도 확정된 규격이면 보냄(다른 업체 길이·건수는 안 보냄) */  var M=state.nsStdEdit||{}, cf=aliasOf(String(cust||'').trim()), L=[], g0=S.ui.g, out=[], seen={}, now=Date.now();
   try{ ['hb','if'].forEach(function(t){ S.ui.g=t; groups(false).forEach(function(g){ if(g.scope===(t==='hb'?'sh':'if'))L.push(g); }); }); }finally{ S.ui.g=g0; }
   gnTabs().forEach(function(n){ L=L.concat(gnGroups(n,true)); });
   L.forEach(function(g){ var nm=g.name||'', k=nm+'\u2502'+g.std; if(!M['FIX\u2502'+k]||seen[k])return; if(M['HID\u2502'+nm+'\u2502'+String(cust||'').trim()+'\u2502'+g.std]||M['HID\u2502'+nm+'\u2502'+cf+'\u2502'+g.std])return;   /* v2433 : 이 업체에서 숨긴 규격은 발주 프로그램에도 안 보냄 */
-    var rw=(g.rows||[]).filter(function(r){ var c=String(r.cust||'').trim(); return (c===cf||aliasOf(c)===cf)&&!(+r.qty<0); }); if(!rw.length)return; seen[k]=1;
+    var rw=(g.rows||[]).filter(function(r){ var c=String(r.cust||'').trim(); return (c===cf||aliasOf(c)===cf)&&!(+r.qty<0); }), nw=!rw.length; if(nw){ if(!want||!want[window.omHashV2484(nm,g.std)])return; rw=(g.rows||[]).filter(function(r){ return !(+r.qty<0); }); if(!rw.length)return; } seen[k]=1;
     var x={name:nm,std:g.std,pc:g.pcode||g.code||'',rw:rw}, og=origV2029(x), P=stdShowV2457(g.std,og,g.scope==='gn');   /* v2457 : 규격화 수정 화면과 같은 함수 */
     var o={k:k,c:(window.stdCodeV2180?stdCodeV2180(x):'')||x.pc,n:nm,s:P.s,b:((P.len?'['+P.len+']':'')+(P.b?' '+P.b:'')).trim()};
-    var Ls=new Map(), nL=0, nU=0, nD=0, nS=0, last=0; rw.forEach(function(r){ var t=String(r.bigo||''), m=/\[\s*(\d{3,4})(?:\.\d+)?\s*\]/.exec(t); if(m){ nL++; Ls.set(+m[1],(Ls.get(+m[1])||0)+1); } if(/[상하]\s*\d{3,4}(?!\d*\s*끝)|(^|[\/,\]\s])센터/.test(t.replace(/\(?(오토)?오타[^)]*\)?/g,'')))nU++;   /* v2371 : 하 기준·센터 업체도 키위치 칸 */ var d=/(^|[^가-힣])[좌우](상|하)?\s*\d*(?=$|[\s\/,()\d])/.exec(t); if(d){ nD++; if(d[2])nS++; } var y=+new Date(r.d); if(y>last)last=y; });
-    var n=rw.length; if(nL*2>=n)o.L=1; if(g.scope==='if'&&nU*4>=n)o.up=1; if(nD*5>=n){ o.dir=1; if(nS*2>nD)o.ds=1; } if(last&&now-last>400*864e5)o.old=1;
-    var pop=Array.from(Ls.entries()).filter(function(e){ return e[1]>1; }).sort(function(a,b){ return b[1]-a[1]||a[0]-b[0]; }).slice(0,8).map(function(e){ return e[0]; }).sort(function(a,b){ return a-b; }); if(pop.length)o.pop=pop; if(Ls.size)o.ln=Array.from(Ls.entries()).sort(function(a,b){ return b[1]-a[1]||a[0]-b[0]; });   /* v2467 길이별 건수(pub 이 k 에 넣고 지움) */
-    var pk=!o.L&&window.pkGetV1901?pkGetV1901(o.c):null; if(pk){ if(+pk.q>0)o.pk=+pk.q; if(pk.u)o.u=pk.u; } out.push(o); });
+    omStV2484(o,rw,g.scope==='if',now); if(nw){ delete o.pop; delete o.ln; delete o.old; } out.push(o); });
+  /* v2484 : 확정은 했는데 전체 출고에 한 번도 없어 묶음이 없는 상하보강·이너프레임 — 단가표에 있으면 확정한 글자 그대로 보냄. 띄어쓰기·빗금만 다른 것이 이미 있으면 넣지 않음 */
+  if(want&&want.__it){ var Z=function(x){ return String(x||'').replace(/[\s\/]+/g,'').toLowerCase(); }, D={}; out.forEach(function(o){ D[Z(o.n+o.k.slice(o.k.indexOf('\u2502')+1))]=1; D[Z(o.n+o.s+o.b)]=1; });
+    want.__it.forEach(function(it){ if(!/^(상하보강|이너프레임)$/.test(it.name))return; var nm=it.name, t=[String(it.spec).trim(),(it.spec+' '+(it.bigo||'')).replace(/\s+/g,' ').trim()].find(function(t){ return M['FIX\u2502'+nm+'\u2502'+t]; }); if(!t||seen[nm+'\u2502'+t]||D[Z(nm+t)])return;
+      if(M['HID\u2502'+nm+'\u2502'+String(cust||'').trim()+'\u2502'+t]||M['HID\u2502'+nm+'\u2502'+cf+'\u2502'+t])return; seen[nm+'\u2502'+t]=1; D[Z(nm+t)]=1;
+      var P=stdShowV2457(t,{},false), o={k:nm+'\u2502'+t,c:String(it.code||'').trim()||'-',n:nm,s:P.s,b:((P.len?'['+P.len+']':'')+(P.b?' '+P.b:'')).trim(),L:1}; if(nm==='이너프레임')o.up=1; out.push(o); }); }
   return out; };
+/* v2484 [사용자 «저장된 단가표에 있는 품목을 발주 프로그램 품목 선택에 보이게, 등록·제외하면 바로 반영»] : 그 업체의 저장된 단가표(가장 최근 것) 품목 → 보낼 줄. 단가는 넣지 않음.
+   상하보강·이너프레임은 «규격화 확정»으로만 나가므로 뺌(사용자 «확정된 것만»). 이미 확정 줄로 나가는 것·이 업체에서 숨긴 규격·운반비 같은 비용 줄도 뺌. L = 보내는 확정 줄 */
+window.stdPriceRowsV2484=function(cust,set,L){ var M=state.nsStdEdit||{}, cu=String(cust||'').trim(), cf=aliasOf(cu), now=Date.now(), T=function(v,n){ return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n); }, H=window.omHashV2484, F={}, N={}, R=new Map(), C=new Map(), out=[], seen={};
+  L.forEach(function(r){ var i=r.k.indexOf('\u2502'); F[H(r.n,r.s+r.b)]=1; F[H(r.n,r.k.slice(i+1))]=1; N[r.n]=1; });
+  CUR.forEach(function(r){ if(!r||+r.qty<0)return; var c=String(r.cust||'').trim(), m=C.get(c); if(m===undefined)C.set(c,m=c===cf||aliasOf(c)===cf); if(!m)return; var k=H(r.name,r.spec), a=R.get(k); if(!a)R.set(k,a=[]); a.push(r); });
+  (set.items||[]).forEach(function(it){ var n=T(it&&it.name,60), s=T(it&&it.spec,120), b=T(it&&it.bigo,160); if(!n||/^(상하보강|이너프레임)$/.test(n)||/운반|운임|택배|용달|배송비|할인|차액|선불|부가세/.test(n))return; if(F[H(n,s+b)])return;
+    if(N[n]&&window.stdAppliedV1989){ var v=stdAppliedV1989(it); if(v&&v.fx&&omSameV2484(s+b,v)&&(F[H(n,v.std)]||M['HID\u2502'+n+'\u2502'+cu+'\u2502'+v.std]||M['HID\u2502'+n+'\u2502'+cf+'\u2502'+v.std]))return; }
+    var rw=R.get(H(n,s))||[], c=T(it.code,40); if(!c){ var q={}; rw.forEach(function(r){ var x=T(r.code,40); if(x)q[x]=(q[x]||0)+1; }); c=Object.keys(q).sort(function(x,y){ return q[y]-q[x]; })[0]||'-'; }
+    var o={k:'',c:c,n:n,s:s||'-',b:b}, id=[c,n,s,b].join('\u0001'); if(seen[id])return; seen[id]=1; if(rw.length)omStV2484(o,rw,false,now); delete o.ln; delete o.old; out.push(o); });
+  return out.sort(function(x,y){ var p=x.n+'\u0001'+x.s+'\u0001'+x.b, q=y.n+'\u0001'+y.s+'\u0001'+y.b; return p<q?-1:p>q?1:0; }); };
 window.stdSyncDraftV1993=function(){ try{ var d=state.setDraft; if(!d||!Array.isArray(d.items)||!String(d.cust||'').trim()||typeof CUR==='undefined'||!CUR||!CUR.length||!window.irScopeV1135)return false;
   var M=state.nsStdEdit||{}, R0=RGR(), k=ck()+'|'+(window.__nsEdVerV1596||0)+'|'+window.nsKeyCntV2466(M)+'|'+d.cust+'|'+R0.k+'|'+d.items.length+'|'+d.items.map(function(x){ return x&&x.name?x.spec:''; }).join('\u0001').length;
   if(SS1993.d===d&&SS1993.k===k)return false; SS1993={d:d,k:k};
