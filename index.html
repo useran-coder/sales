@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2500';
+<script>window.APP_BUILD='v2501';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468');
@@ -68728,12 +68728,18 @@ window.stdSyncDraftV1993=function(){ try{ var d=state.setDraft; if(!d||!Array.is
      원인 = 위 v2058 자동 추가가 상하보강·이너프레임 묶음(groups)만 봤음 → 추가 품명 탭(이너프레임(L)·도어록보강 …) 확정 규격은 단가표에 안 들어감.
      → 탭마다 이 업체 규격(출고 또는 ADD│) 중 확정(FIX│탭│규격)이고 단가표·제외제품에 없는 것을 같은 품명 줄 뒤에 넣음(규격 = 규격화 표기, 단가 빈칸). 한 번 넣은 것은 FA 에 적어 지워도 다시 안 넣음 */
   try{ var GT=gnTabs(); if(GT.length){ var GX=new Set(), gk=function(nm,t){ return nm+'\u0001'+saNz(t); }, gAdd=function(it){ if(!it||!it.name||GT.indexOf(it.name)<0)return; var sp=String(it.spec||'').replace(/\s+/g,' ').trim(), bg=String(it.bigo||'').replace(/\s+/g,' ').trim(); if(sp)GX.add(gk(it.name,sp)); if(sp&&bg)GX.add(gk(it.name,sp+' '+bg)); if(!sp&&bg)GX.add(gk(it.name,bg)); };
+      /* v2501 [발주 스레드 확인 요청] : 넣은 뒤 규격화 수정에서 이름을 바꾸면 옛 이름 줄이 남고 새 이름 줄이 또 붙던 것 → 줄마다 묶음(출고 원래 규격 키)을 FA '~gm' 에 적어 두고, 묶음 이름이 바뀌면 그 줄 규격도 새 이름으로(단가 그대로) */
+      var GB=new Map(), SM=new Map(), gmK=function(k){ return '~gm\u0001'+k; }, bkOf=function(g){ return (g._bases||[g]).map(function(b){ return b.key; }).join('\u0003'); };
+      GT.forEach(function(nm){ (gnGroups(nm,true)||[]).forEach(function(g){ (g._bases||[g]).forEach(function(b){ if(b.key)GB.set(b.key,g); }); SM.set(gk(nm,g.std),g); }); });
+      out.forEach(function(it){ if(!it||!it.name||GT.indexOf(it.name)<0)return; var sp=String(it.spec||'').replace(/\s+/g,' ').trim(); if(!sp)return; var k0=gk(it.name,sp), g0=SM.get(k0); if(g0){ if(!FA[gmK(k0)])FA[gmK(k0)]=bkOf(g0); return; }
+        var mk=FA[gmK(k0)]; if(!mk)return; var cur=null; String(mk).split('\u0003').forEach(function(bk){ var g=GB.get(bk); if(g&&!cur&&g.name===it.name)cur=g; }); if(!cur)return; var k1=gk(it.name,cur.std);
+        if(out.some(function(x){ return x!==it&&x&&x.name===it.name&&gk(x.name,String(x.spec||'').replace(/\s+/g,' ').trim())===k1; }))return; it.spec=cur.std; FA[k1]=FA[k1]||Date.now(); FA[gmK(k1)]=bkOf(cur); rn++; });
       out.forEach(gAdd); (Array.isArray(d.excluded)?d.excluded:[]).forEach(gAdd);
       GT.forEach(function(nm){ (gnGroups(nm,true)||[]).forEach(function(g){ if(!M['FIX\u2502'+nm+'\u2502'+g.std]||!has(g))return; if(M['HID\u2502'+nm+'\u2502'+cu94+'\u2502'+g.std]||M['HID\u2502'+nm+'\u2502'+cf+'\u2502'+g.std])return; var kk=gk(nm,g.std); if(FA[kk]||GX.has(kk))return;
         if((g._bases||[g]).some(function(b){ return GX.has(gk(nm,b.stdOrig||b.std))||GX.has(gk(nm,b.std)); }))return;
         var nw={name:nm,spec:g.std,code:ocV2120(g),bigo:'',qty:1,price:'',cost:''}, at=-1; out.forEach(function(x,i){ if(x&&x.name===nm)at=i; });
         if(at<0){ at=out.length-1; while(at>=0&&out[at]&&!out[at].name&&!String(out[at].spec||'').trim())at--; }
-        out.splice(at+1,0,nw); seen.forEach(function(v,k2){ if(v>at)seen.set(k2,v+1); }); GX.add(kk); FA[kk]=Date.now(); ad++; }); }); } }catch(_g){ console.warn('v2500 gn add',_g); }
+        out.splice(at+1,0,nw); seen.forEach(function(v,k2){ if(v>at)seen.set(k2,v+1); }); GX.add(kk); FA[kk]=Date.now(); FA[gmK(kk)]=bkOf(g); ad++; }); }); } }catch(_g){ console.warn('v2500 gn add',_g); }
   /* v2142 [사용자 «단가표 만들기 품번을 원본품번으로»] : 품번이 제안 품번(규격화 품번)인 줄 → 출고 원래 품번. 길이(L) 든 줄(TB_A11_02-0730-…)은 같은 길이 출고의 원래 품번 */
   var cc=0; try{ var P=new Map(); /* v2171 : 위에서 정한 원래 품번(OK2171)은 다시 안 바꿈 — 서로 다른 묶음이 품번을 주고받아 매번 «바뀜»이 되어 다시 그리기가 끝없이 돌던 것(먹통) */ gs.forEach(function(g){ if(!has(g))return; var oc=ocV2120(g); [g.pcode,g.code].forEach(function(c){ c=String(c||'').trim(); if(c&&oc&&c!==oc&&!P.has(c))P.set(c,{g:g,oc:oc}); }); });
     out.forEach(function(it){ if(!it||!it.name||!irScopeV1135({name:it.name}))return; var c=String(it.code||'').trim(); if(!c)return; var hit=P.get(c), nv='';
