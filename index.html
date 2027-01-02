@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2502';
+<script>window.APP_BUILD='v2503';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468');
@@ -59624,7 +59624,7 @@ setInterval(run,3000);
    보호 : 서버 자료를 받은 뒤에만 보냄, 고친 시각(T│)이 서버 것보다 옛것이면 안 보냄, 출고자료가 덜 불러와졌으면 안 보냄, 한번에 30% 넘게 빠지면 보류하고 물어봄 */
 (function(){
 'use strict';
-var K='orderPubV2370', done='', pend='', pendAt=0, nextAt=0, fails=0, busy=false, ST={}, FMT=3 /* v2457 : 보내는 줄의 규격·비고 계산이 바뀌면 1 올림 — 차례(ver)를 조금 늦은 것으로 만들어 아직 새로고침하지 않은 옛 창이 옛 모양으로 덮지 못하게 함 */, RE=/^(FIX|IR|IRC|PCM|TAB|UI|HID|ADD|NRP|SPA)│/;   /* v2457 SPA 규격·비고 경계만 고쳐도 보냄 */   /* v2439 HID 업체에서 숨긴 규격·NRP 도 바뀌면 다시 보냄 */
+var K='orderPubV2370', done='', pend='', pendAt=0, nextAt=0, fails=0, busy=false, ST={}, FMT=4 /* v2457 : 보내는 줄의 규격·비고 계산이 바뀌면 1 올림 — 차례(ver)를 조금 늦은 것으로 만들어 아직 새로고침하지 않은 옛 창이 옛 모양으로 덮지 못하게 함 */, RE=/^(FIX|IR|IRC|PCM|TAB|UI|HID|ADD|NRP|SPA)│/;   /* v2457 SPA 규격·비고 경계만 고쳐도 보냄 */   /* v2439 HID 업체에서 숨긴 규격·NRP 도 바뀌면 다시 보냄 */
 /* v2439 [사용자 «규격화 수정이 아직 반영이 안 되고 있는데 문제점을 확인 후 바로 반영»] : 매출분석을 다시 열었을 때 서버에 바뀐 것이 없으면 «변경 없음»만 와서 규격화 값을 받은 표시(__nsSrvSeenV2365)가 안 서고,
    ready() 가 끝까지 거짓이라 업체 목록도 안 받고 아무것도 안 보냈음(버튼 점도 회색). 이제 6초 뒤에도 표시가 없으면 서버의 규격화 값만 따로 받아(읽기만, XHR 라 v2365 의 fetch 처리를 안 거침) 이 창 값이 더 옛것이 아니면 준비된 것으로 봄. 옛것이면 전체를 다시 받음 */
 var srvOk=0, srvAt=0, srvN=0, srvBad='', regErr='';
@@ -59660,14 +59660,16 @@ var isPS=function(r){ return /^\u2502PS/.test(r&&r.k||''); };
 function prSets(cu){ var k=nk(cu); return (state.priceSets||[]).filter(function(s){ return s&&Array.isArray(s.items)&&nk(s.cust||String(s.title||'').replace(/\s*단가표.*$/,''))===k; }).sort(function(a,b){ var x=prB(a), y=prB(b); return x<y?1:x>y?-1:prT(b)-prT(a); }); }
 function psAt(cu){ var D=state.priceSetDelV1323||{}, t=0; prSets(cu).forEach(function(s){ t=Math.max(t,prT(s)); }); Object.keys(D).forEach(function(i){ t=Math.max(t,+D[i]||0); }); return t; }
 function psSig(){ return targets().map(function(cu){ return psAt(cu)+':'+prSets(cu).map(function(s){ return [s.id,s.baseDate,s.savedAt,s.items.length,(s.excluded||[]).length].join(); }).join('/'); }).join('|'); }
-/* 확정 줄 L 에서 단가표에서 제외한 것을 빼고, 단가표 줄을 돌려줌 → {L,P,cut} */
+/* 확정 줄 L 에서 단가표에서 제외한 것을 빼고, 단가표 줄을 돌려줌 → {L,P,cut}
+   v2503 [사용자 «단가표 및 규격화 수정에 확정이 안 된 제품은 반영이 안 되게»] : 규격화 수정에 탭이 있는 품명의 지문을 │T 로 같이 보냄 → 발주 프로그램이 그 품명은 확정된 규격만 보임(단가표·출고로 들어온 미확정 줄은 숨김) */
 function psMake(cu,L,oldP){ var H=window.omHashV2484, s=prSets(cu)[0], at=psAt(cu), P=[], X={}, om=oldP.length?/^\u2502PS([0-9a-z]+)/.exec(oldP[0].k):null;
   if(om&&parseInt(om[1],36)>at){ P=oldP; oldP.forEach(function(r){ var m=/\u2502X([0-9a-z,]+)/.exec(r.k); if(m)m[1].split(',').forEach(function(h){ X[h]=1; }); }); }
   else if(s){ (s.excluded||[]).forEach(function(i){ if(i&&(i.name||i.spec))X[H(i.name,String(i.spec||'')+(i.bigo||''))]=1; }); s.items.forEach(function(i){ if(i)delete X[H(i.name,String(i.spec||'')+(i.bigo||''))]; }); }
   var n0=L.length; if(Object.keys(X).length)L=L.filter(function(r){ return !X[H(r.n,r.s+r.b)]&&!X[H(r.n,r.k.slice(r.k.indexOf('\u2502')+1))]; });
-  if(P!==oldP&&(s||oldP.length)){ P=(s?window.stdPriceRowsV2484(cu,s,L):[]).slice(0,Math.max(1,600-L.length)); var K=Object.keys(X).sort();
-    /* 단가표 줄이 없어도 저장 시각·제외를 실을 줄 하나는 필요 */ if(!P.length&&(K.length||!L.length||oldP.length))P=[{k:'',c:'-',n:'-',s:'-',b:''}];
-    P.forEach(function(r){ var k='\u2502PS'+at.toString(36), f=1; while(K.length&&k.length+K[0].length+2<=158){ k+=(f?'\u2502X':',')+K.shift(); f=0; } r.k=k; }); if(K.length)console.warn('v2484 제외 품목이 많아 '+K.length+'개를 못 실음'); P=P.map(function(r){ return nice([r])[0]; }); }
+  var TN=window.stdTabsV2503(), TK=TN.map(function(n){ return H(n,''); }).sort(), kept=P===oldP&&oldP.length>0, t36=kept?om[1]:at.toString(36);
+  if(kept||s||oldP.length||TK.length&&(L.length||CUR.some(function(r){ return r&&TN.indexOf(r.name)>=0&&nk(r.cust)===nk(cu); }))){ P=(kept?oldP.filter(function(r){ return TN.indexOf(r.n)<0; }).map(function(r){ return Object.assign({},r); }):s?window.stdPriceRowsV2484(cu,s,L):[]).slice(0,Math.max(1,600-L.length)); var K=Object.keys(X).sort();
+    /* 단가표 줄이 없어도 저장 시각·제외를 실을 줄 하나는 필요 */ if(!P.length&&(K.length||TK.length||!L.length||oldP.length))P=[{k:'',c:'-',n:'-',s:'-',b:''}];
+    P.forEach(function(r){ var k='\u2502PS'+t36, f=1; while(TK.length&&k.length+TK[0].length+2<=158){ k+=(f?'\u2502T':',')+TK.shift(); f=0; } f=1; while(K.length&&k.length+K[0].length+2<=158){ k+=(f?'\u2502X':',')+K.shift(); f=0; } r.k=k; }); if(K.length)console.warn('v2484 제외 품목이 많아 '+K.length+'개를 못 실음'); P=P.map(function(r){ return nice([r])[0]; }); if(kept&&JSON.stringify(P)===JSON.stringify(oldP))P=oldP; }
   return {L:L,P:P,cut:n0-L.length}; }
 function sigOf(){ var M=state.nsStdEdit||{}, ks=Object.keys(M).filter(function(k){ return RE.test(k); }).sort(), h=5381, ver=0; ks.forEach(function(k){ var t=k+'='+M[k]; for(var i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0; var v=+M['T│'+k]||0; if(v>ver)ver=v; });
   /* 지운 키(확정 취소)는 T│ 만 남음 */ Object.keys(M).forEach(function(k){ if(k.indexOf('T│')===0&&RE.test(k.slice(2))&&+M[k]>ver)ver=+M[k]; }); /* v2436 가스홀 기준이 바뀌어도 다시 보냄 */ try{ var gt=JSON.stringify(state.gasHoleV1524||{}); for(var q=0;q<gt.length;q++)h=((h*33)^gt.charCodeAt(q))>>>0; }catch(_g){} /* v2484 단가표를 저장·삭제해도 다시 보냄 */ var ps=psSig(); for(var w=0;w<ps.length;w++)h=((h*33)^ps.charCodeAt(w))>>>0; targets().forEach(function(cu){ ver=Math.max(ver,psAt(cu)); }); return {h:h+'/'+ks.length+'/'+CUR.length+'/'+targets().join(),ver:ver+FMT}; }
@@ -59686,7 +59688,7 @@ var nice=function(L){ return L.map(function(r){ var o={}; Object.keys(r).sort().
 async function pub(cu,ver,force){ var c=cfg(), p=await call(c,{act:'pubGet',cust:cu}), raw=p.rows||[], old=raw.filter(function(r){ return !isPS(r); }), oldP=raw.filter(isPS), had={}; old.forEach(function(r){ had[kb(r.k)]=1; });
   if(+p.ver>ver)return {a:'skip',t:'다른 PC 의 더 새 내용이 이미 반영됨',n:old.length,at:p.at};
   if(+p.cnt&&CUR.length<p.cnt*.95)return {a:'wait',t:'출고자료를 다 불러온 뒤 보냄',n:old.length,at:p.at};
-  var want={}; want.__it=((prSets(cu)[0]||{}).items||[]).filter(function(i){ return i&&i.name&&i.spec; }); want.__it.forEach(function(i){ if(i&&i.name&&i.spec){ var t=String(i.spec)+(i.bigo||''); want[omHashV2484(i.name,t)]=1; want[omHashV2484(i.name,t.replace(/\s*\bL\s*\d{2,5}\b\/?/i,' '))]=1; /* 예전 표기로 저장된 단가표 */ var v=/^(상하보강|이너프레임)$/.test(i.name)&&window.stdAppliedV1989?stdAppliedV1989(i):null; if(v&&v.fx&&omSameV2484(i.spec,v))want[omHashV2484(v.name,v.std)]=1; } }); var pm=psMake(cu,nice(window.stdFixedRowsV2370(cu,want)),oldP), L=pm.L, now={}; L.forEach(function(r){ now[r.k]=1; });
+  var want={}; want.__it=((prSets(cu)[0]||{}).items||[]).filter(function(i){ return i&&i.name&&i.spec; }); want.__it.forEach(function(i){ if(i&&i.name&&i.spec){ var t=String(i.spec)+(i.bigo||''); want[omHashV2484(i.name,t)]=1; want[omHashV2484(i.name,t.replace(/\s*\bL\s*\d{2,5}\b\/?/i,' '))]=1; /* 예전 표기로 저장된 단가표 */ var v=(/^(상하보강|이너프레임)$/.test(i.name)||window.stdTabsV2503().indexOf(i.name)>=0)&&window.stdAppliedV1989?stdAppliedV1989(i):null; if(v&&v.fx&&omSameV2484(i.spec,v))want[omHashV2484(v.name,v.std)]=1; } }); var pm=psMake(cu,nice(window.stdFixedRowsV2370(cu,want)),oldP), L=pm.L, now={}; L.forEach(function(r){ now[r.k]=1; });
   var gone=old.filter(function(r){ return !now[kb(r.k)]; }), nw=L.filter(function(r){ return !had[r.k]; }); lnAdd(L,old); ghAdd(cu,L,old);
   if(!L.length&&!old.length&&!pm.P.length)return {a:'none',t:CUR.some(function(r){ return nk(r.cust)===nk(cu); })?'확정된 규격 없음':'출고자료에 없는 업체명',n:0,at:0};
   if(!L.length&&old.length&&!pm.cut)return {a:'hold',t:'확정이 모두 빠져 보류함 (고객 화면은 마지막 목록 그대로)',n:old.length,at:p.at,none:1};
@@ -68683,10 +68685,11 @@ window.stdFixedRowsV2370=function(cust,want){ /* v2484 want = 저장된 단가�
   return out; };
 /* v2484 [사용자 «저장된 단가표에 있는 품목을 발주 프로그램 품목 선택에 보이게, 등록·제외하면 바로 반영»] : 그 업체의 저장된 단가표(가장 최근 것) 품목 → 보낼 줄. 단가는 넣지 않음.
    상하보강·이너프레임은 «규격화 확정»으로만 나가므로 뺌(사용자 «확정된 것만»). 이미 확정 줄로 나가는 것·이 업체에서 숨긴 규격·운반비 같은 비용 줄도 뺌. L = 보내는 확정 줄 */
-window.stdPriceRowsV2484=function(cust,set,L){ var M=state.nsStdEdit||{}, cu=String(cust||'').trim(), cf=aliasOf(cu), now=Date.now(), T=function(v,n){ return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n); }, H=window.omHashV2484, F={}, N={}, R=new Map(), C=new Map(), out=[], seen={};
+window.stdTabsV2503=function(){ try{ return gnTabs(); }catch(_e){ return []; } };
+window.stdPriceRowsV2484=function(cust,set,L){ var TB=window.stdTabsV2503(), M=state.nsStdEdit||{}, cu=String(cust||'').trim(), cf=aliasOf(cu), now=Date.now(), T=function(v,n){ return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n); }, H=window.omHashV2484, F={}, N={}, R=new Map(), C=new Map(), out=[], seen={};
   L.forEach(function(r){ var i=r.k.indexOf('\u2502'); F[H(r.n,r.s+r.b)]=1; F[H(r.n,r.k.slice(i+1))]=1; N[r.n]=1; });
   CUR.forEach(function(r){ if(!r||+r.qty<0)return; var c=String(r.cust||'').trim(), m=C.get(c); if(m===undefined)C.set(c,m=c===cf||aliasOf(c)===cf); if(!m)return; var k=H(r.name,r.spec), a=R.get(k); if(!a)R.set(k,a=[]); a.push(r); });
-  (set.items||[]).forEach(function(it){ var n=T(it&&it.name,60), s=T(it&&it.spec,120), b=T(it&&it.bigo,160); if(!n||/^(상하보강|이너프레임)$/.test(n)||/운반|운임|택배|용달|배송비|할인|차액|선불|부가세/.test(n))return; if(F[H(n,s+b)])return;
+  (set.items||[]).forEach(function(it){ var n=T(it&&it.name,60), s=T(it&&it.spec,120), b=T(it&&it.bigo,160); if(!n||/^(상하보강|이너프레임)$/.test(n)||TB.indexOf(n)>=0||/운반|운임|택배|용달|배송비|할인|차액|선불|부가세/.test(n))return;   /* v2503 : 규격화 수정에 탭이 있는 품명(이너프레임(L)·도어록보강 등)도 확정 줄로만 나감 */ if(F[H(n,s+b)])return;
     if(N[n]&&window.stdAppliedV1989){ var v=stdAppliedV1989(it); if(v&&v.fx&&omSameV2484(s+b,v)&&(F[H(n,v.std)]||M['HID\u2502'+n+'\u2502'+cu+'\u2502'+v.std]||M['HID\u2502'+n+'\u2502'+cf+'\u2502'+v.std]))return; }
     var rw=R.get(H(n,s))||[], c=T(it.code,40); if(!c){ var q={}; rw.forEach(function(r){ var x=T(r.code,40); if(x)q[x]=(q[x]||0)+1; }); c=Object.keys(q).sort(function(x,y){ return q[y]-q[x]; })[0]||'-'; }
     var o={k:'',c:c,n:n,s:s||'-',b:b}, id=[c,n,s,b].join('\u0001'); if(seen[id])return; seen[id]=1; if(rw.length)omStV2484(o,rw,false,now); delete o.ln; delete o.old; out.push(o); });
