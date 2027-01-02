@@ -28,7 +28,7 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2465';
+<script>window.APP_BUILD='v2466';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
 if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
@@ -9826,7 +9826,11 @@ function openMixOverride(key,name,spec,preselect){
 
 /* v1447 : 단가표만들기 속도 — 품명별 출고 색인(CUR 이 바뀔 때만 다시 만듦). 예전엔 품목 줄마다 전체 출고를 처음부터 훑었음 */
 var _bnIdxV1447={cur:null,len:-1,m:null};
-function _byNameV1447(name){ var I=_bnIdxV1447; if(I.cur!==CUR||I.len!==CUR.length){ var m=new Map(); for(var k=0;k<CUR.length;k++){ var r=CUR[k], n=(r&&r.name)||''; var a=m.get(n); if(!a){ a=[]; m.set(n,a); } a.push(r); } I.cur=CUR; I.len=CUR.length; I.m=m; I.sp=new Map(); } return I.m.get(name||'')||[]; }
+/* v2466 [사용자 «단가표 만들기 로딩 너무 느림·열기 때 응답 없는 페이지»] : 표시 기간(v1348)이 CUR 를 «기간 안 출고» ↔ «전체»로 번갈아 바꿔 끼워서, 색인이 하나뿐이라 품목마다 전체 출고 색인을 다시 만들었음 → 최근 4개 CUR 색인을 같이 기억 */
+var _bnLV2466=[];
+function _byNameV1447(name){ var I=_bnIdxV1447; if(I.cur!==CUR||I.len!==CUR.length){ I=null; for(var q=0;q<_bnLV2466.length;q++){ var e=_bnLV2466[q]; if(e.cur===CUR&&e.len===CUR.length){ I=e; break; } }
+    if(!I){ var m=new Map(); for(var k=0;k<CUR.length;k++){ var r=CUR[k], n=(r&&r.name)||''; var a=m.get(n); if(!a){ a=[]; m.set(n,a); } a.push(r); } I={cur:CUR,len:CUR.length,m:m,sp:new Map()}; _bnLV2466.unshift(I); if(_bnLV2466.length>4)_bnLV2466.length=4; }
+    _bnIdxV1447=I; } return I.m.get(name||'')||[]; }
 function priceStats2(name,spec){ let byC={},tQ=0,tS=0,code='',_rs=[]; for(const r of _byNameV1447(name)){ if((r.name||'')!==name)continue; if((r.spec||'')!==(spec||''))continue; const q=r.qty||0,s=r.supply||r.total||0; if(q>0&&s>0){ tQ+=q;tS+=s; } /* v1500 : 평균단가는 유상 출고만(반품·회수 음수 수량, 0원 무상·교환 제외) — 전엔 -1875개 회수가 수량만 깎아 평균이 최고단가보다 높게 나왔음 */ if(!code&&r.code)code=r.code; const c=r.cust; (byC[c]=byC[c]||{q:0,s:0}); if(q>0&&s>0){ byC[c].q+=q; byC[c].s+=s; } _rs.push(r); } const avg=tQ?tS/tQ:0; let mn=null,mx=null; for(const c in byC){ const o=byC[c]; if(o.q<=0)continue; const up=o.s/o.q; if(!(up>0))continue; /* v1317 0원·마이너스(무상·반품) 제외 */ if(mn==null||up<mn.p)mn={p:up,c}; if(mx==null||up>mx.p)mx={p:up,c}; } try{ if(window.lpMinMaxV1382){ const L=window.lpMinMaxV1382(_rs); mn=L.min; mx=L.max; } }catch(_e){} return {avg,min:mn,max:mx,code}; }
 function setSpecsFor(name){ _byNameV1447(name); var I=_bnIdxV1447; if(I.sp.has(name))return I.sp.get(name).slice(); var a=[...new Set(_byNameV1447(name).map(r=>r.spec||''))].sort(); I.sp.set(name,a); return a.slice(); }
 function setTotals(items){ let qty=0,amt=0,cost=0,pfAmt=0; items.forEach(it=>{ const q=+it.qty||0,pr=Math.round(+it.price||0),co=Math.round(+(window.setCVV1384?setCVV1384(it):it.cost)||0); qty+=q; amt+=(typeof setAmtV1323==='function'?setAmtV1323(it):pr*q); cost+=co*q; pfAmt+=(pr-co)*q; }); return {qty,amt,cost,pfAmt}; }
@@ -28937,13 +28941,13 @@ header #hdrUserBox #hdrOutBtn:hover{background:#fef2f2;border-color:#94a3b8}
   function sync(){
     var box=document.getElementById('hdrUserBox'); if(!box)return;
     var old=document.getElementById('appUser');
-    if(!on()){ box.hidden=true; if(old)old.classList.remove('hu-hide'); return; }
+    if(!on()){ if(!box.hidden)box.hidden=true; if(old&&old.classList.contains('hu-hide'))old.classList.remove('hu-hide'); return; }   /* v2466 : 같은 값이면 안 씀 — classList.add/remove 는 같은 값이어도 class 를 다시 써서 1.5초마다 화면 전체 스타일을 다시 계산시켰음 */
     var nm=String(AU.name||AU.id||''), rl=ROLE[AU.role]||AU.role||'';
     var n1=document.getElementById('hdrUserName'), r1=document.getElementById('hdrUserRole');
     if(n1&&n1.textContent!==nm)n1.textContent=nm;
     if(r1&&r1.textContent!==rl)r1.textContent=rl;
-    box.hidden=false;
-    if(old)old.classList.add('hu-hide');  /* 같은 내용이 두 번 보이지 않게 */
+    if(box.hidden)box.hidden=false;
+    if(old&&!old.classList.contains('hu-hide'))old.classList.add('hu-hide');  /* 같은 내용이 두 번 보이지 않게 */
   }
   function bind(){
     var b=document.getElementById('hdrOutBtn');
@@ -51700,17 +51704,19 @@ var LP={key:'',map:null};
 function ck(){ try{ var n=CUR.length; return n+'|'+((CUR[n-1]&&(CUR[n-1].ym||''))||''); }catch(_e){ return ''; } }
 function curCust(){ try{ var c=String((state.setDraft&&state.setDraft.cust)||'').trim(); if(!c){ var el=document.getElementById('setCust'); c=el?el.value.trim():''; } return c; }catch(_e){ return ''; } }
 function tOf(r){ var d=r.d; var t=d instanceof Date?+d:(d?+new Date(d):NaN); if(!(t>0)){ var m=String(r.ym||'').match(/(\d{4})-(\d{2})/); t=m?+new Date(+m[1],+m[2]-1,1):0; } return t||0; }
+var LPC_V2466=new Map(); /* v2466 : 표시 기간(v1348)이 CUR 를 기간 안 ↔ 전체로 번갈아 바꿔 끼워 한 칸 기억이 품목마다 다시 만들어졌음 → 여러 칸 기억 */
 function lpIdx(c){
-  var k=ck()+'|'+c; if(LP.key===k&&LP.map)return LP.map;
+  var k=ck()+'|'+c; if(LP.key===k&&LP.map)return LP.map; if(LPC_V2466.has(k)){ LP={key:k,map:LPC_V2466.get(k)}; return LP.map; }
   var map=new Map(), a=c; try{ if(typeof custAlias==='function')a=custAlias(c); }catch(_e){}
   if(c){ try{ CUR.forEach(function(r){ var rc=r.cust||''; if(rc!==c&&rc!==a)return; var q=+r.qty||0; if(q<=0)return;
     var p=+r.price||0; if(!(p>0)){ var s=+(r.supply||r.total)||0; p=s/q; } if(!(p>0))return;
     var key=(r.name||'')+'\u0001'+(r.spec||''), t=tOf(r), o=map.get(key); if(!o||t>=o.t)map.set(key,{t:t,p:p,d:r.d}); }); }catch(_e){} }
-  LP={key:k,map:map}; return map;
+  LP={key:k,map:map}; LPC_V2466.set(k,map); if(LPC_V2466.size>6)LPC_V2466.delete(LPC_V2466.keys().next().value); return map;
 }
 function avg(name,spec){ try{ return +((priceStats2(name,spec||'')||{}).avg)||0; }catch(_e){ return 0; } }
 var AVC={key:'',m:new Map()};
-function avgC(name,spec){ var k=ck(); if(AVC.key!==k)AVC={key:k,m:new Map()}; var key=name+'\u0001'+(spec||''); if(!AVC.m.has(key))AVC.m.set(key,avg(name,spec)); return AVC.m.get(key); }
+var AVCL_V2466=new Map();
+function avgC(name,spec){ var k=ck(); if(AVC.key!==k){ if(!AVCL_V2466.has(k)){ AVCL_V2466.set(k,new Map()); if(AVCL_V2466.size>6)AVCL_V2466.delete(AVCL_V2466.keys().next().value); } AVC={key:k,m:AVCL_V2466.get(k)}; } var key=name+'\u0001'+(spec||''); if(!AVC.m.has(key))AVC.m.set(key,avg(name,spec)); return AVC.m.get(key); }
 window.setBaseV1324=function(it){
   if(!it||!it.name)return {p:0,src:''};
   var c=curCust(), o=c?lpIdx(c).get(it.name+'\u0001'+(it.spec||'')):null;
@@ -54345,8 +54351,8 @@ function tag(){ var d=state.setDraft; if(!d||!Array.isArray(d.items))return;
     var ox=window.setOptSpecV1671?setOptSpecV1671(it):'', lh=(ln?'<b class="lnBV2189">['+ln+']</b>':'')+(ox?(ln?' ':'')+'<i>'+String(ox).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; })+'</i>':'');   /* v1671 : L길이 뒤에 옵션 글 */
     /* v1990 → v1991 : 규격화 비고는 규격 선택칸 글자 자체에 «· [길이] 비고» 로 넣음(setSpecSufV1991) — 여기 덧붙임은 없앰 */
     var sb=''; if(sl&&window.setSelSufV1991)setSelSufV1991(sl,it);
-    /* v2169 : 글자는 setSelSufV1991 가 이미 [730] 으로 씀 — 여기선 끝 L730 빼고 [730] 굵게 겹침만 (바뀔 때만 DOM 고침) */ try{ var so=sl&&sl.options[sl.selectedIndex], k3=ln?'['+ln+']':'', need=!!(so&&ln&&so.text.indexOf(k3)>=0), ov=td.querySelector('.lnOvV2163');
-      if(need){ ln=0; lh=(ox?'<i>'+String(ox).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; })+'</i>':''); var e3=function(x){ return String(x).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }, tx3=so.text, i3=tx3.indexOf(k3), h3=e3(tx3.slice(0,i3))+'<b>'+e3(k3)+'</b>'+e3(tx3.slice(i3+k3.length));
+    /* v2169 : 글자는 setSelSufV1991 가 이미 [730] 으로 씀 — 여기선 끝 L730 빼고 [730] 굵게 겹침만 (바뀔 때만 DOM 고침) */ try{ var so=sl&&sl.options[sl.selectedIndex], k3=ln?'['+ln+']':'', nOvV2466=!!(so&&ln&&so.text.indexOf(k3)>=0), ov=td.querySelector('.lnOvV2163');   /* v2466 : 전엔 여기서 «var need» 를 다시 써서 위의 길이없음 need 를 덮음 → 배지 줄(v1680)이 늘 «다름»으로 보고 2.5초마다·화면 바뀔 때마다 모든 줄 배지·옵션 버튼을 다시 끼움 → 다른 감시 코드들이 연달아 돌아 쉬지 않고 CPU 사용 */
+      if(nOvV2466){ ln=0; lh=(ox?'<i>'+String(ox).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; })+'</i>':''); var e3=function(x){ return String(x).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }, tx3=so.text, i3=tx3.indexOf(k3), h3=e3(tx3.slice(0,i3))+'<b>'+e3(k3)+'</b>'+e3(tx3.slice(i3+k3.length));
         if(!ov){ ov=document.createElement('span'); ov.className='lnOvV2163'; td.appendChild(ov); } if(ov.__h!==h3){ ov.innerHTML=h3; ov.__h=h3; } try{ var cs3=getComputedStyle(sl), k4=cs3.fontSize+'|'+cs3.fontFamily+'|'+sl.offsetLeft+'|'+cs3.paddingLeft+'|'+cs3.fontWeight; if(ov.__k4!==k4){ ov.__k4=k4; ov.style.fontSize=cs3.fontSize; ov.style.fontFamily=cs3.fontFamily; ov.style.fontWeight=cs3.fontWeight; ov.style.left=(sl.offsetLeft+(parseFloat(cs3.paddingLeft)||0)+(parseFloat(cs3.borderLeftWidth)||0)+4)+'px'; } }catch(_k){}   /* v2186 : 겹친 글자 = 규격 선택칸 글자와 같은 크기·글꼴·시작 위치 */ if(!sl.classList.contains('lnOvSelV2163'))sl.classList.add('lnOvSelV2163'); }
       else { if(ov)ov.remove(); if(sl&&sl.classList.contains('lnOvSelV2163'))sl.classList.remove('lnOvSelV2163'); } }catch(_l){}
 
@@ -60040,7 +60046,7 @@ function paint(){
       if(note)note.innerHTML='<span class="sb-load">⏳ 매출자료 불러오는 중…</span>';
       return;
     }
-    g1.classList.remove('sb-ind'); g2.classList.remove('sb-ind');
+    if(g1.classList.contains('sb-ind'))g1.classList.remove('sb-ind'); if(g2.classList.contains('sb-ind'))g2.classList.remove('sb-ind');   /* v2466 : 같은 값 다시 쓰기 안 함 */
     var o=load();
     /* v972 : «목표 연도»에서 고른 해만 보여 줍니다. */
     var cy=selYear();
@@ -66607,7 +66613,13 @@ function fit(sel){ try{
   if(tw<=avail)return;
   var fs=Math.max(9,Math.floor(base*avail/tw*10)/10); sel.style.setProperty('font-size',fs+'px','important');
 }catch(_e){} }
-function run(){ try{ if(typeof state==='undefined'||String(state.act||'')!=='pricemake')return; document.querySelectorAll('.setTblV1316 select[data-f="spec"]').forEach(fit); }catch(_e){} }
+/* v2466 [사용자 «단가표 열기 느림»] : 전엔 칸마다 «폭 읽기 → 글자 크기 지우기 → 다시 계산 읽기»를 번갈아 해서 186칸이면 화면 배치 계산을 수백 번(1.6초) → 모두 읽고 · 한 번에 지우고 · 모두 읽고 · 한 번에 씀 */
+function run(){ try{ if(typeof state==='undefined'||String(state.act||'')!=='pricemake')return; var L=document.querySelectorAll('.setTblV1316 select[data-f="spec"]'), J=[];
+  L.forEach(function(sel){ var o=sel.options[sel.selectedIndex], t=o?String(o.textContent||'').replace(/\s+✔ 등록됨$/,''):''; if(!t){ if(sel.style.fontSize)J.push({sel:sel,clr:1}); return; } var w=sel.clientWidth; if(!w)return; var key=t+'|'+w; if(sel.__fit87===key)return; J.push({sel:sel,t:t,w:w,key:key}); });
+  if(!J.length)return; J.forEach(function(j){ j.sel.style.removeProperty('font-size'); if(!j.clr)j.sel.__fit87=j.key; });
+  J.forEach(function(j){ if(j.clr)return; var cs=getComputedStyle(j.sel), base=parseFloat(cs.fontSize)||12, avail=j.w-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0)-22; cv.font=cs.fontWeight+' '+base+'px '+cs.fontFamily; var tw=cv.measureText(j.t).width; j.fs=tw<=avail?0:Math.max(9,Math.floor(base*avail/tw*10)/10); });
+  J.forEach(function(j){ if(j.fs)j.sel.style.setProperty('font-size',j.fs+'px','important'); });
+}catch(_e){} }
 setInterval(run,400); window.addEventListener('resize',function(){ setTimeout(run,50); });
 document.addEventListener('change',function(e){ if(e.target&&e.target.matches&&e.target.matches('.setTblV1316 select[data-f="spec"]'))setTimeout(function(){ e.target.__fit87=''; fit(e.target); },0); },true);
 })();
@@ -66715,6 +66727,9 @@ var t=setInterval(function(){ var f=window.setUnsavedV1336; if(typeof f!=='funct
   var g=function(){ var u=f.apply(this,arguments); if(!u)return u; try{ var d=state.setDraft, ti=String(d.title||'').trim(), sv=ti&&(window.setSavedOfV1717?window.setSavedOfV1717(d):(state.priceSets||[]).find(function(x){ return x.title===ti; }));
     if(sv&&d._autoSigV1494&&d._autoSigV1494===rows(d.items)&&bag(sv.items)===bag(d.items)&&rows(sv.excluded)===rows(d.excluded)&&String(sv.cust||'')===String(d.cust||'').trim())return false; }catch(_e){} return u; };
   g.__v1494=1; window.setUnsavedV1336=g; },300);
+/* v2466 [사용자 «단가표 열기 느림»] : 전엔 표를 한 번 다 그린 뒤 0.25초마다 보다가 품명순으로 바꾸고 표 전체를 또 그렸음(186품목이면 2초 더) → 그리기 직전에 품명순으로 맞춰 한 번만 그림 */
+function preV2466(){ try{ if(String(state.act||'')!=='pricemake'||String((state.price&&state.price.mode)||'set')!=='set')return; var d=state.setDraft; if(!d||!Array.isArray(d.items)||state.setSortV1318!=null||d._manualV1494)return; if(!d.items.some(function(x){ return x&&x.name; }))return; setSortApplyV1318('name'); d._autoSigV1494=rows(d.items); }catch(_e){} }
+(function inst(){ var o=window.setPricingView; if(typeof o!=='function'){ setTimeout(inst,300); return; } if(o.__v2466)return; var w=function(){ preV2466(); return o.apply(this,arguments); }; Object.keys(o).forEach(function(k){ try{ w[k]=o[k]; }catch(_e){} }); w.__v2466=1; try{ setPricingView=w; }catch(_e){} window.setPricingView=w; })();
 })();
 </script>
 <style id="v1495-spec-multi-css">
@@ -66884,7 +66899,7 @@ function deco(){ try{
     var al=th.querySelector('.mxAllV1499');
     if(M&&!al){ th.insertAdjacentHTML('afterbegin','<input type="checkbox" class="mxV1499 mxAllV1499" title="보이는 품목 전체 선택/해제">'); }
     else if(!M&&al)al.remove(); }
-  if(!M){ picked().forEach(function(it){ SEL.delete(it); }); tb.querySelectorAll('.mxV1499:not(.mxAllV1499)').forEach(function(x){ x.remove(); }); tb.querySelectorAll('tr.mxOnV1499').forEach(function(x){ x.classList.remove('mxOnV1499'); }); b.classList.remove('on'); return; }
+  if(!M){ picked().forEach(function(it){ SEL.delete(it); }); tb.querySelectorAll('.mxV1499:not(.mxAllV1499)').forEach(function(x){ x.remove(); }); tb.querySelectorAll('tr.mxOnV1499').forEach(function(x){ x.classList.remove('mxOnV1499'); }); if(b.classList.contains('on'))b.classList.remove('on'); return; }
   var L=its(), vis=0, vsel=0;
   rows().forEach(function(tr){ var it=L[+tr.dataset.i]; var del=tr.querySelector('button.setdel'); if(!del)return; var td=del.parentElement;
     var cb=td.querySelector('.mxV1499'); if(!it||!it.name){ if(cb)cb.remove(); tr.classList.remove('mxOnV1499'); return; }
