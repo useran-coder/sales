@@ -28,10 +28,11 @@
   try{ navigator.sendBeacon=function(){ return false; }; }catch(_b){}
 })();
 </script>
-<script>window.APP_BUILD='v2468';
+<script>window.APP_BUILD='v2469';
 /* v1468 : 단가표 만들기 전용 화면 — https://useran-coder.github.io/price/ (이 파일을 불러와 __PRICE_ONLY_V1468=1 로 엶) 또는 ?price=1 */
 window.__PRICE_ONLY_V1468=!!(window.__PRICE_ONLY_V1468||/[?&]price=1(&|$)/.test(location.search)); window.__SALES_PATH_V1468=window.__SALES_PATH_V1468||location.pathname;
-if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468'); }
+if(window.__PRICE_ONLY_V1468){ document.documentElement.classList.add('priceOnlyV1468');
+  /* v2469 : /price/#set=단가표id — 화면 기록(v697)이 주소의 #을 바꾸기 전에 먼저 읽어 둠 */ try{ var __hs=/^#set=(.+)$/.exec(location.hash||''); if(__hs){ window.__SET_WANT_V2469=decodeURIComponent(__hs[1]); history.replaceState(history.state,'',location.pathname+location.search); } }catch(_h){} }
 /* v1739 : 미수관리 전용 화면 — https://useran-coder.github.io/sales/ar.html (이 파일을 불러와 __AR_ONLY_V1739=1 로 엶) 또는 ?ar=1 */
 window.__AR_ONLY_V1739=!window.__PRICE_ONLY_V1468&&!!(window.__AR_ONLY_V1739||/[?&]ar=1(&|$)/.test(location.search));
 if(window.__AR_ONLY_V1739){ document.documentElement.classList.add('arOnlyV1739'); }
@@ -66364,6 +66365,41 @@ function run(){ try{
 window.emSvRunV1912=run;
 var o=window.setPricingView; if(typeof o==='function'){ var w=function(){ var r=o.apply(this,arguments); run(); return r; }; Object.keys(o).forEach(function(k){ try{ w[k]=o[k]; }catch(_e){} }); setPricingView=w; window.setPricingView=w; }
 setInterval(run,600);
+})();
+</script>
+<script id="v2469-dirty-keep">
+/* v2469 : 작성 중인 단가표를 고치고 저장 안 한 채 새로고침하면, 되살린 표를 «방금 불러온 그대로»로 기억(v2263)해 «수정 없음»으로 봤음
+   → 초기화·업체 바꾸기·다른 단가표 불러오기 때 안 묻고 지워짐. 고친 표시를 이 브라우저에 남겨(LS setDirtyV2469) 다시 열어도 «저장 안 된 표»로 봄. 저장하거나 다른 표를 불러오면 지움 */
+(function(){
+var LK='setDirtyV2469', uT=0, last=null, tSw=0, old=null; try{ old=localStorage.getItem(LK); }catch(_e){}
+function key(d){ return String(d&&d.title||'').trim()+'│'+String(d&&d.cust||'').trim(); }
+function put(v){ try{ var c=localStorage.getItem(LK); if(v==null){ if(c!=null)localStorage.removeItem(LK); } else if(c!==v)localStorage.setItem(LK,v); }catch(_e){} }
+function bag(a){ var N=function(v){ return String(v==null?'':v).replace(/[^0-9.-]/g,''); }; return (a||[]).filter(function(x){ return x&&x.name; }).map(function(x){ return [x.code||'',x.name||'',x.spec||'',x.bigo||'',N(x.qty),N(x.price),N(x.cost)].join('│'); }).sort().join('\n'); }
+function kept(d){ if(old==null||!d)return false; if(key(d)!==old){ return false; } var s=window.setSavedOfV1717&&window.setSavedOfV1717(d); if(s&&bag(s.items)===bag(d.items)&&bag(s.excluded)===bag(d.excluded)){ old=null; put(null); return false; } return true; }
+['keydown','input','pointerdown','paste','drop'].forEach(function(t){ document.addEventListener(t,function(e){ if(e.isTrusted&&e.target&&e.target.closest&&e.target.closest('#result, #optPopV1619, #setStkV1470, #pkCalcV2191, [id^="setSp"]'))uT=Date.now(); },true); });
+var raw=null, t=setInterval(function(){ var f=window.setUnsavedV1336, l=window.setLoadSetV1717; if(typeof f!=='function'||!f.__v1494||typeof l!=='function'||!l.__v2167)return; clearInterval(t); raw=f;
+  var g=function(){ return f.apply(this,arguments)||kept(state.setDraft); }; Object.keys(f).forEach(function(k){ g[k]=f[k]; }); window.setUnsavedV1336=g;
+  var h=function(){ old=null; put(null); uT=0; return l.apply(this,arguments); }; Object.keys(l).forEach(function(k){ h[k]=l[k]; }); window.setLoadSetV1717=h; },400);
+setInterval(function(){ try{ if(!raw||String(state.act||'')!=='pricemake')return; var d=state.setDraft; if(!d)return; if(d!==last){ last=d; tSw=Date.now(); } if(raw()){ if(uT>tSw)put(key(d)); } else if(!kept(d)&&uT)put(null); }catch(_e){} },1000);
+})();
+</script>
+<script id="v2469-open-set">
+/* v2469 [사용자 «고객 발주 프로그램 업체 목록에서 단가표 버튼을 누르면 저장된 단가표로 이동»] : 주소 /price/#set=단가표id 로 들어오면 서버 자료를 받은 뒤 «단가표 만들기»에 그 단가표를 불러옴.
+   저장 안 된 작성 중인 표가 있으면 물어보고, 이미 그 단가표면 그대로 둠. 주소의 #set 은 head 에서 읽고 바로 지움(새로고침 때 다시 안 불러옴) */
+(function(){
+if(!window.__PRICE_ONLY_V1468||window.__OM_ONLY_V2372)return; var want=window.__SET_WANT_V2469||''; if(!want)return;
+var t0=0, busy=false, say=function(t){ var e=document.createElement('div'); e.textContent=t; e.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483600;background:#16284a;color:#fff;padding:11px 17px;border-radius:9px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.28)'; document.body.appendChild(e); setTimeout(function(){ e.remove(); },6000); }, get=function(){ return (state.priceSets||[]).find(function(x){ return x&&String(x.id)===want; }); };
+function vis(id){ var e=document.getElementById(id); return !!e&&getComputedStyle(e).display!=='none'; }
+function ready(){ try{ return typeof state!=='undefined'&&typeof CUR!=='undefined'&&CUR&&CUR.length>0&&!vis('auGate')&&!vis('bootWait')&&!vis('readyGateV1129')&&!!document.querySelector('.tm-item[data-act="pricemake"]')&&typeof window.setLoadSetV1717==='function'&&!!window.setLoadSetV1717.__v2167&&(window.__FC_GS_SETTLED_V860===true||!(state.gsync&&state.gsync.url)); }catch(_e){ return false; } }
+/* 다시 열면 고친 표도 «수정 없음»으로 보던 때의 표까지 살핌 : 저장본이 없는 표이거나, 저장된 단가와 다른 단가가 있으면 고친 표로 봄 */
+function lost(d,cur){ var P=function(v){ return String(v==null?'':v).replace(/[^0-9.-]/g,''); }, K=function(x){ return [x.name,x.spec,x.bigo].join('│'); }, L=(d.items||[]).filter(function(x){ return x&&x.name; }); if(!L.length)return false; if(!cur)return true;
+  var M={}; L.forEach(function(x){ (M[K(x)]=M[K(x)]||[]).push(P(x.price)); }); return (cur.items||[]).some(function(x){ var p=x&&P(x.price), a=x&&M[K(x)]; return !!p&&!!a&&a.indexOf(p)<0; }); }
+async function go(){ if(!want){ clearInterval(iv); return; } if(busy||!ready())return; if(!t0)t0=Date.now(); var s=get(); if(!s){ if(Date.now()-t0>20000){ want=''; say('저장된 단가표를 찾지 못함. 지워졌거나 아직 받지 못함'); } return; }
+  busy=true; try{ if(!(state.act==='pricemake'&&state.price&&state.price.mode==='set')){ state.price=state.price||{}; state.price.mode='set'; window.pmGoV1486('pricemake'); await new Promise(function(r){ setTimeout(r,400); }); }
+    var d=state.setDraft||{}, cur=window.setSavedOfV1717?window.setSavedOfV1717(d):null, un=false; try{ un=!!(window.setUnsavedV1336&&window.setUnsavedV1336())||lost(d,cur); }catch(_u){}
+    if(cur&&cur.id===s.id&&!un)return; if(un&&!(await uiConfirm('지금 표에 저장 안 된 내용 있음\n불러오면 사라짐. «'+String(s.title||s.cust||'').replace(/[<>&]/g,'')+'» 단가표를 불러올까요?')))return;
+    window.setLoadSetV1717(s); }catch(e){ console.warn('v2469',e); }finally{ want=''; t0=0; busy=false; } }
+var iv=setInterval(go,300);
 })();
 </script>
 <style id="v1473-pm-simple-css">
